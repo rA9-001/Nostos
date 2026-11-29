@@ -43,11 +43,13 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
   thing to do and a dishonest thing to sell as a framerate tweak.
 - **Risky changes take a System Restore point first**, and services move to *Manual* rather than
   Disabled, so anything that turns out to need one still works.
+- **NVIDIA driver profiles, inspected and edited** the way Profile Inspector shows them, through
+  the same journal, so they are undone with everything else.
 
 ## Status
 
 Early, but usable end to end. The engine, journal, safety machinery, CLI, a catalog of 84
-tweaks, the LocalSystem service and the desktop app are all done and tested. 520 tests, no
+tweaks, the LocalSystem service and the desktop app are all done and tested. 1,153 tests, no
 manual steps in CI.
 
 ## Building
@@ -61,10 +63,12 @@ in [docs/internals.md](docs/internals.md).
 | --- | --- |
 | [internals.md](docs/internals.md) | Install detail, CLI, how a tweak works, layout, roadmap |
 | [architecture.md](docs/architecture.md) | Engine, journal, service, drift reconciliation |
+| [nvidia-profiles.md](docs/nvidia-profiles.md) | The NVIDIA tab: driver profiles, and how changes to them are undone |
 | [distribution.md](docs/distribution.md) | Code signing, attestation, releases |
 | [uninstall.md](docs/uninstall.md) | Removing it, including by hand |
 | [SECURITY.md](SECURITY.md) | What the program does and does not do |
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). NVIDIA's setting names come from its MIT-licensed NVAPI SDK; see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
