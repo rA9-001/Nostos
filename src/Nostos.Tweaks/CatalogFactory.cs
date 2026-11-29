@@ -44,5 +44,10 @@ public static class CatalogFactory
         return tweaks;
     }
 
-    public static TweakRegistry CreateRegistry() => new(CreateAll());
+    /// <summary>
+    /// The catalog, plus NVIDIA driver settings resolved on demand by id. Those are never listed
+    /// -- see <see cref="DriverSettingTweak"/> -- but every process that can revert has to be
+    /// able to find them, which is why they are wired in here rather than in the window.
+    /// </summary>
+    public static TweakRegistry CreateRegistry() => new(CreateAll(), NvidiaChanges.TryCreate);
 }

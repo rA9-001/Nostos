@@ -3,6 +3,54 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## Unreleased
+
+### Added
+- **An NVIDIA tab: driver profiles, the way NVIDIA Profile Inspector shows them.** Every profile
+  the driver keeps (about eight thousand), searchable by name or by `.exe`; every setting a
+  profile stores, or every setting the driver knows; and for each one, where the value in force
+  comes from: this profile, NVIDIA's predefined value, the global profile, or the driver default.
+  Pick one and change it, or reset it to NVIDIA's own state.
+
+  - **Which profiles hold changes.** *Only profiles with changes* lists the profiles storing
+    values NVIDIA did not put there, with a count on each -- usually the answer to why one game
+    behaves oddly. On the machine it was built on: ten, mostly left there by FiveM.
+  - **Common settings, pinned, with notes.** Power management, pre-rendered frames, the frame
+    rate limiter, V-Sync, G-SYNC, refresh rate, texture filtering quality and the shader cache sit
+    at the top of every profile, each saying what it does and what it costs. Only settings
+    NVIDIA documents.
+  - **Four views:** what the profile stores, every setting, only values that are not NVIDIA's, and
+    only values that differ from what the global profile would give.
+  - **Profiles for games NVIDIA does not know.** *New profile* creates one with its program;
+    *Add program* attaches another. A program already in a profile is refused, with that profile
+    named. Programs are bare `.exe` names, never paths.
+  - **Numbers where numbers are meant.** Frames per second and frames queued are shown and typed
+    in decimal, codes in hex, and a value outside the range NVIDIA documents is refused before
+    anything is written.
+
+  Underneath, each change is a tweak. The registry resolves ids such as
+  `nvidia:Base Profile:1057EB71` and `nvidia-app:My Game|mygame.exe` on demand, so a driver
+  change gets the same order as every other change: the prior state is journaled before the
+  driver is touched, a failed save rolls back, and Undo, History, *Revert everything* and
+  `nos revert --all` all reach it. Undo puts back the *state* rather than the number: an
+  inherited setting is removed so it inherits again, NVIDIA's predefined value is restored as
+  NVIDIA's, and a profile Nostos created goes once nothing is left on it.
+
+  Value names come from NVIDIA's own MIT-licensed NVAPI SDK, through
+  `scripts/gen-nvidia-labels.py`, and nothing is filled in from community lists. Nothing here is
+  rated, and the tab says so. Only DWORD settings can be changed. See
+  [docs/nvidia-profiles.md](docs/nvidia-profiles.md).
+
+### Changed
+- Tweaks can opt out of drift repair (`ReappliesOnDrift`). Driver changes do: one that changed
+  was most likely changed in the NVIDIA Control Panel, and the service re-applying the old value
+  every half hour would overrule that.
+- *Revert everything* reports a change as reverted when either half of the program reverted it,
+  rather than whichever half answered first.
+- The service refuses NVIDIA driver changes and leaves them out of its half of *Revert
+  everything*; the app makes and reverts them as the signed-in user. `TweakEngine.RevertAllAsync`
+  takes an optional filter for that.
+
 ## 0.3.0 - 2026-09-06
 
 ### Added

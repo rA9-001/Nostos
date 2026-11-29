@@ -4,6 +4,7 @@ using Nostos.Core.Abstractions;
 using Nostos.Core.Engine;
 using Nostos.Ipc;
 using Nostos.Win32.Services;
+using Nostos.Tweaks.Native;
 
 namespace Nostos.App.Backends;
 
@@ -51,9 +52,14 @@ public sealed class SplitBackend : IOptimizerBackend
     /// better done here: the service runs as SYSTEM in session 0, so the pid it is handed comes
     /// from a session it cannot see, and it needs a privilege to reach into one it did not
     /// launch. The app is already sitting in the right session with the right token.
+    ///
+    /// NVIDIA driver settings too. The driver takes those writes from the signed-in user, the
+    /// way the NVIDIA Control Panel does, and an installed service built before the NVIDIA tab
+    /// existed has never heard of their ids -- it would answer "unknown tweak" to every one.
     /// </summary>
     private bool RunsLocally(string tweakId)
-        => _local.ScopeOf(tweakId) is TweakScope.User or TweakScope.Process;
+        => NvidiaChanges.Owns(tweakId)
+           || _local.ScopeOf(tweakId) is TweakScope.User or TweakScope.Process;
 
     private IOptimizerBackend For(string tweakId) => RunsLocally(tweakId) ? _local : _service;
 
@@ -106,11 +112,13 @@ public sealed class SplitBackend : IOptimizerBackend
         results.AddRange(await _service.RevertAllAsync(ct).ConfigureAwait(false));
         results.AddRange(await _local.RevertAllAsync(ct).ConfigureAwait(false));
 
-        // The same tweak can be reported by both when the journal changed underneath; keep the
-        // first answer for each so the summary line counts every tweak once.
+        // The same tweak can be reported by both when the journal changed underneath; keep one
+        // answer for each so the summary line counts every tweak once. A failure is only kept
+        // when it is the only answer: a service that does not know an NVIDIA id fails it, and
+        // then the app reverts it, and the line should say it was reverted.
         return [.. results
             .GroupBy(r => r.TweakId, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())];
+            .Select(g => g.FirstOrDefault(r => r.Outcome != Outcome.Failed) ?? g.First())];
     }
 
     public Task<IReadOnlyList<JournalLine>> GetJournalAsync(int tail = 60, CancellationToken ct = default)

@@ -2,7 +2,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Nostos.Win32</RootNamespace>
-    <!-- Required by the LibraryImport source generator; no unsafe code is hand-written in this project. -->
+    <!-- Required by the LibraryImport source generator, and by Nvidia\NvApi.cs: NvAPI hands out
+         function pointers by id, which only unsafe code can call without a marshalling stub. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
@@ -14,5 +15,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nostos.Core\Nostos.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- NVIDIA's names for driver setting values, generated from the MIT-licensed NVAPI SDK by
+         scripts\gen-nvidia-labels.py. Embedded for the same reason the tweak catalog is. -->
+    <EmbeddedResource Include="Nvidia\driver-settings.json"
+                      LogicalName="Nostos.Win32.Nvidia.driver-settings.json" />
   </ItemGroup>
 </Project>

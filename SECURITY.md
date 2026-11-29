@@ -27,6 +27,7 @@ If you are looking for somewhere to start, these are the places where a mistake 
 | `src/Nostos.Core/Updates/ReleaseIntegrity.cs` | Decides whether downloaded code is installed. |
 | `src/Nostos.Win32/Updates/UpdateInstaller.cs` | Unpacks an archive and replaces executables. |
 | `src/Nostos.Service/Program.cs`, `apply-update` | Runs elevated and overwrites an installation directory. |
+| `src/Nostos.Win32/Nvidia/NvApi.cs` | The only hand-written unsafe code: calls into `nvapi64.dll` through function pointers, with structure layouts written as byte offsets. The DLL is loaded from System32 only, so a planted copy beside the executable is never picked up. |
 
 ## Deliberate properties
 
