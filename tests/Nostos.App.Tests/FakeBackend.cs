@@ -115,14 +115,14 @@ public class FakeBackend : IOptimizerBackend
             [new ChangeResult(tweakId, dryRun ? Outcome.Skipped : Outcome.Applied, "ok", false)]);
     }
 
-    public Task<IReadOnlyList<ChangeResult>> RevertAsync(string tweakId, CancellationToken ct = default)
+    public virtual Task<IReadOnlyList<ChangeResult>> RevertAsync(string tweakId, CancellationToken ct = default)
     {
         Reverted.Add(tweakId);
         return Task.FromResult<IReadOnlyList<ChangeResult>>(
             [new ChangeResult(tweakId, Outcome.Reverted, "ok", false)]);
     }
 
-    public Task<IReadOnlyList<ChangeResult>> RevertAllAsync(CancellationToken ct = default)
+    public virtual Task<IReadOnlyList<ChangeResult>> RevertAllAsync(CancellationToken ct = default)
     {
         RevertAllCount++;
         return Task.FromResult<IReadOnlyList<ChangeResult>>([]);

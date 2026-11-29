@@ -274,8 +274,16 @@ public sealed class TweakEngine
     /// design exists to keep, so it must work even when the catalog has changed underneath
     /// the journal.
     /// </summary>
+    /// <param name="include">
+    /// Narrows what is reverted, for a host that must leave some changes to another process.
+    /// The service uses it to leave NVIDIA driver settings to the app, which is the process
+    /// that makes them. Null reverts everything.
+    /// </param>
     public async Task<IReadOnlyList<TweakOperationResult>> RevertAllAsync(
-        TweakContext? context = null, string origin = "manual", CancellationToken ct = default)
+        TweakContext? context = null,
+        string origin = "manual",
+        CancellationToken ct = default,
+        Func<string, bool>? include = null)
     {
         var outstanding = await _journal.GetOutstandingAsync(ct).ConfigureAwait(false);
         var ctx = context ?? TweakContext.Default;
@@ -284,6 +292,9 @@ public sealed class TweakEngine
         // Reverse order: later tweaks may depend on state established by earlier ones.
         foreach (var (tweakId, snapshot) in outstanding.Reverse())
         {
+            if (include is not null && !include(tweakId))
+                continue;
+
             ct.ThrowIfCancellationRequested();
             results.Add(await RevertOneAsync(tweakId, snapshot, ctx, origin, ct).ConfigureAwait(false));
         }
@@ -347,7 +358,9 @@ public sealed class TweakEngine
         foreach (var tweakId in outstanding.Keys)
         {
             var tweak = Registry.Find(tweakId);
-            if (tweak is null || tweak.Metadata.Lifetime != TweakLifetime.Persistent)
+            if (tweak is null
+                || tweak.Metadata.Lifetime != TweakLifetime.Persistent
+                || !tweak.Metadata.ReappliesOnDrift)
                 continue;
             try
             {

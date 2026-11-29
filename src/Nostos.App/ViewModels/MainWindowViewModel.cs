@@ -27,6 +27,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     private ReleaseInfo? _update;
 
     private readonly IOptimizerBackend? _injectedBackend;
+    private readonly DriverProfilesViewModel? _injectedNvidia;
+
+    /// <summary>NVIDIA changes in the journal not yet undone. Part of <see cref="OutstandingCount"/>.</summary>
+    private int _driverOutstanding;
 
     private IOptimizerBackend? _backend;
     private string _connectionText = Strings.Get("connection.connecting");
@@ -83,13 +87,20 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// to the Service Control Manager and deletes folders.
     /// </param>
     /// <param name="store">Where preferences are read and written. Supplied by tests.</param>
+    /// <param name="nvidia">
+    /// The NVIDIA tab. Tests pass one over a fake driver; left out, the window builds the real
+    /// one -- except under an injected backend, where it is given an empty journal so a test
+    /// never counts NVIDIA changes from the journal of the machine it happens to run on.
+    /// </param>
     public MainWindowViewModel(
         IOptimizerBackend? backend = null,
         ActivityTracker? activity = null,
         ISystemRemover? remover = null,
-        ISettingsStore? store = null)
+        ISettingsStore? store = null,
+        DriverProfilesViewModel? nvidia = null)
     {
         _injectedBackend = backend;
+        _injectedNvidia = nvidia;
 
         _activity = activity ?? new ActivityTracker();
         _activity.PropertyChanged += (_, _) =>
@@ -147,6 +158,12 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         // Built before the commands that close over it, so that neither the compiler nor a
         // reader has to wonder whether a click could arrive first.
         Settings = new SettingsViewModel(this, remover, store);
+        Nvidia = _injectedNvidia ?? new DriverProfilesViewModel(
+            () => _detached ? null : _backend,
+            outstanding: _injectedBackend is null
+                ? null
+                : _ => Task.FromResult<IReadOnlyCollection<OutstandingChange>>([]));
+        Nvidia.ChangesMade += OnDriverChangesMadeAsync;
         Settings.Exit += () => ExitRequested?.Invoke();
 
         OpenSettingsCommand = new AsyncCommand(() =>
@@ -194,6 +211,8 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
         foreach (var item in StartupItems)
             item.RefreshText();
+
+        Nvidia.RefreshText();
 
         foreach (var app in _allApps)
             app.RefreshText();
@@ -260,6 +279,9 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
     /// <summary>Updates, and removing the app. See <see cref="SettingsViewModel"/>.</summary>
     public SettingsViewModel Settings { get; }
+
+    /// <summary>The NVIDIA tab. See <see cref="DriverProfilesViewModel"/>.</summary>
+    public DriverProfilesViewModel Nvidia { get; }
 
     /// <summary>True while the settings panel is covering the window.</summary>
     public bool ShowSettings
@@ -1589,7 +1611,13 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         SyncUpdateTweaks();
         ApplyFilter();
 
-        OutstandingCount = _allTweaks.Count(t => t.IsManaged);
+        // Driver changes are not in the catalog, so the status read above cannot see them. They
+        // are counted from the journal, and only when the journal is being read anyway: the
+        // background loop keeps the last count, which changes only when somebody changes
+        // something, and that path counts them again (OnDriverChangesMadeAsync).
+        if (includeHistory)
+            _driverOutstanding = await Nvidia.CountOutstandingAsync();
+        OutstandingCount = _allTweaks.Count(t => t.IsManaged) + _driverOutstanding;
 
         // The bulk read above uses default selections, because a single call has nowhere to
         // carry per-tweak choices. Anything the user has chosen differently is re-read here, or
@@ -1820,7 +1848,9 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         // blank -- a record of a change you can no longer name is worse than an ugly name.
         var titles = _allTweaks.ToDictionary(t => t.Id, t => t.Title, StringComparer.OrdinalIgnoreCase);
         var built = JournalEntryViewModel.Build(
-            lines, id => titles.TryGetValue(id, out var title) ? title : id);
+            lines, id => titles.TryGetValue(id, out var title)
+                ? title
+                : Nostos.Tweaks.Native.NvidiaChanges.TitleFor(id) ?? id);
 
         Journal.Clear();
         foreach (var entry in built)
@@ -2004,6 +2034,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
         var results = await _backend.RevertAllAsync(linked.Token).ConfigureAwait(true);
         await ReloadAsync().ConfigureAwait(true);
+        await Nvidia.RefreshAfterRevertAsync().ConfigureAwait(true);
         return results.Count;
     }
 
@@ -2133,6 +2164,17 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         }
     }
 
+    /// <summary>
+    /// After the NVIDIA tab changed something: count it, and show it in History. Re-read from
+    /// the journal rather than added up locally, the same way a startup switch is.
+    /// </summary>
+    private async Task OnDriverChangesMadeAsync()
+    {
+        _driverOutstanding = await Nvidia.CountOutstandingAsync().ConfigureAwait(true);
+        OutstandingCount = _allTweaks.Count(t => t.IsManaged) + _driverOutstanding;
+        await ReloadJournalAsync().ConfigureAwait(true);
+    }
+
     private async Task RevertAllAsync()
     {
         if (_backend is null)
@@ -2151,6 +2193,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
                 : ChangeSummary.ForMany(results, Strings.Get("activity.everything")));
 
             await ReloadAsync();
+            await Nvidia.RefreshAfterRevertAsync();
         }
         catch (Exception e)
         {

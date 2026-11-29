@@ -9,6 +9,7 @@ using Nostos.Core.Profiles;
 using Nostos.Core.Safety;
 using Nostos.Ipc;
 using Nostos.Tweaks;
+using Nostos.Tweaks.Native;
 using Nostos.Win32.ServiceControl;
 using Nostos.Win32.Services;
 
@@ -235,7 +236,10 @@ public sealed class OptimizerDaemon
     {
         if (request.All)
         {
-            var all = await _engine.RevertAllAsync(ToContext(request), request.Origin, ct)
+            // NVIDIA driver changes are left to the app, which made them and reverts them as the
+            // signed-in user straight after asking the service for the rest. See RefuseUserScoped.
+            var all = await _engine.RevertAllAsync(
+                    ToContext(request), request.Origin, ct, include: id => !NvidiaChanges.Owns(id))
                 .ConfigureAwait(false);
             return Flatten(all);
         }
@@ -243,6 +247,12 @@ public sealed class OptimizerDaemon
         var results = new List<TweakOperationResult>();
         foreach (var id in request.TweakIds)
         {
+            if (NvidiaChanges.Owns(id))
+            {
+                results.Add(new TweakOperationResult(id, Outcome.Skipped, DriverChangesRefusal));
+                continue;
+            }
+
             results.Add(await _engine
                 .RevertAsync(id, ToContext(request), request.Origin, ct)
                 .ConfigureAwait(false));
@@ -259,6 +269,15 @@ public sealed class OptimizerDaemon
     /// message is the only honest option until impersonation of the console session is
     /// implemented.
     /// </summary>
+    /// <summary>
+    /// NVIDIA driver profile changes are made by the app, as the signed-in user, the way the
+    /// NVIDIA Control Panel makes them. Whether the driver's settings interface behaves the same
+    /// for SYSTEM in session 0 has not been established, and a revert that half-works there is
+    /// worse than one that is never attempted.
+    /// </summary>
+    private const string DriverChangesRefusal =
+        "NVIDIA driver profile changes are made by the app, not by the service";
+
     private List<ChangeResult> RefuseUserScoped(
         IReadOnlyList<string> requested, out List<string> allowed)
     {
@@ -267,6 +286,12 @@ public sealed class OptimizerDaemon
 
         foreach (var id in requested)
         {
+            if (NvidiaChanges.Owns(id))
+            {
+                refusals.Add(new ChangeResult(id, Outcome.Skipped, DriverChangesRefusal, false));
+                continue;
+            }
+
             var tweak = _engine.Registry.Find(id);
             if (tweak is not null && RunningAsSystem && tweak.Metadata.Scope == TweakScope.User)
             {

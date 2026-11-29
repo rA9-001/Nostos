@@ -1,0 +1,201 @@
+# The NVIDIA tab
+
+NVIDIA driver profiles: the per-game settings the driver keeps, shown the way
+[NVIDIA Profile Inspector](https://github.com/Orbmu2k/nvidiaProfileInspector) shows them. Pick a
+profile, see every setting stored on it and where each value in force comes from, and change one.
+Make a profile for a game NVIDIA has never heard of, or attach another program to one.
+
+It edits the same database the NVIDIA Control Panel and Profile Inspector edit,
+`%ProgramData%\NVIDIA Corporation\Drs`, through the same documented interface: NvAPI's driver
+settings functions (`NvAPI_DRS_*`) in `nvapi64.dll`, which ships with the driver. Nothing touches
+a running game. Games read their profile when they start, so a change shows up on the next launch.
+
+## What it shows
+
+**Every profile.** The global profile first, then the roughly eight thousand NVIDIA ships and
+any you created. The global profile is what the Control Panel calls *Global Settings*: the
+*current global profile* the driver reports, which is normally its *Base Profile*. When the two
+differ, both are listed, the global one named as such. The search box matches profile names and
+the executables attached to them, so `cs2.exe` finds *Counter-strike 2*.
+
+**Which profiles hold changes.** *Only profiles with changes* narrows the list to profiles that
+store values NVIDIA did not put there, with the count on each row. This is the view people open
+Profile Inspector for: when one game behaves oddly, it is usually because something -- a launcher,
+an overlay, an old tweak guide -- left a value on its profile. On the machine this was built on it
+found ten, mostly FiveM's own profiles plus Steam's web helper and the Godot editor.
+
+What counts as changed differs on the base profile. The driver reports every value there as
+user-set, NVIDIA's included, so on the base profile a value counts as changed when it differs
+from the driver's documented default. That is the closest honest reading, and the row says
+*Not the driver default* rather than *Not NVIDIA's value* so the difference is visible.
+
+**Common settings, pinned.** Eight settings people actually look for sit at the top of every
+profile, whether or not that profile stores them, each with a short note on what it does and
+what it costs: power management mode, maximum pre-rendered frames, the frame rate limiter,
+vertical sync, G-SYNC, preferred refresh rate, texture filtering quality and the shader cache.
+Only settings NVIDIA's SDK documents are pinned. The Control Panel's *Low Latency Mode* writes
+pre-rendered frames plus an undocumented companion setting, and an id nobody publishes is not
+something to put a note on.
+
+**Four views of a profile's settings**, under *Show*:
+
+| View | Lists |
+| --- | --- |
+| Stored on this profile | What the profile stores, plus the common settings. The default. |
+| Every setting | Every setting the driver knows, as this profile resolves it. |
+| Not NVIDIA's values | Only values NVIDIA did not put there. |
+| Differs from global | Only values this profile stores that differ from what the global profile would give. |
+
+**Where each value comes from.** The driver resolves a setting the way a game sees it: the
+game's own profile, then the global profile, then the driver's built-in default. Each row says
+which one answered:
+
+| Label | Meaning |
+| --- | --- |
+| Set on this profile | Somebody stored this value here: you, the Control Panel, another tool, or Nostos. |
+| NVIDIA's value for this profile | NVIDIA ships this profile with this value, and nobody has changed it. |
+| From the global profile | Not stored here. The global profile's value applies. |
+| Driver default | Not stored anywhere. The driver's compiled-in default applies. |
+
+Values are named where NVIDIA names them. Those names come from `NvApiDriverSettings.h` in
+NVIDIA's public [NVAPI SDK](https://github.com/NVIDIA/nvapi), which is MIT-licensed (see
+[THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)). A setting that takes a number -- frames
+per second, frames queued -- is shown and typed in decimal; one that takes a code is shown in
+hex, as NVIDIA writes it. A value the SDK does not name is shown as its number, and so is a
+setting the driver does not name.
+
+Nothing is filled in from community lists. That is the one place this tab deliberately differs
+from Profile Inspector, which ships its own names for undocumented settings: most of what NVIDIA
+predefines for a game is undocumented, so a game's profile reads as hex ids here. A name nobody
+can check is worse than a number, in a program whose point is that it can tell you what it did.
+
+## Why nothing here is rated
+
+Every tweak in the catalog carries an evidence rating and a docs page saying what it is worth.
+Driver settings have neither, and the tab says so rather than inventing one. Whether *Maximum
+pre-rendered frames = 1* helps depends on the game, the engine and where the bottleneck is. The
+common settings get notes on what they do and what they cost, which is a different claim from
+saying they help.
+
+## Changing things
+
+**A setting.** Pick a value from the list, or type one (`0x00000001` or `1`). A number outside
+the range NVIDIA documents for that setting -- 2000 for a limiter that tops out at 1023 -- is
+refused before anything is written, with the range in the message.
+
+**Reset.** On a value somebody stored, the editor offers to put NVIDIA's own state back. What
+that means depends on the profile, and the button says which:
+
+- *Reset to NVIDIA's value* -- NVIDIA ships this profile with a value for the setting.
+- *Remove from this profile* -- it does not, so the value is removed and the game inherits again.
+- *Reset to driver default* -- on the base profile, where removing the value leaves the default.
+
+A reset is a change like any other: journaled first, and undoable.
+
+**A new profile.** *New profile* takes a name and a program, both at once, because the driver
+matches games to profiles by program and a profile without one does nothing. The program is a
+bare file name ending in `.exe`, never a path. The driver lets a program belong to only one
+profile, and a path and a bare name for the same file are exactly where its own bookkeeping is
+known to go wrong; Profile Inspector carries a workaround for it. A program already in another
+profile is refused, and the message names that profile.
+
+**Another program on a profile.** *Add program* in a profile's header attaches one more. Not on
+the global or base profile, which every game already inherits from.
+
+## Changes are tweaks underneath
+
+Each change goes through the same engine as everything else. The tab builds an id for what it
+is changing, and the registry resolves it on demand (`NvidiaChanges.TryCreate`), so none of
+these are listed in the catalog:
+
+```
+nvidia:<profile name>:<setting id in hex>          a setting
+nvidia:Base Profile:1057EB71
+
+nvidia-app:<profile name>|<program>                a program on a profile
+nvidia-app:My Game|mygame.exe
+```
+
+From that point each is an ordinary tweak:
+
+- **The prior state goes to the journal before the driver is touched.** For a setting that is
+  the value and which of three states it was in: inherited, NVIDIA's predefined value, or a
+  value somebody stored. For a program, whether the profile existed before.
+- **Undo puts back that state, not just the number.** An inherited setting is deleted from the
+  profile so it inherits again. A predefined one is restored with
+  `NvAPI_DRS_RestoreProfileDefaultSetting`. A stored one gets its old value back. A program is
+  taken off again, and a profile Nostos created goes with it once nothing is left on it.
+- **Changing the same setting twice still undoes to the original.** The journal keeps the
+  oldest snapshot.
+- **`nos revert --all` and *Revert everything* include these changes,** newest first, so
+  settings changed on a profile Nostos created are put back before the profile goes. History
+  lists them as *NVIDIA: Power management mode (Base Profile)* and *NVIDIA: mygame.exe on 'My
+  Game'*, and they count towards the window's *changes managed by this app*.
+- **Undoing the program that created a profile** from the tab first undoes any other program
+  Nostos put on that profile, so the profile does not outlive the change that made it. A program
+  somebody else attached keeps the profile, and is never touched.
+
+Only programs Nostos attached can be taken off. A program NVIDIA attached can carry matching
+rules (a launcher, a file that must sit beside it) that a re-add by name would lose, so there is
+no honest way to put it back.
+
+From the CLI, the same ids work with `--set`:
+
+```
+nos apply "nvidia:Base Profile:1057EB71" --set value=0x1
+nos apply "nvidia:Counter-strike 2:1057EB71" --set value=reset
+nos apply "nvidia-app:My Game|mygame.exe" --set create=true
+nos revert "nvidia-app:My Game|mygame.exe"
+```
+
+### Run by the app, not the service
+
+The driver accepts these writes from the signed-in user, as it does from the NVIDIA Control
+Panel, so the window makes them itself: `SplitBackend` routes every NVIDIA id locally. The
+service refuses them, and leaves them out of its half of *Revert everything* -- the app reverts
+them straight afterwards. Whether NvAPI's settings functions behave the same for SYSTEM in
+session 0 has not been established, and a revert that half-works there would be worse than one
+that is never attempted. It also means these work with an installed service built before the
+tab existed.
+
+### Never re-applied behind your back
+
+The service re-applies catalog tweaks that Windows Update has reset. It does not re-apply these
+(`ReappliesOnDrift = false`). When a driver setting drifts, the likely cause is that you changed
+it in the NVIDIA Control Panel, and putting the old value back every half hour would overrule
+that decision.
+
+### One loaded session, checked against the files
+
+Loading the database takes about a quarter of a second, and one change used to load it five
+times: read, capture, apply, verify, read back. `DriverProfiles` now keeps one session loaded and
+reuses it while the database files (`nvdrsdb0.bin`, `nvdrsdb1.bin`, `nvdrssel.bin`) have the same
+size and last-write time they had when it was loaded. Anything that saves -- the Control Panel,
+Profile Inspector, a driver update -- changes them, and the next call loads again. Every write,
+and every call that fails, discards the session afterwards, so nothing ever sees edits that were
+not saved. A change now takes about 0.35 s instead of 1.8 s.
+
+## Limits
+
+- **Only number (DWORD) settings can be changed.** String and binary settings are shown, so the
+  profile is described completely, but are read-only, and cannot be reset: there is no way to
+  put a string value back that this program could vouch for.
+- **No checkboxes for bit-flag settings.** NVIDIA documents two, and one of them packs multi-bit
+  fields into a single number, so a checkbox per bit would misdescribe it. Their named values
+  are in the picker like any other setting's.
+- **Profiles cannot be renamed or deleted, except one Nostos created**, which goes when its
+  program is undone. Deleting somebody else's profile has no prior state a revert could restore.
+- **Without an NVIDIA driver,** the tab says why (usually that `nvapi64.dll` is missing) and
+  shows nothing else. The DLL is loaded from System32 only, never from beside the executable.
+
+## Regenerating the value names
+
+```
+curl -L -o NvApiDriverSettings.h https://raw.githubusercontent.com/NVIDIA/nvapi/main/NvApiDriverSettings.h
+python scripts/gen-nvidia-labels.py NvApiDriverSettings.h
+```
+
+This rewrites `src/Nostos.Win32/Nvidia/driver-settings.json`, which is embedded in the build. It
+records each setting's name, its named values, its default and, where the SDK declares one, the
+range of numbers it takes; bit-mask and shift members of packed fields are left out. The script
+reads the header as text and executes nothing from it.

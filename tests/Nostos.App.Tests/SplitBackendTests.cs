@@ -128,4 +128,64 @@ public sealed class SplitBackendTests
         Assert.Equal(["a.machine"], service.Applied);
         Assert.Equal(["a.user"], local.Applied);
     }
+
+    [Fact]
+    public async Task An_nvidia_driver_setting_is_changed_by_the_app_not_the_service()
+    {
+        // The driver takes these writes from the signed-in user, and a service built before
+        // the NVIDIA tab existed does not know the ids at all.
+        var (service, local, split) = Build();
+        var id = Nostos.Tweaks.Native.DriverSettingTweak.IdFor("Base Profile", 0x1057EB71);
+
+        await split.ApplyAsync(id);
+        await split.RevertAsync(id);
+
+        Assert.Empty(service.Applied);
+        Assert.Empty(service.Reverted);
+        Assert.Equal([id], local.Applied);
+        Assert.Equal([id], local.Reverted);
+    }
+
+    [Fact]
+    public async Task A_program_attached_to_an_nvidia_profile_is_also_the_apps_to_do()
+    {
+        var (service, local, split) = Build();
+        var id = Nostos.Tweaks.Native.DriverAppTweak.IdFor("My Game", "mygame.exe");
+
+        await split.ApplyAsync(id);
+        await split.RevertAsync(id);
+
+        Assert.Empty(service.Applied);
+        Assert.Equal([id], local.Applied);
+        Assert.Equal([id], local.Reverted);
+    }
+
+    [Fact]
+    public async Task Revert_all_reports_the_half_that_managed_it_rather_than_the_half_that_failed()
+    {
+        var service = new ScriptedRevertAll(new ChangeResult("nvidia:Base Profile:1057EB71", Outcome.Failed,
+            "tweak no longer exists in this build", false));
+        var local = new ScriptedLocal(new ChangeResult("nvidia:Base Profile:1057EB71", Outcome.Reverted, "restored", false));
+        var split = new SplitBackend(service, local);
+
+        var result = Assert.Single(await split.RevertAllAsync());
+
+        Assert.Equal(Outcome.Reverted, result.Outcome);
+    }
+
+    private sealed class ScriptedRevertAll(params ChangeResult[] results) : FakeBackend
+    {
+        public override Task<IReadOnlyList<ChangeResult>> RevertAllAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<ChangeResult>>(results);
+    }
+
+    private sealed class ScriptedLocal(params ChangeResult[] results) : FakeBackend, ILocalBackend
+    {
+        public TweakScope? ScopeOf(string tweakId) => null;
+
+        public IReadOnlyList<TweakSelection> ProfileSelections(string name) => [];
+
+        public override Task<IReadOnlyList<ChangeResult>> RevertAllAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<ChangeResult>>(results);
+    }
 }

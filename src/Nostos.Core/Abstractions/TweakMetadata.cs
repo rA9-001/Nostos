@@ -116,6 +116,16 @@ public sealed record TweakMetadata
 
     public bool RequiresElevation { get; init; } = true;
 
+    /// <summary>
+    /// Whether the service puts this back when it finds the machine has drifted. True for the
+    /// catalog, where drift means Windows Update reset a key nobody else has a reason to touch.
+    ///
+    /// False for NVIDIA driver settings, because there drift usually means a person changed
+    /// the setting in the NVIDIA Control Panel on purpose. The reconciler would put back the
+    /// value it remembers on top of their decision, and do it again every half hour.
+    /// </summary>
+    public bool ReappliesOnDrift { get; init; } = true;
+
     /// <summary>Repo-relative docs page. CI fails if this file does not exist.</summary>
     public string DocsPath => $"docs/tweaks/{Id}.md";
 

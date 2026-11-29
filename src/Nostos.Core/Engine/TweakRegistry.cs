@@ -6,9 +6,18 @@ namespace Nostos.Core.Engine;
 public sealed class TweakRegistry
 {
     private readonly Dictionary<string, ITweak> _byId;
+    private readonly Func<string, ITweak?>? _resolve;
 
-    public TweakRegistry(IEnumerable<ITweak> tweaks)
+    /// <param name="resolve">
+    /// Builds a tweak for an id that is not in the catalog, or returns null. This is how NVIDIA
+    /// driver settings get the same journal, rollback and revert as everything else: there are
+    /// thousands of profiles and over a hundred settings, so they cannot be listed up front, but
+    /// an id such as <c>nvidia:Base Profile:1057EB71</c> names exactly one of them. Resolved
+    /// tweaks are never part of <see cref="All"/>, so they do not appear in the catalog.
+    /// </param>
+    public TweakRegistry(IEnumerable<ITweak> tweaks, Func<string, ITweak?>? resolve = null)
     {
+        _resolve = resolve;
         _byId = new Dictionary<string, ITweak>(StringComparer.OrdinalIgnoreCase);
         foreach (var tweak in tweaks)
         {
@@ -19,7 +28,7 @@ public sealed class TweakRegistry
 
     public IReadOnlyCollection<ITweak> All => _byId.Values;
 
-    public ITweak? Find(string id) => _byId.GetValueOrDefault(id);
+    public ITweak? Find(string id) => _byId.GetValueOrDefault(id) ?? _resolve?.Invoke(id);
 
     public ITweak Get(string id) => Find(id)
         ?? throw new KeyNotFoundException($"Unknown tweak '{id}'. Run `nos list` to see the catalog.");

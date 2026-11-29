@@ -1,0 +1,1231 @@
+{
+  "source": "NvApiDriverSettings.h from the NVIDIA NVAPI SDK, https://github.com/NVIDIA/nvapi",
+  "copyright": "Copyright (c) 2019-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.",
+  "license": "MIT",
+  "generatedBy": "scripts/gen-nvidia-labels.py",
+  "settings": {
+    "00198FFF": {
+      "name": "Shader Cache",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000001"
+    },
+    "0019A002": {
+      "name": "shader cache path to dll"
+    },
+    "0019BB68": {
+      "name": "Texture filtering - Negative LOD bias",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "002ECAF2": {
+      "name": "Texture filtering - Trilinear optimization",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "005A375C": {
+      "name": "Vertical Sync Tear Control",
+      "values": {
+        "96861077": "Disable",
+        "99941284": "Enable"
+      },
+      "default": "96861077"
+    },
+    "00638E8F": {
+      "name": "Texture filtering - Driver Controlled LOD Bias",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000001"
+    },
+    "0064B541": {
+      "name": "Preferred refresh rate",
+      "values": {
+        "00000000": "Application controlled",
+        "00000001": "Highest available"
+      },
+      "default": "00000000"
+    },
+    "00664339": {
+      "name": "NVIDIA Predefined Ambient Occlusion Usage",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Enabled"
+      },
+      "default": "00000000"
+    },
+    "00667329": {
+      "name": "Ambient Occlusion",
+      "values": {
+        "00000000": "Off",
+        "00000001": "Low",
+        "00000002": "Medium",
+        "00000003": "High"
+      },
+      "default": "00000000"
+    },
+    "00738E8F": {
+      "name": "Texture filtering - LOD Bias",
+      "default": "00000000"
+    },
+    "007BA09E": {
+      "name": "Maximum pre-rendered frames",
+      "values": {
+        "00000000": "App controlled"
+      },
+      "default": "00000000",
+      "min": "00000000",
+      "max": "000000FF"
+    },
+    "0084CD70": {
+      "name": "Texture filtering - Anisotropic filter optimization",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "0098C1AC": {
+      "name": "Enable sample interleaving (MFAA)",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "00A879CF": {
+      "name": "Vertical Sync",
+      "values": {
+        "08416747": "Forceoff",
+        "13245256": "Flipinterval4",
+        "18888888": "Virtual",
+        "32610244": "Flipinterval2",
+        "47814940": "Forceon",
+        "60925292": "Passive",
+        "71271021": "Flipinterval3"
+      },
+      "default": "60925292"
+    },
+    "00AB8687": {
+      "name": "VAB Default Data",
+      "values": {
+        "00000000": "Zero",
+        "00000001": "Uint one",
+        "3F800000": "Float one",
+        "7F800000": "Float pos inf",
+        "7FC00000": "Float nan",
+        "FFFFFFFF": "Use api defaults"
+      },
+      "default": "FFFFFFFF"
+    },
+    "00AC8497": {
+      "name": "Shader disk cache maximum size",
+      "default": "00004000",
+      "min": "00000000",
+      "max": "FFFFFFFF"
+    },
+    "00AE785C": {
+      "name": "PowerThrottle",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "00B65E72": {
+      "name": "Export Performance Counters for DX9 only",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "00CE2691": {
+      "name": "Texture filtering - Quality",
+      "values": {
+        "00000000": "Quality",
+        "0000000A": "Performance",
+        "00000014": "Highperformance",
+        "FFFFFFF6": "Highquality"
+      },
+      "default": "00000000"
+    },
+    "00CE2692": {
+      "name": "Texture filtering - Quality Substitution",
+      "values": {
+        "00000000": "No substitution",
+        "00000001": "Highquality becomes quality"
+      },
+      "default": "00000000"
+    },
+    "00D74EF6": {
+      "name": "Offline Shader Compile",
+      "values": {
+        "07184358": "Off",
+        "64318112": "On"
+      },
+      "default": "64318112"
+    },
+    "00DB1337": {
+      "name": "ICafe Settings"
+    },
+    "00E73211": {
+      "name": "Texture filtering - Anisotropic sample optimization",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "10111133": {
+      "name": "Virtual Reality pre-rendered frames",
+      "values": {
+        "00000000": "App controlled"
+      },
+      "default": "00000001",
+      "min": "00000000",
+      "max": "000000FF"
+    },
+    "10115C8C": {
+      "name": "Battery Boost Application FPS",
+      "values": {
+        "00000000": "No override"
+      },
+      "default": "00000000",
+      "min": "00000001",
+      "max": "000003FF"
+    },
+    "10115C8D": {
+      "name": "External Quiet Mode (XQM)",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "101AE763": {
+      "name": "Flag to control smooth AFR behavior",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "101E61A9": {
+      "name": "Anisotropic filtering setting",
+      "values": {
+        "00000000": "None point",
+        "00000001": "None linear"
+      },
+      "default": "00000001"
+    },
+    "10287051": {
+      "name": "SLI indicator",
+      "values": {
+        "24545582": "Enabled",
+        "34534064": "Disabled"
+      },
+      "default": "34534064"
+    },
+    "10308298": {
+      "name": "Override DLSSG mode",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Off",
+        "00000002": "On",
+        "00000003": "Auto",
+        "00000004": "Dynamic"
+      },
+      "default": "00000000"
+    },
+    "1033CEC1": {
+      "name": "NVIDIA predefined SLI mode",
+      "values": {
+        "00000000": "Autoselect",
+        "00000001": "Force single",
+        "00000002": "Force afr",
+        "00000003": "Force afr2",
+        "00000004": "Force sfr",
+        "00000005": "Force afr of sfr  fallback 3afr"
+      },
+      "default": "00000000"
+    },
+    "1033CEC2": {
+      "name": "NVIDIA predefined SLI mode on DirectX 10",
+      "values": {
+        "00000000": "Autoselect",
+        "00000001": "Force single",
+        "00000002": "Force afr",
+        "00000003": "Force afr2",
+        "00000004": "Force sfr",
+        "00000005": "Force afr of sfr  fallback 3afr"
+      },
+      "default": "00000000"
+    },
+    "1033CED1": {
+      "name": "SLI rendering mode",
+      "values": {
+        "00000000": "Autoselect",
+        "00000001": "Force single",
+        "00000002": "Force afr",
+        "00000003": "Force afr2",
+        "00000004": "Force sfr",
+        "00000005": "Force afr of sfr  fallback 3afr"
+      },
+      "default": "00000000"
+    },
+    "1033DCD1": {
+      "name": "Number of GPUs to use on SLI rendering mode",
+      "values": {
+        "00000000": "Autoselect",
+        "00000001": "One",
+        "00000002": "Two",
+        "00000003": "Three",
+        "00000004": "Four"
+      },
+      "default": "00000000"
+    },
+    "1033DCD2": {
+      "name": "NVIDIA predefined number of GPUs to use on SLI rendering mode",
+      "values": {
+        "00000000": "Autoselect",
+        "00000001": "One",
+        "00000002": "Two",
+        "00000003": "Three",
+        "00000004": "Four"
+      },
+      "default": "00000000"
+    },
+    "1033DCD3": {
+      "name": "NVIDIA predefined number of GPUs to use on SLI rendering mode on DirectX 10",
+      "values": {
+        "00000000": "Autoselect",
+        "00000001": "One",
+        "00000002": "Two",
+        "00000003": "Three",
+        "00000004": "Four"
+      },
+      "default": "00000000"
+    },
+    "1034CB89": {
+      "name": "NVIDIA Predefined FXAA Usage",
+      "values": {
+        "00000000": "Disallowed",
+        "00000001": "Allowed"
+      },
+      "default": "00000001"
+    },
+    "10354FF8": {
+      "name": "List of Universal GPU ids"
+    },
+    "1035DB89": {
+      "name": "NVIDIA Predefined Ansel Usage",
+      "values": {
+        "00000000": "Disallowed",
+        "00000001": "Allowed"
+      },
+      "default": "00000001"
+    },
+    "103BCCB5": {
+      "name": "No override of Anisotropic filtering",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "10444444": {
+      "name": "NVIDIA Quality upscaling",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "104554B6": {
+      "name": "Application Profile Notification Popup Timeout",
+      "values": {
+        "00000000": "Disabled",
+        "00000009": "Nine seconds",
+        "0000000F": "Fifteen seconds",
+        "0000001E": "Thirty seconds",
+        "0000003C": "One minute",
+        "00000078": "Two minutes"
+      },
+      "default": "00000000"
+    },
+    "104D6667": {
+      "name": "Override DLSSG multi-frame count",
+      "values": {
+        "00000000": "Off"
+      },
+      "default": "00000000",
+      "min": "00000001",
+      "max": "0000000F"
+    },
+    "10562D0F": {
+      "name": "Override maximum DLSSG dynamic multi frame count",
+      "values": {
+        "00000000": "Off"
+      },
+      "default": "00000000",
+      "min": "00000001",
+      "max": "00FFFFFF"
+    },
+    "1057EB71": {
+      "name": "Power management mode",
+      "values": {
+        "00000000": "Adaptive",
+        "00000001": "Prefer max",
+        "00000002": "Driver controlled",
+        "00000003": "Prefer consistent performance",
+        "00000004": "Prefer min",
+        "00000005": "Optimal power"
+      },
+      "default": "00000005",
+      "min": "00000000",
+      "max": "00000005"
+    },
+    "1068FB9C": {
+      "name": "Enable FXAA Indicator",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "106D5CFF": {
+      "name": "Do not display this profile in the Control Panel",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Enabled"
+      },
+      "default": "00000000"
+    },
+    "1074C972": {
+      "name": "Enable FXAA",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "1075D972": {
+      "name": "Enable Ansel",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000001"
+    },
+    "107AFC5B": {
+      "name": "Antialiasing - SLI AA",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Enabled"
+      },
+      "default": "00000000"
+    },
+    "107CDDBC": {
+      "name": "Steam Application ID"
+    },
+    "107D639D": {
+      "name": "Antialiasing - Gamma correction",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On if fos",
+        "00000002": "On always"
+      },
+      "default": "00000000"
+    },
+    "107EFC5B": {
+      "name": "Antialiasing - Mode",
+      "values": {
+        "00000000": "App control",
+        "00000001": "Override",
+        "00000002": "Enhance"
+      },
+      "default": "00000000"
+    },
+    "10835002": {
+      "name": "Frame Rate Limiter",
+      "values": {
+        "00000000": "Disabled"
+      },
+      "default": "00000000",
+      "min": "00000000",
+      "max": "000003FF"
+    },
+    "10835016": {
+      "name": "Idle Application Max FPS Limit"
+    },
+    "10835017": {
+      "name": "Idle Application Threshold Time out in seconds"
+    },
+    "1085DA8A": {
+      "name": "Ansel flags for enabled applications",
+      "values": {
+        "00000000": "Disallowed",
+        "00000001": "Allowed"
+      },
+      "default": "00000000"
+    },
+    "108F0841": {
+      "name": "Export Performance Counters",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "1094F157": {
+      "name": "Toggle the VRR global feature",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Enabled"
+      },
+      "default": "00000001"
+    },
+    "1094F16F": {
+      "name": "Display the PhysX indicator",
+      "values": {
+        "24545582": "Enabled",
+        "34534064": "Disabled"
+      },
+      "default": "34534064"
+    },
+    "1094F1F7": {
+      "name": "VRR requested state",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Fullscreen only",
+        "00000002": "Fullscreen and windowed"
+      },
+      "default": "00000001"
+    },
+    "1095F16F": {
+      "name": "Display the VRR Overlay Indicator",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Enabled"
+      },
+      "default": "00000001"
+    },
+    "1095F170": {
+      "name": "Autoalign flash indicator",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Enabled"
+      },
+      "default": "00000001"
+    },
+    "10A879AC": {
+      "name": "G-SYNC",
+      "values": {
+        "00000000": "Allow",
+        "00000001": "Force off",
+        "00000002": "Disallow",
+        "00000003": "Ulmb",
+        "00000004": "Fixed refresh"
+      },
+      "default": "00000000"
+    },
+    "10A879CE": {
+      "name": "Variable refresh Rate",
+      "values": {
+        "00000000": "Disable",
+        "00000001": "Enable",
+        "9F95128E": "Notsupported"
+      },
+      "default": "00000001"
+    },
+    "10A879CF": {
+      "name": "G-SYNC",
+      "values": {
+        "00000000": "Allow",
+        "00000001": "Force off",
+        "00000002": "Disallow",
+        "00000003": "Ulmb",
+        "00000004": "Fixed refresh"
+      },
+      "default": "00000000"
+    },
+    "10AFB768": {
+      "name": "Override DLSS-SR performance mode",
+      "values": {
+        "00000000": "Ngx dlss sr mode performance",
+        "00000001": "Ngx dlss sr mode balanced",
+        "00000002": "Ngx dlss sr mode quality",
+        "00000003": "Ngx dlss sr mode snippet controlled",
+        "00000004": "Ngx dlss sr mode dlaa",
+        "00000005": "Ngx dlss sr mode ultra performance",
+        "00000006": "Ngx dlss sr mode custom",
+        "00000007": "Ngx dlss sr mode reserved a"
+      },
+      "default": "00000003"
+    },
+    "10AFB76C": {
+      "name": "Override DLSS performance mode to be ultra-perfomance",
+      "values": {
+        "00000000": "Ngx dlss override optimal settings none",
+        "00000001": "Ngx dlss override optimal settings perf to 9x"
+      },
+      "default": "00000000"
+    },
+    "10BD9423": {
+      "name": "Override DLSS-RR performance mode",
+      "values": {
+        "00000000": "Ngx dlss rr mode performance",
+        "00000001": "Ngx dlss rr mode balanced",
+        "00000002": "Ngx dlss rr mode quality",
+        "00000003": "Ngx dlss rr mode snippet controlled",
+        "00000004": "Ngx dlss rr mode dlaa",
+        "00000005": "Ngx dlss rr mode ultra performance",
+        "00000006": "Ngx dlss rr mode custom"
+      },
+      "default": "00000003"
+    },
+    "10C7D4A2": {
+      "name": "Override scaling ratio for DLSS-RR",
+      "default": "00000000",
+      "min": "00000021",
+      "max": "00000064"
+    },
+    "10C7D519": {
+      "name": "Override reserved key 2 for FG",
+      "default": "00000000"
+    },
+    "10C7D57E": {
+      "name": "Override reserved key 1 for FG",
+      "default": "00000000"
+    },
+    "10C7D597": {
+      "name": "Override reserved key 2 for RR",
+      "default": "00000000"
+    },
+    "10C7D684": {
+      "name": "Override reserved key 1 for SR",
+      "default": "00000000"
+    },
+    "10C7D82C": {
+      "name": "Override reserved key 2 for SR",
+      "default": "00000000"
+    },
+    "10C7D86C": {
+      "name": "Override reserved key 1 for RR",
+      "default": "00000000"
+    },
+    "10CF4125": {
+      "name": "Override DLSSG Target Frame Rate",
+      "values": {
+        "00000000": "Disabled",
+        "01000000": "Auto"
+      },
+      "default": "00000000",
+      "min": "00000001",
+      "max": "00FFFFFF"
+    },
+    "10D1EF29": {
+      "name": "Maximum GPU Power"
+    },
+    "10D2BB16": {
+      "name": "Anisotropic filtering mode",
+      "values": {
+        "00000000": "App",
+        "00000001": "User",
+        "00000002": "Cond"
+      },
+      "default": "00000000"
+    },
+    "10D48A85": {
+      "name": "Antialiasing - Transparency Supersampling",
+      "values": {
+        "00000000": "Samples one",
+        "00000001": "Mode alpha test",
+        "00000002": "Mode pixel kill",
+        "00000004": "Mode dyn branch",
+        "00000008": "Mode all",
+        "0000000F": "Mode max",
+        "00000010": "Samples two",
+        "00000020": "Samples four",
+        "00000023": "Transparency",
+        "00000030": "Samples eight",
+        "00000100": "Disallow traa"
+      },
+      "default": "00000000"
+    },
+    "10D773D2": {
+      "name": "Antialiasing - Setting",
+      "values": {
+        "00000000": "None",
+        "00000001": "Supersample 2x h",
+        "00000002": "Supersample 2x v",
+        "00000003": "Free 0x03",
+        "00000004": "Free 0x04",
+        "00000005": "Supersample 4x",
+        "00000006": "Supersample 4x bias",
+        "00000007": "Supersample 4x gaussian",
+        "00000008": "Free 0x08",
+        "00000009": "Free 0x09",
+        "0000000A": "Supersample 9x",
+        "0000000B": "Supersample 9x bias",
+        "0000000C": "Supersample 16x",
+        "0000000D": "Supersample 16x bias",
+        "0000000E": "Multisample 2x diagonal",
+        "0000000F": "Multisample 2x quincunx",
+        "00000010": "Multisample 4x",
+        "00000011": "Free 0x11",
+        "00000012": "Multisample 4x gaussian",
+        "00000013": "Mixedsample 4x skewed 4tap",
+        "00000014": "Free 0x14",
+        "00000015": "Free 0x15",
+        "00000016": "Mixedsample 6x",
+        "00000017": "Mixedsample 6x skewed 6tap",
+        "00000018": "Mixedsample 8x",
+        "00000019": "Mixedsample 8x skewed 8tap",
+        "0000001A": "Mixedsample 16x",
+        "0000001B": "Multisample 4x gamma",
+        "0000001C": "Multisample 16x",
+        "0000001D": "Vcaa 32x 8v24",
+        "0000001E": "Corruption check",
+        "0000001F": "6x ct",
+        "00000020": "Multisample 2x diagonal gamma",
+        "00000021": "Supersample 4x gamma",
+        "00000022": "Multisample 4x fosgamma",
+        "00000023": "Multisample 2x diagonal fosgamma",
+        "00000024": "Supersample 4x fosgamma",
+        "00000025": "Multisample 8x",
+        "00000026": "Vcaa 8x 4v4",
+        "00000027": "Vcaa 16x 4v12",
+        "00000028": "Vcaa 16x 8v8",
+        "00000029": "Mixedsample 32x",
+        "0000002A": "Supervcaa 64x 4v12",
+        "0000002B": "Supervcaa 64x 8v8",
+        "0000002C": "Mixedsample 64x",
+        "0000002D": "Mixedsample 128x",
+        "0000002E": "Count",
+        "F1C57815": "Method max"
+      },
+      "default": "00000000"
+    },
+    "10E41DF1": {
+      "name": "Override DLSS-FG preset",
+      "values": {
+        "00000000": "Off",
+        "00000001": "Render preset a",
+        "00000002": "Render preset b",
+        "00000003": "Render preset c",
+        "00000004": "Render preset d",
+        "00000005": "Render preset e",
+        "00000006": "Render preset f",
+        "00000007": "Render preset g",
+        "00000008": "Render preset h",
+        "00000009": "Render preset i",
+        "0000000A": "Render preset j",
+        "0000000B": "Render preset k",
+        "0000000C": "Render preset l",
+        "0000000D": "Render preset m",
+        "0000000E": "Render preset n",
+        "0000000F": "Render preset o",
+        "00000010": "Render preset p",
+        "00000011": "Render preset q",
+        "00000012": "Render preset r",
+        "00000013": "Render preset s",
+        "00000014": "Render preset t",
+        "00000015": "Render preset u",
+        "00000016": "Render preset v",
+        "00000017": "Render preset w",
+        "00000018": "Render preset x",
+        "00000019": "Render preset y",
+        "0000001A": "Render preset z",
+        "00FFFFFE": "Render preset default",
+        "00FFFFFF": "Render preset latest"
+      },
+      "default": "00000000"
+    },
+    "10E41DF3": {
+      "name": "Override DLSS-SR presets",
+      "values": {
+        "00000000": "Off",
+        "00000001": "Render preset a",
+        "00000002": "Render preset b",
+        "00000003": "Render preset c",
+        "00000004": "Render preset d",
+        "00000005": "Render preset e",
+        "00000006": "Render preset f",
+        "00000007": "Render preset g",
+        "00000008": "Render preset h",
+        "00000009": "Render preset i",
+        "0000000A": "Render preset j",
+        "0000000B": "Render preset k",
+        "0000000C": "Render preset l",
+        "0000000D": "Render preset m",
+        "0000000E": "Render preset n",
+        "0000000F": "Render preset o",
+        "00FFFFFF": "Render preset latest"
+      },
+      "default": "00000000"
+    },
+    "10E41DF4": {
+      "name": "Override DLSS mode to be DLAA",
+      "values": {
+        "00000000": "Dlaa default",
+        "00000001": "Dlaa on"
+      },
+      "default": "00000000"
+    },
+    "10E41DF5": {
+      "name": "Override scaling ratio for DLSS-SR",
+      "default": "00000000",
+      "min": "00000021",
+      "max": "00000064"
+    },
+    "10E41DF7": {
+      "name": "Override DLSS-RR preset",
+      "values": {
+        "00000000": "Off",
+        "00000001": "Render preset a",
+        "00000002": "Render preset b",
+        "00000003": "Render preset c",
+        "00000004": "Render preset d",
+        "00000005": "Render preset e",
+        "00000006": "Render preset f",
+        "00000007": "Render preset g",
+        "00000008": "Render preset h",
+        "00000009": "Render preset i",
+        "0000000A": "Render preset j",
+        "0000000B": "Render preset k",
+        "0000000C": "Render preset l",
+        "0000000D": "Render preset m",
+        "0000000E": "Render preset n",
+        "0000000F": "Render preset o",
+        "00FFFFFF": "Render preset latest"
+      },
+      "default": "00000000"
+    },
+    "10E41DF8": {
+      "name": "Override DLSS NR presets",
+      "values": {
+        "00000000": "Off",
+        "00000001": "Render preset a",
+        "00000002": "Render preset b",
+        "00000003": "Render preset c",
+        "00000004": "Render preset d",
+        "00FFFFFF": "Render preset latest"
+      },
+      "default": "00000000"
+    },
+    "10E41E01": {
+      "name": "Enable DLSS-SR override",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "10E41E02": {
+      "name": "Enable DLSS-RR override",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "10E41E03": {
+      "name": "Enable DLSS-FG override",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "10E41E04": {
+      "name": "Enable DLSS NR override",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "10E41E05": {
+      "name": "Enable DLSS NR SL override",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "10E41E06": {
+      "name": "Enable Streamline override",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "10ECDB82": {
+      "name": "Antialiasing - Behavior Flags",
+      "values": {
+        "00000000": "None",
+        "00000001": "Treat override as app controlled",
+        "00000002": "Treat override as enhance",
+        "00000003": "Disable override",
+        "00000004": "Treat enhance as app controlled",
+        "00000008": "Treat enhance as override",
+        "0000000C": "Disable enhance",
+        "00010000": "Map vcaa to multisampling",
+        "00020000": "Sli disable transparency supersampling",
+        "00040000": "Disable cplaa",
+        "00080000": "Skip rt dim check for enhance",
+        "00100000": "Disable sliaa",
+        "0F000000": "Non aa rt bpp div 4",
+        "F0000000": "Aa rt bpp div 4"
+      },
+      "default": "00000000"
+    },
+    "10F9DC80": {
+      "name": "Optimus flags for enabled applications",
+      "values": {
+        "00000000": "Integrated",
+        "00000001": "Enable",
+        "00000002": "User editable",
+        "00000008": "Varying bit",
+        "00000010": "Auto select",
+        "80000000": "Override bit"
+      },
+      "default": "00000010"
+    },
+    "10F9DC81": {
+      "name": "Enable application for Optimus",
+      "values": {
+        "00000000": "Integrated",
+        "00000001": "Enable",
+        "00000002": "User editable",
+        "00000008": "Varying bit",
+        "00000010": "Auto select",
+        "80000000": "Override bit"
+      },
+      "default": "00000010"
+    },
+    "10F9DC82": {
+      "name": "Maximum resolution allowed for a given application"
+    },
+    "10F9DC83": {
+      "name": "Maximum AA samples allowed for a given application",
+      "default": "00000000",
+      "min": "00000000",
+      "max": "00000010"
+    },
+    "10F9DC84": {
+      "name": "Shim Rendering Mode Options per application for Optimus",
+      "values": {
+        "00000000": "Default rendering mode",
+        "00000001": "Disable async present",
+        "00000002": "Ehshell detect",
+        "00000004": "Flashplayer host detect",
+        "00000008": "Video drm app detect",
+        "00000010": "Ignore overrides",
+        "00000020": "Reserved1",
+        "00000040": "Enable dwm async present",
+        "00000080": "Reserved2",
+        "00000100": "Allow inheritance",
+        "00000200": "Disable wrappers",
+        "00000400": "Disable dxgi wrappers",
+        "00000800": "Prune unsupported formats",
+        "00001000": "Enable alpha format",
+        "00002000": "Igpu transcoding",
+        "00004000": "Disable cuda",
+        "00008000": "Allow cp caps for video",
+        "00010000": "Igpu transcoding fwd optimus",
+        "00020000": "Disable during secure boot",
+        "00040000": "Invert for quadro",
+        "00080000": "Invert for mshybrid",
+        "00100000": "Register process enable gold",
+        "00200000": "Handle windowed mode perf opt",
+        "00400000": "Handle win7 async runtime bug",
+        "00800000": "Explicit adapter opted by app",
+        "01000000": "Allow dynamic display mux switch",
+        "02000000": "Disallow dynamic display mux switch",
+        "04000000": "Disable turing power policy",
+        "08000000": "Allow dynamic display mux switch mdm",
+        "10000000": "Disallow dynamic display mux switch mdm"
+      },
+      "default": "00000000"
+    },
+    "10FC2D9C": {
+      "name": "Antialiasing - Transparency Multisampling",
+      "values": {
+        "00000000": "Mode off",
+        "00000004": "Mode on"
+      },
+      "default": "00000000"
+    },
+    "10FDEC23": {
+      "name": "Vsync - Behavior Flags",
+      "values": {
+        "00000000": "None",
+        "00000001": "Ignore flipinterval multiple"
+      },
+      "default": "00000000"
+    },
+    "112493BD": {
+      "name": "Stereo - Dongle Support",
+      "values": {
+        "00000000": "Off",
+        "00000001": "Dac",
+        "00000002": "Dlp"
+      },
+      "default": "00000001"
+    },
+    "11333333": {
+      "name": "Stereo - swap mode",
+      "values": {
+        "00000000": "Application control",
+        "00000001": "Per eye",
+        "00000002": "Per eye pair",
+        "00000003": "Legacy behavior",
+        "00000004": "Per eye for swap group"
+      },
+      "default": "00000000"
+    },
+    "1194F158": {
+      "name": "Enable G-SYNC globally",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Fullscreen only",
+        "00000002": "Fullscreen and windowed"
+      },
+      "default": "00000001"
+    },
+    "11AA9E99": {
+      "name": "Stereo - Enable",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "11AE435C": {
+      "name": "Stereo - Swap eyes",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "11E91A61": {
+      "name": "Stereo - Display mode",
+      "values": {
+        "00000000": "Shutter glasses",
+        "00000001": "Vertical interlaced",
+        "00000002": "Twinview",
+        "00000003": "Nv17 shutter glasses auto",
+        "00000004": "Nv17 shutter glasses dac0",
+        "00000005": "Nv17 shutter glasses dac1",
+        "00000006": "Color line",
+        "00000007": "Color interleaved",
+        "00000008": "Anaglyph",
+        "00000009": "Horizontal interlaced",
+        "0000000A": "Side field",
+        "0000000B": "Sub field",
+        "0000000C": "Checkerboard",
+        "0000000D": "Inverse checkerboard",
+        "0000000E": "Tridelity sl",
+        "0000000F": "Tridelity mv",
+        "00000010": "Seefront",
+        "00000011": "Stereo mirror",
+        "00000012": "Frame sequential",
+        "00000013": "Autodetect passive mode",
+        "00000014": "Aegis dt frame sequential",
+        "00000015": "Oem emitter frame sequential",
+        "00000016": "Dp inband",
+        "FFFFFFFF": "Use hw default"
+      },
+      "default": "00000000"
+    },
+    "201F619F": {
+      "name": "Buffer-flipping mode",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "202888C1": {
+      "name": "Event Log Tmon Severity Threshold",
+      "values": {
+        "00000000": "Disable",
+        "00000001": "Critical",
+        "00000002": "Warning",
+        "00000003": "Information",
+        "00000004": "Most",
+        "00000005": "Verbose"
+      },
+      "default": "00000004"
+    },
+    "204D9A0C": {
+      "name": "Force Stereo shuttering",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On"
+      },
+      "default": "00000000"
+    },
+    "20655CFA": {
+      "name": "OpenGL default swap interval sign",
+      "values": {
+        "00000000": "Positive",
+        "00000001": "Negative"
+      },
+      "default": "00000000"
+    },
+    "206A6582": {
+      "name": "OpenGL default swap interval",
+      "values": {
+        "00000000": "Tear",
+        "00000001": "Vsync one",
+        "10000000": "Force on",
+        "F0000000": "Force off",
+        "FFFFFFFF": "Disable"
+      },
+      "default": "00000001"
+    },
+    "206C28C4": {
+      "name": "Enable overlay",
+      "values": {
+        "00000000": "Off",
+        "00000001": "On",
+        "00000002": "Force sw"
+      },
+      "default": "00000000"
+    },
+    "206C4581": {
+      "name": "OpenGL default swap interval fraction",
+      "values": {
+        "00000000": "Zero scanlines",
+        "00000064": "One full frame of scanlines"
+      },
+      "default": "00000000"
+    },
+    "2072C5A3": {
+      "name": "OpenGL GDI compatibility",
+      "values": {
+        "00000000": "Prefer disabled",
+        "00000001": "Prefer enabled",
+        "00000002": "Auto"
+      },
+      "default": "00000002"
+    },
+    "20797D6C": {
+      "name": "High level control of the rendering quality on OpenGL",
+      "values": {
+        "00000000": "Qual",
+        "0000000A": "Perf",
+        "00000014": "Hperf",
+        "FFFFFFF6": "Hqual"
+      },
+      "default": "00000000"
+    },
+    "2089BF6C": {
+      "name": "Antialiasing - Line gamma",
+      "values": {
+        "00000010": "Disabled",
+        "00000023": "Enabled"
+      },
+      "default": "00000010",
+      "min": "00000001",
+      "max": "00000064"
+    },
+    "208E55E3": {
+      "name": "Maximum frames allowed"
+    },
+    "2092D3BE": {
+      "name": "Enable NV_gpu_multicast extension",
+      "values": {
+        "00000000": "Disable",
+        "00000001": "Enable",
+        "00000002": "Force disable",
+        "00000004": "Allow mosaic"
+      },
+      "default": "00000000"
+    },
+    "2097C2F6": {
+      "name": "Deep color for 3D applications",
+      "values": {
+        "00000000": "Disable",
+        "00000001": "Enable"
+      },
+      "default": "00000001"
+    },
+    "209AE66F": {
+      "name": "Exported Overlay pixel types",
+      "values": {
+        "00000000": "None",
+        "00000001": "Ci",
+        "00000002": "Rgba",
+        "00000003": "Ci and rgba"
+      },
+      "default": "00000001"
+    },
+    "209DF23E": {
+      "name": "Event Log Severity Threshold",
+      "values": {
+        "00000000": "Disable",
+        "00000001": "Critical",
+        "00000002": "Warning",
+        "00000003": "Information",
+        "00000004": "All"
+      },
+      "default": "00000004"
+    },
+    "20A29055": {
+      "name": "Unified back/depth buffer",
+      "values": {
+        "00000000": "Disable",
+        "00000001": "Enable",
+        "FFFFFFFF": "Use hw default"
+      },
+      "default": "00000000"
+    },
+    "20C1221E": {
+      "name": "Threaded optimization",
+      "values": {
+        "00000001": "Enable",
+        "00000002": "Disable"
+      },
+      "default": "00000000"
+    },
+    "20D0F3E6": {
+      "name": "Preferred OpenGL GPU"
+    },
+    "20D690F8": {
+      "name": "Vulkan/OpenGL present method",
+      "values": {
+        "00000000": "Prefer disabled",
+        "00000001": "Prefer enabled",
+        "00000002": "Auto"
+      },
+      "default": "00000002"
+    },
+    "20FDD1F9": {
+      "name": "Triple buffering",
+      "values": {
+        "00000000": "Disabled",
+        "00000001": "Enabled"
+      },
+      "default": "00000000"
+    },
+    "20FF7493": {
+      "name": "Extension String version"
+    }
+  }
+}

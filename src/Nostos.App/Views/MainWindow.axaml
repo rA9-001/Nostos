@@ -381,6 +381,13 @@
           <views:StartupView Classes="page" />
         </TabItem>
 
+        <!-- The driver's per-game profiles. Its own view model, and nothing is read until the
+             tab is first selected: listing eight thousand profiles is not free, and a machine
+             without an NVIDIA card should never try. -->
+        <TabItem Header="{loc:Tr tab.nvidia}" IsSelected="{Binding Nvidia.IsActive, Mode=TwoWay}">
+          <views:NvidiaView Classes="page" DataContext="{Binding Nvidia}" />
+        </TabItem>
+
         <!-- After Startup, because both are pages about what Windows does on its own rather
              than pages of catalog. Its rows are the same view models the Tweaks tab holds, so
              switching one here shows there too. -->
