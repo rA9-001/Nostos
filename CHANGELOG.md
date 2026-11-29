@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
-## Unreleased
+## 0.4.0 - 2026-11-29
 
 ### Added
 - **An NVIDIA tab: driver profiles, the way NVIDIA Profile Inspector shows them.** Every profile

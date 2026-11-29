@@ -313,13 +313,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ```
 src/Nostos.Core/     Engine, journal, profiles, safety, settings, the control-pipe contract.
                      No Windows dependency, fully unit-tested.
-src/Nostos.Win32/    Registry, power schemes, process control, P/Invoke.
+src/Nostos.Win32/    Registry, power schemes, process control, P/Invoke, NVIDIA driver profiles (NvAPI).
 src/Nostos.Tweaks/   The catalog: three JSON files, plus the four tweaks that need code.
 src/Nostos.Service/  LocalSystem service: ACL'd pipe, reconciler.
 src/Nostos.Cli/      `nos`.
 src/Nostos.App/      Avalonia desktop app. Bootstraps itself on launch; talks to the service or the engine.
 tools/                        Maintainer tooling. Release signing. Never shipped.
-tests/                        1,043 tests, including catalog integrity rules enforced in CI.
+tests/                        1,153 tests, including catalog integrity rules enforced in CI.
 docs/tweaks/                  One page per tweak. Required.
 profiles/                     The three shipped profiles: Basic, Intermediate, Expert.
 ```
@@ -350,6 +350,7 @@ change your machine is short enough to read in full.
 - [ ] A target-process picker in the app, for process-scoped tweaks
 - [ ] ETW frametime capture, so `Plausible` entries can be promoted to `Measured` with data
 - [ ] Service control tweaks, NIC properties, per-executable fullscreen-optimization flags
+- [x] NVIDIA driver profile inspector, with profile creation, all journaled and revertible
 - [ ] Signed releases via [SignPath Foundation](https://signpath.org/) — see
       [docs/distribution.md](docs/distribution.md)
 
