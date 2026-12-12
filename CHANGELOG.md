@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
-## Unreleased
+## 0.5.0 - 2026-12-12
 
 ### Added
 - **A Games tab, and `nos games`.** Lists the games installed through Steam, Epic, GOG, Ubisoft
