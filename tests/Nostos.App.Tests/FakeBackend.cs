@@ -44,6 +44,31 @@ public class FakeBackend : IOptimizerBackend
             applied, managed, $"{id} state", applicable,
             applicable ? null : "not applicable here");
 
+    /// <summary>Every Windows update asked to be installed, in order.</summary>
+    public List<string> WindowsUpdateInstalls { get; } = [];
+
+    /// <summary>What an install answers. Unset, every install succeeds.</summary>
+    public Func<string, WindowsUpdateInstallResult>? WindowsUpdateResult { get; set; }
+
+    public virtual Task<WindowsUpdateInstallResult> InstallWindowsUpdateAsync(string updateId, CancellationToken ct = default)
+    {
+        WindowsUpdateInstalls.Add(updateId);
+        return Task.FromResult(WindowsUpdateResult?.Invoke(updateId)
+                               ?? new WindowsUpdateInstallResult(updateId, true, false, "installed", Title: updateId));
+    }
+
+    /// <summary>Every release the window asked the service to install.</summary>
+    public List<string> ReleaseInstalls { get; } = [];
+
+    /// <summary>What the next release install answers. Null: started.</summary>
+    public SelfUpdateResult? ReleaseResult { get; set; }
+
+    public virtual Task<SelfUpdateResult> InstallReleaseAsync(string version, CancellationToken ct = default)
+    {
+        ReleaseInstalls.Add(version);
+        return Task.FromResult(ReleaseResult ?? new SelfUpdateResult(true, $"installing {version}"));
+    }
+
     /// <summary>Every startup switch asked for, so a test can assert what the window sent.</summary>
     public List<(string Id, bool Enabled)> StartupSets { get; } = [];
 
@@ -111,9 +136,15 @@ public class FakeBackend : IOptimizerBackend
             Applies.Add((tweakId, options));
         }
 
+        if (ApplyResult is { } result)
+            return Task.FromResult(result(tweakId));
+
         return Task.FromResult<IReadOnlyList<ChangeResult>>(
             [new ChangeResult(tweakId, dryRun ? Outcome.Skipped : Outcome.Applied, "ok", false)]);
     }
+
+    /// <summary>Set to answer an apply some other way: refused, failed.</summary>
+    public Func<string, IReadOnlyList<ChangeResult>>? ApplyResult { get; set; }
 
     public virtual Task<IReadOnlyList<ChangeResult>> RevertAsync(string tweakId, CancellationToken ct = default)
     {

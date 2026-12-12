@@ -83,38 +83,203 @@
   <Border Classes="panel" Padding="10,14,10,10">
     <DockPanel>
 
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*" Margin="14,2,14,16">
-        <StackPanel Grid.Column="0" Spacing="4" MaxWidth="940" HorizontalAlignment="Left">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Classes="title" VerticalAlignment="Center"
-                       Text="{loc:Tr updates.heading}" />
-            <Border Classes="chip" VerticalAlignment="Center">
-              <TextBlock Classes="chiptext" Text="{Binding UpdateSummary}"
-                         Foreground="{DynamicResource Muted}" />
+      <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="14,2,14,18">
+        <StackPanel Spacing="4" MaxWidth="940" HorizontalAlignment="Left">
+          <TextBlock Classes="title" Text="{loc:Tr updates.heading}" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="22" Text="{loc:Tr updates.blurb}" />
+        </StackPanel>
+
+        <!-- Two questions, asked at different times: is anything waiting, and how should Windows
+             go about it. A switch between them rather than one long page, where the second was
+             easy to miss below the first. On the left, under the heading, where the eye already
+             is, and large enough to read as the page's own tabs rather than a setting. -->
+        <Border Classes="subtabs" HorizontalAlignment="Left" Margin="0,12,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button Classes="modetab subtab" Classes.selected="{Binding WindowsUpdates.ShowUpdates}"
+                    Command="{Binding WindowsUpdates.ShowUpdatesCommand}" Content="{loc:Tr wu.tab.updates}" />
+            <Button Classes="modetab subtab" Classes.selected="{Binding WindowsUpdates.ShowBehaviour}"
+                    Command="{Binding WindowsUpdates.ShowBehaviourCommand}" Content="{loc:Tr wu.tab.behaviour}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <Panel>
+
+        <!-- ========================================================== updates ==
+
+             What Windows Update is offering this PC, installed from here rather than from
+             Settings. Nothing is asked until the button is pressed: a search contacts Microsoft
+             and can take a minute, and opening a tab to look at it is not asking for that. -->
+        <ScrollViewer DataContext="{Binding WindowsUpdates}" x:DataType="vm:WindowsUpdatesViewModel"
+                      IsVisible="{Binding ShowUpdates}">
+          <StackPanel Spacing="12" Margin="4,0,4,4">
+
+            <Border Classes="banner danger" IsVisible="{Binding HasError}">
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Error}" />
+            </Border>
+
+            <Border Classes="banner info" IsVisible="{Binding HasNotice}">
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Notice}" />
+            </Border>
+
+            <!-- Before the first search: the button is the page. Large and in the middle, because
+                 it is the only thing here that does anything until it has been pressed. -->
+            <Border Classes="card" Padding="28,40" IsVisible="{Binding IsFresh}">
+              <StackPanel Spacing="14" HorizontalAlignment="Center" MaxWidth="560">
+                <TextBlock FontSize="{DynamicResource FontLead}" FontWeight="SemiBold" HorizontalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" Text="{loc:Tr wu.hero.title}" />
+                <TextBlock Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                           LineHeight="21" Text="{loc:Tr wu.hero.text}" />
+                <Button Classes="accent" HorizontalAlignment="Center" Padding="34,14" Margin="0,8,0,0"
+                        FontSize="{DynamicResource FontLead}"
+                        Command="{Binding CheckCommand}" Content="{loc:Tr wu.check}" />
+                <Button Classes="ghost" HorizontalAlignment="Center"
+                        Command="{Binding OpenSettingsCommand}" Content="{loc:Tr wu.opensettings}" />
+              </StackPanel>
+            </Border>
+
+            <!-- A search under way: says what it is waiting for, so a minute of nothing does not
+                 read as a hang. -->
+            <Border Classes="card" Padding="28,40" IsVisible="{Binding IsChecking}">
+              <StackPanel Spacing="14" HorizontalAlignment="Center" MaxWidth="560">
+                <Ellipse Classes="spinner" HorizontalAlignment="Center" />
+                <TextBlock Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                           Text="{loc:Tr wu.checking.long}" />
+              </StackPanel>
+            </Border>
+
+            <!-- After a search: the list, with checking again kept at the top. -->
+            <Border Classes="card" Padding="18,14" IsVisible="{Binding ShowResults}">
+              <StackPanel Spacing="10">
+
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <TextBlock Classes="section" VerticalAlignment="Center" Text="{loc:Tr wu.heading}" />
+                      <Border Classes="chip" VerticalAlignment="Center">
+                        <TextBlock Classes="chiptext" Foreground="{DynamicResource Muted}" Text="{Binding SummaryText}" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" Text="{Binding LastCheckedText}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Classes="ghost" Command="{Binding OpenSettingsCommand}" Content="{loc:Tr wu.opensettings}" />
+                    <Button Command="{Binding CheckCommand}" Content="{loc:Tr wu.check.again}" />
+                    <Button Classes="accent" Command="{Binding InstallCommand}" Content="{Binding InstallText}"
+                            IsVisible="{Binding HasUpdates}" />
+                  </StackPanel>
+                </Grid>
+
+                <!-- Installing, one update at a time, with which one it is on. -->
+                <StackPanel Spacing="6" IsVisible="{Binding HasProgress}">
+                  <ProgressBar Height="3" IsIndeterminate="True" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding ProgressText}" />
+                </StackPanel>
+
+                <Border Classes="banner warn" IsVisible="{Binding IsInstallBlocked}">
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding InstallBlockedText}" />
+                </Border>
+
+                <!-- A restart Windows is waiting for. Two steps: a restart closes every other
+                     program, and that is not something a single stray click should do. -->
+                <Border Classes="banner warn" IsVisible="{Binding RebootPending}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Grid.Column="0" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Text="{loc:Tr wu.restart.pending}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Button Classes="ghost" Command="{Binding ArmRestartCommand}" Content="{loc:Tr wu.restart}"
+                              IsVisible="{Binding !RestartArmed}" />
+                      <TextBlock Classes="muted" VerticalAlignment="Center" Text="{loc:Tr wu.restart.confirm}"
+                                 IsVisible="{Binding RestartArmed}" />
+                      <Button Classes="danger" Command="{Binding RestartCommand}" Content="{loc:Tr wu.restart.now}"
+                              IsVisible="{Binding RestartArmed}" />
+                      <Button Classes="ghost" Command="{Binding CancelRestartCommand}" Content="{loc:Tr wu.restart.cancel}"
+                              IsVisible="{Binding RestartArmed}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding Updates}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WindowsUpdateRow">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,4">
+                        <CheckBox Grid.Column="0" VerticalAlignment="Top" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                  IsEnabled="{Binding CanSelect}" />
+                        <StackPanel Grid.Column="1" Spacing="2" ToolTip.Tip="{Binding Description}">
+                          <TextBlock TextWrapping="Wrap" Text="{Binding Title}" />
+                          <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" Text="{Binding DetailText}" />
+                          <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap"
+                                     Foreground="{DynamicResource DangerText}"
+                                     Text="{Binding FailureText}" IsVisible="{Binding IsFailed}" />
+                        </StackPanel>
+                        <Border Grid.Column="2" Classes="chip" VerticalAlignment="Top" IsVisible="{Binding HasState}">
+                          <TextBlock Classes="chiptext" Foreground="{DynamicResource Muted}" Text="{Binding StateText}" />
+                        </Border>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Drivers, apart and not ticked, the way Windows lists them under optional
+                     updates. -->
+                <StackPanel Spacing="4" IsVisible="{Binding HasDrivers}">
+                  <TextBlock Classes="section" Margin="0,6,0,0" Text="{loc:Tr wu.drivers.heading}" />
+                  <TextBlock Classes="faint" TextWrapping="Wrap" FontSize="{DynamicResource FontDetail}"
+                             Text="{loc:Tr wu.drivers.note}" />
+                  <ItemsControl ItemsSource="{Binding Drivers}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:WindowsUpdateRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,4">
+                          <CheckBox Grid.Column="0" VerticalAlignment="Top" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                    IsEnabled="{Binding CanSelect}" />
+                          <StackPanel Grid.Column="1" Spacing="2" ToolTip.Tip="{Binding Description}">
+                            <TextBlock TextWrapping="Wrap" Text="{Binding Title}" />
+                            <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource DangerText}"
+                                       Text="{Binding FailureText}" IsVisible="{Binding IsFailed}" />
+                          </StackPanel>
+                          <Border Grid.Column="2" Classes="chip" VerticalAlignment="Top" IsVisible="{Binding HasState}">
+                            <TextBlock Classes="chiptext" Foreground="{DynamicResource Muted}" Text="{Binding StateText}" />
+                          </Border>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
             </Border>
           </StackPanel>
-          <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="22"
-                     Text="{loc:Tr updates.blurb}" />
-          <TextBlock Classes="faint" TextWrapping="Wrap" Margin="0,2,0,0"
-                     Text="{loc:Tr updates.hint}" />
-        </StackPanel>
-      </Grid>
+        </ScrollViewer>
 
-      <!-- The stance, at the bottom rather than the top. It is the answer to a question the
-           list raises rather than one the reader arrives with, and putting "here is what we
-           refuse to do" above the things we do would be leading with an apology. -->
-      <Border DockPanel.Dock="Bottom" Classes="inset" Margin="14,12,14,4">
-        <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap" LineHeight="20"
-                   Text="{loc:Tr updates.stance}" />
-      </Border>
+        <!-- ======================================================== behaviour ==
 
-      <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="14,20,14,0"
-                 HorizontalAlignment="Center"
-                 Text="{loc:Tr updates.empty}"
-                 IsVisible="{Binding !UpdateTweaks.Count}" />
+             How Windows Update goes about things: the same tweak rows the Tweaks tab shows,
+             not copies, so the two pages can never disagree about whether something is on. -->
+        <DockPanel IsVisible="{Binding WindowsUpdates.ShowBehaviour}">
+          <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="14,0,14,14" MaxWidth="940" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="section" VerticalAlignment="Center" Text="{loc:Tr wu.settings.heading}" />
+              <Border Classes="chip" VerticalAlignment="Center">
+                <TextBlock Classes="chiptext" Text="{Binding UpdateSummary}" Foreground="{DynamicResource Muted}" />
+              </Border>
+            </StackPanel>
+            <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="22" Text="{loc:Tr updates.behaviour.blurb}" />
+            <TextBlock Classes="faint" TextWrapping="Wrap" Margin="0,2,0,0" Text="{loc:Tr updates.hint}" />
+          </StackPanel>
 
-      <ScrollViewer>
-        <ItemsControl ItemsSource="{Binding UpdateTweaks}" Margin="4,0,4,4">
+          <!-- The stance, at the bottom rather than the top. It is the answer to a question the
+               list raises rather than one the reader arrives with, and putting "here is what we
+               refuse to do" above the things we do would be leading with an apology. -->
+          <Border DockPanel.Dock="Bottom" Classes="inset" Margin="14,12,14,4">
+            <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap" LineHeight="20"
+                       Text="{loc:Tr updates.stance}" />
+          </Border>
+
+          <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="14,8,14,0" HorizontalAlignment="Center"
+                     Text="{loc:Tr updates.empty}" IsVisible="{Binding !UpdateTweaks.Count}" />
+
+          <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding UpdateTweaks}" Margin="4,0,4,4">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:TweakItemViewModel">
 
@@ -210,7 +375,9 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </ScrollViewer>
+          </ScrollViewer>
+        </DockPanel>
+      </Panel>
     </DockPanel>
   </Border>
 </UserControl>

@@ -49,5 +49,5 @@ public static class CatalogFactory
     /// -- see <see cref="DriverSettingTweak"/> -- but every process that can revert has to be
     /// able to find them, which is why they are wired in here rather than in the window.
     /// </summary>
-    public static TweakRegistry CreateRegistry() => new(CreateAll(), NvidiaChanges.TryCreate);
+    public static TweakRegistry CreateRegistry() => new(CreateAll(), AppMadeChanges.TryCreate);
 }

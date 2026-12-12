@@ -7,6 +7,16 @@ namespace Nostos.App;
 
 internal static class Program
 {
+    /// <summary>
+    /// True for the one-file, ahead-of-time compiled build. Known when it is compiled, not
+    /// guessed from what happens to be beside the executable.
+    /// </summary>
+#if SINGLE_FILE
+    internal const bool IsSingleFileBuild = true;
+#else
+    internal const bool IsSingleFileBuild = false;
+#endif
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -14,16 +24,10 @@ internal static class Program
         // the first thing that happens. A folder containing "portable.txt" keeps its journal,
         // profiles and logs beside the executable instead of in %ProgramData%, so the whole
         // thing can live on a USB stick and carry its record of changes with it.
-#if SINGLE_FILE
         // A one-file build is portable by construction: there is no service executable next to
         // it to install, and asking for administrator rights to set up something that is not
         // there would be a prompt with nothing behind it.
-        const bool singleFile = true;
-#else
-        const bool singleFile = false;
-#endif
-
-        var portable = singleFile
+        var portable = IsSingleFileBuild
                        || args.Contains("--portable", StringComparer.OrdinalIgnoreCase)
                        || File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.txt"));
 

@@ -59,6 +59,22 @@ public sealed record AppSettings
     public UpdateCadence Cadence { get; init; } = UpdateCadence.EveryLaunch;
 
     /// <summary>
+    /// Whether an update found by the launch check is installed without a click. Null means the
+    /// file does not say; nullable for the same reason as <see cref="CheckForUpdates"/>.
+    ///
+    /// Read it through <see cref="AutoInstallEnabled"/>, which applies the default.
+    /// </summary>
+    public bool? InstallUpdatesAutomatically { get; init; }
+
+    /// <summary>
+    /// Whether to install automatically, with the default applied: on. Only signed releases are
+    /// ever installed, and only where it needs no administrator prompt -- a copy that would have
+    /// to ask shows the banner instead and leaves the click to its owner.
+    /// </summary>
+    [JsonIgnore]
+    public bool AutoInstallEnabled => UpdateChecksEnabled && (InstallUpdatesAutomatically ?? true);
+
+    /// <summary>
     /// The language the interface is in. Null means the file does not say.
     ///
     /// Nullable for the same reason as <see cref="CheckForUpdates"/>: a property initializer on
@@ -82,6 +98,15 @@ public sealed record AppSettings
     /// </summary>
     [JsonIgnore]
     public Language InterfaceLanguage => Language ?? Localization.Language.English;
+
+    /// <summary>Programs added on the Games tab by hand, by full path, for launchers it cannot read.</summary>
+    public IReadOnlyList<string>? AddedGames { get; init; }
+
+    /// <summary>
+    /// The program picked for a game on the Games tab when the guess was not the one that runs
+    /// the game, by the game's id ("steam:1172470").
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? GameExecutables { get; init; }
 
     /// <summary>When the last check completed, successful or not. Null means never.</summary>
     public DateTimeOffset? LastCheckedUtc { get; init; }

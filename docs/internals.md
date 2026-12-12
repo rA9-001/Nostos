@@ -89,11 +89,10 @@ the executable, or passing `--portable`.
 
 ### Updating
 
-The app checks GitHub on launch and shows a banner when there is a newer release. One click
-downloads and installs it; nothing is fetched until you click.
-
-**Settings** (the gear, top right) controls that: whether to check at all, and whether to check
-every launch, once a day or once a week. There is also a **Check now** button, which is the one
+The app checks GitHub on launch, and when there is a newer release it installs it and restarts
+into it, with no prompt. That can be switched off in **Settings** (the gear, top right): then a
+banner offers the release and one click installs it. Settings also decides whether to check at
+all, and whether every launch, once a day or once a week. There is also a **Check now** button, which is the one
 place a failed check is reported rather than ignored — everywhere else, being offline is not
 news. From the CLI:
 
@@ -108,8 +107,11 @@ signature must verify and the download's hash must match, or nothing is written 
 [SECURITY.md](SECURITY.md#updates). This matters more than it usually would: part of what gets
 installed runs as LocalSystem.
 
-Updating the single-file build needs no prompt. Updating a folder build needs one, because the
-service has to be stopped to replace it.
+Updating the single-file build needs no prompt: it swaps itself. Updating a folder build needs
+none either: the background service, which already runs with the rights to replace itself,
+downloads and verifies the release and swaps both halves, and the window restarts into the new
+version. Only a service from before 0.5.0, which cannot do that yet, sends the update through
+the older path behind one administrator prompt, and that only on a click, never on its own.
 
 ### Building
 
@@ -147,7 +149,20 @@ CLI:
 
 Only the service path itself — drift reconciliation, and machine-scope changes without an
 elevated shell — needs a real publish over the install. See
-[CONTRIBUTING.md](CONTRIBUTING.md#testing-the-service-path).
+[CONTRIBUTING.md](CONTRIBUTING.md#testing-the-service-path). `scripts\update-install.ps1` does
+that in one step: it builds into a staging folder, and only if that worked stops the service,
+copies the build over the folder the service runs from, and starts it again.
+
+```
+.\scripts\update-install.ps1 -Register         # once: one administrator prompt
+.\scripts\update-install.ps1                   # every time after: no prompt
+.\scripts\update-install.ps1 -Unregister       # back to a prompt every time
+```
+
+`-Register` creates a scheduled task, "Nostos dev update", that is allowed to run the script
+elevated and is only ever started by the script itself. It runs this repository's copy of the
+script with your administrator rights, so only register it on a machine where nobody else edits
+the repository. Without it, every run asks for administrator rights instead.
 
 To produce a distributable folder with all three executables together:
 
@@ -188,6 +203,8 @@ nos apply mmcss.system-responsiveness --dry-run
 nos revert --all                # undo everything this tool has ever done here
 nos journal                     # the full change log
 nos doctor                      # environment report, for bug reports
+nos check                       # what this PC does that costs more than any tweak
+nos games                       # installed games, their program, their per-game settings
 ```
 
 Tweaks that offer a choice:
@@ -313,13 +330,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ```
 src/Nostos.Core/     Engine, journal, profiles, safety, settings, the control-pipe contract.
                      No Windows dependency, fully unit-tested.
-src/Nostos.Win32/    Registry, power schemes, process control, P/Invoke, NVIDIA driver profiles (NvAPI).
+src/Nostos.Win32/    Registry, power schemes, process control, P/Invoke, NVIDIA driver profiles (NvAPI),
+                     the System check's reads (SMBIOS, display modes, PCIe link, drives).
 src/Nostos.Tweaks/   The catalog: three JSON files, plus the four tweaks that need code.
 src/Nostos.Service/  LocalSystem service: ACL'd pipe, reconciler.
 src/Nostos.Cli/      `nos`.
 src/Nostos.App/      Avalonia desktop app. Bootstraps itself on launch; talks to the service or the engine.
 tools/                        Maintainer tooling. Release signing. Never shipped.
-tests/                        1,153 tests, including catalog integrity rules enforced in CI.
+tests/                        1,367 tests, including catalog integrity rules enforced in CI.
 docs/tweaks/                  One page per tweak. Required.
 profiles/                     The three shipped profiles: Basic, Intermediate, Expert.
 ```
@@ -349,8 +367,10 @@ change your machine is short enough to read in full.
 - [ ] Instance-keyed journal entries, so one tweak can be outstanding more than once
 - [ ] A target-process picker in the app, for process-scoped tweaks
 - [ ] ETW frametime capture, so `Plausible` entries can be promoted to `Measured` with data
-- [ ] Service control tweaks, NIC properties, per-executable fullscreen-optimization flags
+- [ ] Service control tweaks, NIC properties
+- [x] Per-game settings: GPU preference, windowed and fullscreen optimizations, NVIDIA profile
 - [x] NVIDIA driver profile inspector, with profile creation, all journaled and revertible
+- [x] System check: refresh rate, memory channels and speed, GPU slot and more, read without WMI
 - [ ] Signed releases via [SignPath Foundation](https://signpath.org/) — see
       [docs/distribution.md](docs/distribution.md)
 

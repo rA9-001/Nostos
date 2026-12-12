@@ -317,4 +317,34 @@ public sealed class ReleaseIntegrityTests
         Assert.False(ReleaseIntegrity.HashesMatch(digest, digest[..63]));
         Assert.False(ReleaseIntegrity.HashesMatch(digest, digest[..10]));
     }
+
+    // ------------------------------------------------------------------ installed by the service
+
+    private static ReleaseInfo Latest(string version) => new()
+    {
+        Tag = "v" + version,
+        Version = ReleaseVersion.Parse(version)!,
+        HtmlUrl = "https://github.com/rA9-001/Nostos/releases",
+        PublishedUtc = DateTimeOffset.UnixEpoch,
+    };
+
+    [Fact]
+    public void The_service_installs_only_the_newest_release_and_only_when_it_is_newer()
+    {
+        var installed = new Version(0, 4, 0, 0);
+
+        Assert.Null(ReleaseVersion.RefusalFor(installed, Latest("0.5.0"), "0.5.0"));
+        Assert.Null(ReleaseVersion.RefusalFor(installed, Latest("0.5.0"), "v0.5.0"));
+
+        // Not newer: no reinstall, and no downgrade, whatever is asked for.
+        Assert.NotNull(ReleaseVersion.RefusalFor(installed, Latest("0.4.0"), "0.4.0"));
+        Assert.NotNull(ReleaseVersion.RefusalFor(new Version(0, 6, 0, 0), Latest("0.5.0"), "0.5.0"));
+
+        // Not the version offered: the window was looking at an older answer, or somebody is asking
+        // for something that is not the latest.
+        Assert.Contains("0.6.0", ReleaseVersion.RefusalFor(installed, Latest("0.6.0"), "0.5.0"));
+        Assert.NotNull(ReleaseVersion.RefusalFor(installed, Latest("0.5.0"), "0.5.0-beta"));
+        Assert.NotNull(ReleaseVersion.RefusalFor(installed, Latest("0.5.0"), null));
+        Assert.NotNull(ReleaseVersion.RefusalFor(installed, null, "0.5.0"));
+    }
 }

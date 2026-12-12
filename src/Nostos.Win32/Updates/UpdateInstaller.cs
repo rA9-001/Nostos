@@ -103,36 +103,63 @@ public sealed class UpdateInstaller
         IProgress<double>? progress = null,
         CancellationToken ct = default)
     {
-        if (!ReleaseIntegrity.IsSigningConfigured)
-        {
-            return new UpdateOutcome(false,
-                "This build has no release signing key compiled into it, so it cannot verify an "
-                + "update. Download the new version by hand from " + UpdateSource.ReleasesPage);
-        }
-
         var wanted = Kind == InstallKind.SingleFile
             ? UpdateSource.PortableAsset
             : UpdateSource.FolderAsset(release.Version);
 
+        Directory.CreateDirectory(StagingDirectory);
+        var (downloaded, problem) = await DownloadVerifiedAsync(client, release, wanted, StagingDirectory, progress, ct)
+            .ConfigureAwait(false);
+
+        if (downloaded is null)
+            return new UpdateOutcome(false, problem!);
+
+        return Kind == InstallKind.SingleFile
+            ? SwapSingleFile(downloaded)
+            : StageFolder(downloaded);
+    }
+
+    /// <summary>
+    /// Downloads one asset of a release into <paramref name="directory"/> and proves it is the
+    /// one the release key signed: the checksum file's signature against the key compiled into
+    /// this build, then the asset's hash against the checksum file. Returns the file, or why
+    /// there is none; a file that fails is deleted, never returned.
+    ///
+    /// Shared by the app, which installs a single file itself, and the service, which installs
+    /// a folder over itself. Both trust exactly the same thing.
+    /// </summary>
+    public async Task<(string? File, string? Problem)> DownloadVerifiedAsync(
+        UpdateClient client,
+        ReleaseInfo release,
+        string wanted,
+        string directory,
+        IProgress<double>? progress = null,
+        CancellationToken ct = default)
+    {
+        if (!ReleaseIntegrity.IsSigningConfigured)
+        {
+            return (null,
+                "This build has no release signing key compiled into it, so it cannot verify an "
+                + "update. Download the new version by hand from " + UpdateSource.ReleasesPage);
+        }
+
         if (release.Asset(wanted) is not { } asset)
-            return new UpdateOutcome(false, $"Release {release.Tag} has no '{wanted}' to download.");
+            return (null, $"Release {release.Tag} has no '{wanted}' to download.");
 
         if (release.Asset(UpdateSource.ChecksumAsset) is not { } sums
             || release.Asset(UpdateSource.SignatureAsset) is not { } signature)
         {
-            return new UpdateOutcome(false,
+            return (null,
                 $"Release {release.Tag} is not signed: it has no {UpdateSource.ChecksumAsset} and "
                 + $"{UpdateSource.SignatureAsset}. Refusing to install it.");
         }
-
-        Directory.CreateDirectory(StagingDirectory);
 
         var checksumBytes = await client.DownloadBytesAsync(sums, ct).ConfigureAwait(false);
         var signatureBytes = await client.DownloadBytesAsync(signature, ct).ConfigureAwait(false);
 
         if (!ReleaseIntegrity.VerifyChecksums(checksumBytes, ReleaseIntegrity.DecodeSignature(signatureBytes)))
         {
-            return new UpdateOutcome(false,
+            return (null,
                 "The release's checksum file is not signed by the key this build trusts. "
                 + "Nothing was installed. If you changed signing keys, download by hand once.");
         }
@@ -141,9 +168,9 @@ public sealed class UpdateInstaller
             System.Text.Encoding.UTF8.GetString(checksumBytes), asset.Name);
 
         if (expected is null)
-            return new UpdateOutcome(false, $"'{asset.Name}' is not listed in the signed checksums.");
+            return (null, $"'{asset.Name}' is not listed in the signed checksums.");
 
-        var downloaded = await client.DownloadAsync(asset, StagingDirectory, progress, ct).ConfigureAwait(false);
+        var downloaded = await client.DownloadAsync(asset, directory, progress, ct).ConfigureAwait(false);
 
         await using (var stream = File.OpenRead(downloaded))
         {
@@ -151,16 +178,12 @@ public sealed class UpdateInstaller
             if (!ReleaseIntegrity.HashesMatch(expected, actual))
             {
                 File.Delete(downloaded);
-                return new UpdateOutcome(false,
-                    $"'{asset.Name}' does not match its signed hash. Nothing was installed.");
+                return (null, $"'{asset.Name}' does not match its signed hash. Nothing was installed.");
             }
         }
 
         _log.Info($"update: verified {asset.Name} for {release.Tag}");
-
-        return Kind == InstallKind.SingleFile
-            ? SwapSingleFile(downloaded)
-            : StageFolder(downloaded);
+        return (downloaded, null);
     }
 
     /// <summary>Rename the running exe aside, move the new one into its place.</summary>
@@ -262,7 +285,7 @@ public sealed class UpdateInstaller
     /// malicious archive would become arbitrary file write, and a reader should be able to see
     /// the check rather than take it on faith that the framework still does it.
     /// </summary>
-    private static void Extract(string archive, string destination)
+    public static void Extract(string archive, string destination)
     {
         Directory.CreateDirectory(destination);
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;

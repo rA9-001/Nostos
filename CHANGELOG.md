@@ -3,6 +3,87 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## Unreleased
+
+### Added
+- **A Games tab, and `nos games`.** Lists the games installed through Steam, Epic, GOG, Ubisoft
+  Connect, Battle.net, Riot, Rockstar and the EA app, plus any added by hand, and for each one
+  sets the per-program settings Windows keeps: which graphics processor it runs on,
+  optimizations for windowed games, and fullscreen optimizations. Each change is journalled,
+  marked on its row with an Undo button, and part of History and Revert everything; only its
+  own part of Windows' shared setting strings is ever touched. The program the settings apply to
+  is picked for you -- an Unreal Engine game's Shipping build rather than its bootstrap -- and
+  can be changed from a list of the game's programs. The game's NVIDIA profile is shown and
+  opens on the NVIDIA tab. See [docs/games.md](docs/games.md).
+- **Updates install themselves.** A newer release found at launch is installed and the window
+  restarts into it, with no prompt; *Install new versions on their own* in Settings switches
+  that off, leaving the banner and its button. A folder install is now updated by its own
+  background service, which already has the rights to replace itself: it looks the release up
+  on GitHub itself, installs only the newest signed release and never a downgrade, and unpacks
+  it into a folder only SYSTEM and administrators can write. The administrator prompt is left
+  only for a service from before this version, and only on a click. See
+  [SECURITY.md](SECURITY.md#updates).
+- **A System check tab, first in the window, and `nos check`.** Reads the things that cost
+  more than any tweak and that no setting here can change, and says for each what it found,
+  why it matters and what to do: the monitor plugged into the motherboard instead of the
+  graphics card, a display below its fastest refresh rate, one memory stick (single channel),
+  memory below its rated speed (read from the part number, so a DDR4-3200 kit at 2933 is
+  caught), too little memory, a graphics card on fewer PCI Express lanes than it has, an old
+  graphics driver, Power saver, no paging file, a nearly full Windows drive, game libraries on
+  a hard disk, and the state of Game Mode, background recording, GPU scheduling and Memory
+  Integrity. Reading changes nothing and needs no privilege. Where the fix is a setting the
+  catalog has, the button shows it on the Tweaks tab, where it can be undone; Memory Integrity
+  is described, never switched. See [docs/system-check.md](docs/system-check.md).
+- **The Apps tab shows how big each program is and where it is installed.** The size is
+  measured from the program's folder on disk when the tab is opened, in a larger column, with
+  "on disk" or "installer's estimate" under it so an estimate never passes for a measurement.
+  The folder is under the name and opens in Explorer; where the installer did not record one,
+  it is worked out from the program's own file or its uninstaller, and a shared folder such as
+  Program Files is never used. *Largest first* sorts by size, the count at the top carries the
+  total, and search matches folders. Steam is measured without the games listed on their own.
+  See [docs/uninstaller.md](docs/uninstaller.md).
+- **Windows updates, checked for and installed from Nostos.** The Windows Update tab now has two
+  pages. *Updates* asks Windows Update what it is offering this PC when you press the large
+  *Check for updates* button, and not before (a search contacts Microsoft and can take a minute),
+  through the same Windows Update Agent API the Settings page uses: title, KB number and classification, drivers listed apart and not ticked
+  the way Windows lists optional updates, and a pending restart with a two-step *Restart*.
+  *Install* downloads and installs what is ticked, one update at a time, saying which it is on.
+  The background service installs without a prompt; without it, Nostos started as administrator
+  installs, and otherwise the tab says why and hands over to Windows' own page. Each install is in
+  History, and is not part of *Revert everything*: an installed update has no prior value to put
+  back. *How it behaves* holds the switches for how Windows Update goes about things, which used
+  to sit underneath. See [docs/windows-update.md](docs/windows-update.md).
+- **The version is always in the header**, with "· 0.5.0 available" beside it when a newer
+  release is out. Clicking it opens Settings, which now has a *This copy* card: the version and
+  the commit it was built from, whether it is the single file or a folder install and whether it
+  is portable, where it runs from and where its settings and history are kept (each with an
+  *Open* button), and the background service -- its version, whether it is running, and where
+  Windows starts it from. It says so when the service is a different build from the app, runs
+  from another copy, or points at a file that no longer exists. Settings can install an update
+  as well as check for one.
+- NVIDIA settings that nobody documents are listed as *Undocumented setting*, after the named
+  ones, with a line saying what it does is not public.
+- **A *Suggested* view on the NVIDIA tab**, switched to from *All settings*: the three NVIDIA
+  changes with evidence behind them, for the open profile. *Low Latency Mode: On* and *G-SYNC
+  with V-Sync and a frame cap* are rated measured; *Prefer maximum performance* plausible. Each
+  says when it helps, what it costs and where the evidence is, shows whether it is already in
+  force, writes only what is not, and is undone like any other change. The frame cap is
+  prefilled 3 below the display's refresh rate and a cap at or above it is refused. None of them
+  raises average FPS, and the view says so. See
+  [docs/nvidia-profiles.md](docs/nvidia-profiles.md#suggested).
+
+### Fixed
+- **The Update button on the update banner could not be pressed.** The check at launch runs in
+  the background and applied its result from there; enabling the button has to happen on the UI
+  thread, threw, and left the button disabled. Every update offered at launch since 0.3.0 was
+  affected. *Check now* in Settings was not, and is the way round it on 0.4.0.
+- The close button on the Settings panel showed `âœ•` instead of `✕`.
+- On the NVIDIA tab, *Reset* is no longer offered for base-profile values nobody has shown to be
+  changed. The driver reports every base-profile value as user-set, so Reset offered to delete
+  values NVIDIA put there, including undocumented ones.
+- The README said `Nostos.exe` installs the background service. It does not; the folder download
+  does.
+
 ## 0.4.0 - 2026-11-29
 
 ### Added

@@ -3,6 +3,8 @@ using Nostos.App.Startup;
 using Nostos.Core.Localization;
 using Nostos.Core.Settings;
 using Nostos.Core.Updates;
+using Nostos.Win32.ServiceControl;
+using Nostos.Win32.Updates;
 
 namespace Nostos.App.ViewModels;
 
@@ -20,6 +22,12 @@ public interface ISettingsHost
 
     /// <summary>Runs an update check now and returns what to show the person who asked.</summary>
     Task<string> CheckForUpdatesAsync(CancellationToken ct = default);
+
+    /// <summary>The newer release the last check found, as "0.5.0", or null when there is none.</summary>
+    string? AvailableUpdate { get; }
+
+    /// <summary>Downloads and installs <see cref="AvailableUpdate"/>, the same way the banner's button does.</summary>
+    Task InstallUpdateAsync();
 
     /// <summary>Undoes every change in the journal. Returns how many were undone.</summary>
     Task<int> RevertEverythingAsync(CancellationToken ct = default);
@@ -56,7 +64,7 @@ public sealed record LanguageOption(Language Value, string Label);
 /// the program rather than about the machine, and because they are the two a person goes looking
 /// for in the same place.
 /// </summary>
-public sealed class SettingsViewModel : ObservableObject
+public sealed class SettingsViewModel : ObservableObject, IGameChoices
 {
     private readonly ISettingsHost _host;
     private readonly ISystemRemover _remover;
@@ -64,13 +72,20 @@ public sealed class SettingsViewModel : ObservableObject
 
     private AppSettings _settings;
     private string? _installDirectory;
+    private readonly IInstallInfo _install;
+    private InstallFacts? _facts;
 
     /// <summary>Set once removal has run, so nothing here re-creates what was just deleted.</summary>
     private bool _removed;
 
-    public SettingsViewModel(ISettingsHost host, ISystemRemover? remover = null, ISettingsStore? store = null)
+    public SettingsViewModel(
+        ISettingsHost host,
+        ISystemRemover? remover = null,
+        ISettingsStore? store = null,
+        IInstallInfo? install = null)
     {
         _host = host;
+        _install = install ?? LocalInstallInfo.Instance;
         _remover = remover ?? new WindowsRemover();
         _store = store ?? new FileSettingsStore();
         _settings = _store.Load();
@@ -93,6 +108,11 @@ public sealed class SettingsViewModel : ObservableObject
         CancelRemovalCommand = new AsyncCommand(() => { RemovalArmed = false; return Task.CompletedTask; });
         RemoveCommand = new AsyncCommand(RemoveAsync, () => !IsRemoving && !RemovalFinished);
         CloseCommand = new AsyncCommand(() => { Exit?.Invoke(); return Task.CompletedTask; });
+        OpenInstallFolderCommand = new AsyncCommand(() => OpenFolder(Facts.InstallDirectory));
+        OpenDataFolderCommand = new AsyncCommand(() => OpenFolder(Facts.DataDirectory));
+        OpenServiceFolderCommand = new AsyncCommand(
+            () => Facts.Service.ExecutablePath is { } path ? OpenFolder(Path.GetDirectoryName(path)) : Task.CompletedTask);
+        InstallUpdateCommand = new AsyncCommand(() => _host.InstallUpdateAsync(), () => _host.AvailableUpdate is not null);
     }
 
     /// <summary>Raised when the user asks to close the app after removing it.</summary>
@@ -139,10 +159,244 @@ public sealed class SettingsViewModel : ObservableObject
         Raise(nameof(UpdatePolicyText));
         Raise(nameof(LastCheckedText));
         Raise(nameof(RevertChangesLabel));
+        RaiseCopy();
+    }
+
+    // ----------------------------------------------------------------- this copy
+
+    /// <summary>
+    /// What is running and from where, read when the panel opens. Not at construction: asking
+    /// the service manager is cheap but not free, and a window that never opens Settings should
+    /// never pay for it. The header chip needs only the version, which costs nothing.
+    /// </summary>
+    public InstallFacts Facts => _facts ??= _install.Read();
+
+    /// <summary>Re-reads <see cref="Facts"/>. Called each time the panel opens.</summary>
+    public void RefreshFacts()
+    {
+        _facts = _install.Read();
+        RaiseCopy();
+    }
+
+    /// <summary>Called by the window when an update check finished or an update was installed.</summary>
+    public void OnUpdateStatusChanged()
+    {
+        Raise(nameof(UpdateStatusText));
+        Raise(nameof(HasAvailableUpdate));
+        Raise(nameof(LastCheckedText));
+        InstallUpdateCommand.RaiseCanExecuteChanged();
+    }
+
+    public AsyncCommand OpenInstallFolderCommand { get; }
+
+    public AsyncCommand OpenDataFolderCommand { get; }
+
+    public AsyncCommand OpenServiceFolderCommand { get; }
+
+    public AsyncCommand InstallUpdateCommand { get; }
+
+    /// <summary>"0.4.0 (454abef)", or a development build said as such.</summary>
+    public string CopyVersionText => Facts.Version.IsDevelopment
+        ? Strings.Format("about.version.dev", Facts.Version.Commit ?? "?")
+        : Facts.Version.ToString();
+
+    /// <summary>What sort of copy this is, which decides how it updates and whether it has a service.</summary>
+    public string CopyKindText
+    {
+        get
+        {
+            var kind = Strings.Get(Facts.Kind == InstallKind.SingleFile
+                ? "about.kind.single"
+                : Facts.ServiceBeside ? "about.kind.folder" : "about.kind.folder.bare");
+            return Facts.IsPortable ? Strings.Format("about.kind.portable", kind) : kind;
+        }
+    }
+
+    public string CopyLocationText => Facts.ExecutablePath;
+
+    public string CopyDataText => Facts.DataDirectory;
+
+    /// <summary>The background service, in one sentence about this copy rather than about Windows.</summary>
+    public string ServiceText
+    {
+        get
+        {
+            var service = Facts.Service;
+            if (!service.IsInstalled)
+            {
+                return Strings.Get(Facts.Kind == InstallKind.SingleFile
+                    ? "about.service.none.single"
+                    : "about.service.none");
+            }
+
+            var state = Strings.Get(service.State switch
+            {
+                ServiceState.Running => "about.service.state.running",
+                ServiceState.Stopped => "about.service.state.stopped",
+                ServiceState.Starting or ServiceState.Stopping => "about.service.state.changing",
+                _ => "about.service.state.unknown",
+            });
+            var version = service.Version?.ToString() ?? Strings.Get("about.service.version.unknown");
+            var text = Strings.Format("about.service.installed", version, state);
+
+            // A portable copy never talks to it, even when it is running; saying so stops the
+            // version below reading as though it were this copy's.
+            return Facts.IsPortable ? text + " " + Strings.Get("about.service.portable") : text;
+        }
+    }
+
+    public string? ServicePathText => Facts.Service.ExecutablePath;
+
+    public bool HasServicePath => Facts.Service.ExecutablePath is not null;
+
+    /// <summary>
+    /// Something about the service that needs attention, or null. Only the cases that actually
+    /// matter: it points at a file that is gone, it is a different build from this app, or it
+    /// runs from somewhere other than this copy.
+    /// </summary>
+    public string? ServiceWarning
+    {
+        get
+        {
+            var service = Facts.Service;
+            if (!service.IsInstalled || service.ExecutablePath is not { } path)
+                return null;
+
+            if (service.IsOrphaned)
+                return Strings.Format("about.service.orphaned", path);
+
+            // A portable copy does not use it, so its version is not this copy's problem.
+            if (Facts.IsPortable)
+                return null;
+
+            if (service.Version is { } theirs && Differs(theirs, Facts.Version))
+                return Strings.Format("about.service.mismatch", theirs, Facts.Version);
+
+            var folder = Path.GetDirectoryName(path);
+            if (Facts.Kind == InstallKind.Folder
+                && !string.Equals(Normalise(folder), Normalise(Facts.InstallDirectory), StringComparison.OrdinalIgnoreCase))
+            {
+                return Strings.Format("about.service.othercopy", folder);
+            }
+
+            return null;
+        }
+    }
+
+    public bool HasServiceWarning => ServiceWarning is not null;
+
+    public bool HasAvailableUpdate => _host.AvailableUpdate is not null;
+
+    /// <summary>Whether this copy is current, in one sentence, with the last check behind it.</summary>
+    public string UpdateStatusText
+    {
+        get
+        {
+            if (_host.AvailableUpdate is { } newer)
+                return Strings.Format("about.update.available", newer, Facts.Version.NumberText);
+            if (Facts.Version.IsDevelopment)
+                return Strings.Get("settings.version.dev");
+            if (_settings.LastCheckedUtc is null)
+                return Strings.Get("about.update.unchecked");
+            return Strings.Format("about.update.current", Facts.Version.NumberText);
+        }
+    }
+
+    /// <summary>
+    /// Two builds differ when their numbers do, or -- for two development builds, which are all
+    /// 0.0.0 -- when both know their commit and the commits differ.
+    /// </summary>
+    private static bool Differs(BuildVersion a, BuildVersion b)
+        => a.Number != b.Number
+           || (a.IsDevelopment && b.IsDevelopment && a.Commit is not null && b.Commit is not null
+               && !string.Equals(a.Commit, b.Commit, StringComparison.OrdinalIgnoreCase));
+
+    private static string Normalise(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return "";
+        try
+        {
+            return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
+    }
+
+    private static Task OpenFolder(string? folder)
+    {
+        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            return Task.CompletedTask;
+
+        // Explorer with the folder as its one argument. ArgumentList quotes it, so a path with
+        // spaces is one argument rather than three.
+        var start = new System.Diagnostics.ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+        start.ArgumentList.Add(folder);
+        try
+        {
+            System.Diagnostics.Process.Start(start)?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // No Explorer -- a stripped-down machine. The path is on screen to copy instead.
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void RaiseCopy()
+    {
+        Raise(nameof(CopyVersionText));
+        Raise(nameof(CopyKindText));
+        Raise(nameof(CopyLocationText));
+        Raise(nameof(CopyDataText));
+        Raise(nameof(ServiceText));
+        Raise(nameof(ServicePathText));
+        Raise(nameof(HasServicePath));
+        Raise(nameof(ServiceWarning));
+        Raise(nameof(HasServiceWarning));
+        Raise(nameof(UpdateStatusText));
+        Raise(nameof(HasAvailableUpdate));
     }
 
     /// <summary>The settings as they stand, for the window's own launch-time check.</summary>
     public AppSettings Current => _settings;
+
+    // ------------------------------------------------------------------ the Games tab's choices
+
+    public IReadOnlyList<string> AddedGames => _settings.AddedGames ?? [];
+
+    public void AddGame(string executable)
+    {
+        if (AddedGames.Contains(executable, StringComparer.OrdinalIgnoreCase))
+            return;
+
+        Persist(_settings with { AddedGames = [.. AddedGames, executable] });
+    }
+
+    public void RemoveAddedGame(string executable)
+        => Persist(_settings with
+        {
+            AddedGames = [.. AddedGames.Where(e => !string.Equals(e, executable, StringComparison.OrdinalIgnoreCase))],
+        });
+
+    public string? ExecutableFor(string gameId)
+        => _settings.GameExecutables?.TryGetValue(gameId, out var path) == true ? path : null;
+
+    /// <summary>Remembers the program picked for a game, or forgets it when <paramref name="executable"/> is null.</summary>
+    public void SetExecutable(string gameId, string? executable)
+    {
+        var map = new Dictionary<string, string>(_settings.GameExecutables ?? new Dictionary<string, string>(),
+            StringComparer.OrdinalIgnoreCase);
+        if (executable is null)
+            map.Remove(gameId);
+        else
+            map[gameId] = executable;
+
+        Persist(_settings with { GameExecutables = map });
+    }
 
     // ------------------------------------------------------------------ updates
 
@@ -161,6 +415,25 @@ public sealed class SettingsViewModel : ObservableObject
             Persist(_settings with { CheckForUpdates = value });
             Raise();
             Raise(nameof(CadenceEnabled));
+            Raise(nameof(InstallAutomatically));
+            Raise(nameof(UpdatePolicyText));
+        }
+    }
+
+    /// <summary>
+    /// Whether a release found by the launch check is installed without a click. Only means
+    /// anything while checking is on, so it is greyed out with the cadence when it is off.
+    /// </summary>
+    public bool InstallAutomatically
+    {
+        get => _settings.AutoInstallEnabled;
+        set
+        {
+            if (_settings.AutoInstallEnabled == value)
+                return;
+
+            Persist(_settings with { InstallUpdatesAutomatically = value });
+            Raise();
             Raise(nameof(UpdatePolicyText));
         }
     }
@@ -186,12 +459,12 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>The whole policy in one sentence, so it can be read without decoding two controls.</summary>
     public string UpdatePolicyText => !_settings.UpdateChecksEnabled
         ? Strings.Get("settings.policy.off")
-        : _settings.Cadence switch
+        : Strings.Get((_settings.Cadence switch
         {
-            UpdateCadence.Daily => Strings.Get("settings.policy.daily"),
-            UpdateCadence.Weekly => Strings.Get("settings.policy.weekly"),
-            _ => Strings.Get("settings.policy.everylaunch"),
-        };
+            UpdateCadence.Daily => "settings.policy.daily",
+            UpdateCadence.Weekly => "settings.policy.weekly",
+            _ => "settings.policy.everylaunch",
+        }) + (_settings.AutoInstallEnabled ? ".auto" : ""));
 
     public string VersionText
     {
@@ -282,6 +555,7 @@ public sealed class SettingsViewModel : ObservableObject
     {
         Persist(_settings with { LastCheckedUtc = at ?? DateTimeOffset.UtcNow });
         Raise(nameof(LastCheckedText));
+        OnUpdateStatusChanged();
     }
 
     private async Task CheckNowAsync()

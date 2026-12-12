@@ -179,3 +179,49 @@ public sealed record ProfileSummary(
     IReadOnlyList<string>? TweakIds = null);
 
 public sealed record ApplyProfileRequest(string Name, bool DryRun = false);
+
+/// <param name="UpdateId">
+/// Windows Update's own id for the update: a GUID. Nothing else is accepted -- the service
+/// searches for it itself rather than taking any description of the update from the caller.
+/// </param>
+public sealed record WindowsUpdateInstallRequest(string UpdateId);
+
+/// <param name="Succeeded">True when Windows Update reports the install succeeded, with or without warnings.</param>
+/// <param name="RebootRequired">True when Windows needs a restart to finish it.</param>
+/// <param name="Message">What happened, in English: what the CLI prints and the log keeps.</param>
+/// <param name="HResult">Windows Update's result code, 0 when it succeeded.</param>
+/// <param name="NeedsAdministrator">True when it failed only because the caller was not elevated.</param>
+/// <param name="Title">The update's title, when it was found. What History shows.</param>
+/// <param name="KbArticle">"KB5048685", when the update has one.</param>
+/// <param name="ServiceTooOld">
+/// True when the background service is a build from before it could install updates. Set by the
+/// app, never sent by a service: an old service does not know the command at all.
+/// </param>
+/// <param name="Version">
+/// The release the app was offered, "0.5.0". The service looks the release up itself and only
+/// goes ahead if the latest release is that one and is newer than the service: the caller names
+/// a version, never a file or an address.
+/// </param>
+public sealed record SelfUpdateRequest(string Version);
+
+/// <param name="Started">
+/// True when the release is downloaded, verified and unpacked, and the swap has begun. The
+/// service stops for it and comes back as the new version; the answer arrives before that.
+/// </param>
+/// <param name="Message">What happened, in English.</param>
+/// <param name="ServiceTooOld">
+/// Set by the app, never sent by a service: the service is a build from before it could update
+/// itself, and the app falls back to doing it behind an administrator prompt.
+/// </param>
+public sealed record SelfUpdateResult(bool Started, string Message, bool ServiceTooOld = false);
+
+public sealed record WindowsUpdateInstallResult(
+    string UpdateId,
+    bool Succeeded,
+    bool RebootRequired,
+    string Message,
+    int HResult = 0,
+    bool NeedsAdministrator = false,
+    string? Title = null,
+    string? KbArticle = null,
+    bool ServiceTooOld = false);

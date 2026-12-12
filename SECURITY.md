@@ -27,6 +27,7 @@ If you are looking for somewhere to start, these are the places where a mistake 
 | `src/Nostos.Core/Updates/ReleaseIntegrity.cs` | Decides whether downloaded code is installed. |
 | `src/Nostos.Win32/Updates/UpdateInstaller.cs` | Unpacks an archive and replaces executables. |
 | `src/Nostos.Service/Program.cs`, `apply-update` | Runs elevated and overwrites an installation directory. |
+| `src/Nostos.Service/Daemon/SelfUpdater.cs` | The service downloading and installing a release over itself, on a request from the pipe. |
 | `src/Nostos.Win32/Nvidia/NvApi.cs` | The only hand-written unsafe code: calls into `nvapi64.dll` through function pointers, with structure layouts written as byte offsets. The DLL is loaded from System32 only, so a planted copy beside the executable is never picked up. |
 
 ## Deliberate properties
@@ -46,7 +47,8 @@ machine a way to rewrite `HKLM`.
 
 **The app never elevates itself.** `src/Nostos.App/app.manifest` is `asInvoker` and stays that
 way. Elevation happens in exactly two places, both explicit and both visible as a UAC prompt:
-installing the service, and applying an update to a folder install.
+installing the service, and applying an update to a folder install whose service is too old to
+apply it itself.
 
 **The service does not watch what you run.** It never enumerates processes and never reacts to a
 game starting. A background LocalSystem process that watches your programs is hard to tell apart
@@ -71,6 +73,22 @@ asset's SHA-256 matches its line in the signed file.
 It fails closed. No key compiled in, no signature published, a signature that does not verify, or
 an asset missing from the list all refuse the update and change nothing. Download URLs from the
 API response are also checked to be `https` on a GitHub host before anything is fetched.
+
+**A folder install is updated by its own service, with no prompt** (the `self-update` pipe
+command, `SelfUpdater.cs`). What a caller on the pipe controls is one version string. The service
+asks GitHub for the latest release itself and goes ahead only when that release is exactly the
+version named and is newer than the service (`ReleaseVersion.RefusalFor`): no downgrade, no
+reinstall, nothing but the newest release. It downloads and verifies exactly as above, into a
+new folder under LocalSystem's own profile created with an ACL of SYSTEM and Administrators
+only, so the verified files cannot be swapped before they are copied. The new build's
+`apply-update` then runs from that folder and refuses any target but the folder the registered
+service runs from. So the most anybody allowed on the pipe can do is install the newest genuine
+release sooner than they would have.
+
+The app installs a release found at launch on its own unless that is switched off in Settings,
+and only where no prompt is needed: a folder install whose service can do it, or a single file.
+A copy that would need a prompt shows the banner and waits for a click. A build stamped 0.0.0,
+built from source, never installs anything on its own.
 
 **What this does not protect against:** the signing key currently lives in a repository secret,
 so somebody who takes over the GitHub account can sign a malicious release. Signing offline, on a

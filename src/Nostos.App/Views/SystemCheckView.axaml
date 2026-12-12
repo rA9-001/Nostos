@@ -1,0 +1,178 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nostos.App.ViewModels"
+             xmlns:loc="using:Nostos.App.Localization"
+             x:Class="Nostos.App.Views.SystemCheckView"
+             x:DataType="vm:SystemCheckViewModel">
+
+  <!-- Facts about this PC that cost more than any tweak, and that no tweak can change: a
+       monitor at 60 Hz, one memory stick, memory below its rated speed, a card in the wrong
+       slot. Each row says what was found, why it matters, and what to do; a row whose fix is a
+       setting this program already has points at it on the Tweaks tab, where it is journalled
+       and can be undone. Reading changes nothing. -->
+
+  <UserControl.Styles>
+
+    <!-- The status badge. A wash of the status colour with a matching outline and text, the
+         same treatment as the banners, so the four read as a set. -->
+    <Style Selector="Border.status">
+      <Setter Property="CornerRadius" Value="{DynamicResource CornerPill}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="10,3" />
+      <Setter Property="MinWidth" Value="92" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+    <Style Selector="Border.status TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource FontLabel}" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Border.status.problem">
+      <Setter Property="Background" Value="{DynamicResource DangerTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerStroke}" />
+    </Style>
+    <Style Selector="Border.status.problem TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+    </Style>
+
+    <Style Selector="Border.status.consider">
+      <Setter Property="Background" Value="{DynamicResource WarningTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource WarningStroke}" />
+    </Style>
+    <Style Selector="Border.status.consider TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource WarningText}" />
+    </Style>
+
+    <Style Selector="Border.status.good">
+      <Setter Property="Background" Value="{DynamicResource RiskSafeTint}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.status.good TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource RiskSafe}" />
+    </Style>
+
+    <Style Selector="Border.status.unknown">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.status.unknown TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+
+    <!-- A row that needs something done carries its colour down its left edge as well, so the
+         list can be scanned for the rows that matter without reading a badge. -->
+    <Style Selector="Border.checkrow">
+      <Setter Property="Padding" Value="16,14" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.checkrow.problem">
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerStroke}" />
+    </Style>
+    <Style Selector="Border.checkrow.consider">
+      <Setter Property="BorderBrush" Value="{DynamicResource WarningStroke}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="panel" Padding="10,14,10,10">
+    <DockPanel>
+
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,2,14,16">
+        <StackPanel Grid.Column="0" Spacing="4" MaxWidth="940" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="title" VerticalAlignment="Center" Text="{loc:Tr check.heading}" />
+            <Border Classes="chip" VerticalAlignment="Center" IsVisible="{Binding ShowResults}">
+              <TextBlock Classes="chiptext" Text="{Binding SummaryText}" Foreground="{DynamicResource Muted}" />
+            </Border>
+          </StackPanel>
+          <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="22" Text="{loc:Tr check.blurb}" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top" Margin="20,0,0,0">
+          <Button Classes="accent" Padding="24,11" FontSize="{DynamicResource FontLead}"
+                  HorizontalAlignment="Right"
+                  Command="{Binding CheckCommand}" Content="{Binding CheckLabel}" />
+          <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" HorizontalAlignment="Right"
+                     Text="{Binding LastCheckedText}" />
+        </StackPanel>
+      </Grid>
+
+      <Border DockPanel.Dock="Top" Classes="banner danger" Margin="14,0,14,12" IsVisible="{Binding HasError}">
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource DangerText}" Text="{Binding Error}" />
+      </Border>
+
+      <Panel>
+        <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    Margin="0,40,0,0" IsVisible="{Binding IsChecking}">
+          <Ellipse Classes="spinner" />
+          <TextBlock Classes="muted" VerticalAlignment="Center" Text="{loc:Tr check.checking}" />
+        </StackPanel>
+
+        <ScrollViewer IsVisible="{Binding ShowResults}">
+          <ItemsControl ItemsSource="{Binding Rows}" Margin="4,0,4,4">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="8" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CheckRowViewModel">
+                <Border Classes="card checkrow"
+                        Classes.problem="{Binding IsProblem}"
+                        Classes.consider="{Binding IsConsider}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+
+                    <Border Grid.Column="0" Classes="status"
+                            Classes.problem="{Binding IsProblem}"
+                            Classes.consider="{Binding IsConsider}"
+                            Classes.good="{Binding IsGood}"
+                            Classes.unknown="{Binding IsUnknown}">
+                      <TextBlock Text="{Binding StatusText}" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="{DynamicResource FontLead}"
+                                 TextWrapping="Wrap" />
+                      <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="21" Text="{Binding Finding}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <Button Content="{Binding ActionLabel}" IsVisible="{Binding HasAction}"
+                              Command="{Binding $parent[UserControl].((vm:SystemCheckViewModel)DataContext).RunActionCommand}"
+                              CommandParameter="{Binding}" />
+                      <!-- A fixed width, so the row's buttons do not shift sideways when
+                           "Details" becomes "Hide" (or "Ausblenden"). -->
+                      <Button Classes="ghost" Content="{Binding ToggleLabel}"
+                              MinWidth="112" HorizontalContentAlignment="Center"
+                              Command="{Binding $parent[UserControl].((vm:SystemCheckViewModel)DataContext).ToggleCommand}"
+                              CommandParameter="{Binding}" />
+                    </StackPanel>
+
+                    <!-- Why the check exists, and for anything not fine, what to do. Open on its
+                         own for a problem; on demand for the rest. -->
+                    <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="inset"
+                            Margin="0,12,0,0" IsVisible="{Binding IsOpen}">
+                      <StackPanel Spacing="10">
+                        <StackPanel Spacing="3">
+                          <TextBlock Classes="section" Text="{loc:Tr check.why.label}" />
+                          <TextBlock TextWrapping="Wrap" LineHeight="22" Text="{Binding Why}" />
+                        </StackPanel>
+                        <StackPanel Spacing="3" IsVisible="{Binding HasFix}">
+                          <TextBlock Classes="section" Text="{loc:Tr check.fix.label}" />
+                          <TextBlock TextWrapping="Wrap" LineHeight="22" Text="{Binding Fix}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Panel>
+    </DockPanel>
+  </Border>
+</UserControl>

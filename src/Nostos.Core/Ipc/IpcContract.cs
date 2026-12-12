@@ -62,4 +62,17 @@ public static class IpcCommands
 
     /// <summary>Switches one startup entry on or off. Machine-wide entries only; see the daemon.</summary>
     public const string StartupSet = "startup-set";
+
+    /// <summary>
+    /// Downloads and installs one Windows update, named by its update id. Additive: a service
+    /// built before it answers "unknown command", which the app turns into a reason.
+    /// </summary>
+    public const string WindowsUpdateInstall = "wu-install";
+
+    /// <summary>
+    /// Installs the latest signed Nostos release over this installation, app and service, with
+    /// no prompt: the service has the rights the elevated helper otherwise asks for. Additive: a
+    /// service built before it answers "unknown command", and the app falls back to the prompt.
+    /// </summary>
+    public const string SelfUpdate = "self-update";
 }

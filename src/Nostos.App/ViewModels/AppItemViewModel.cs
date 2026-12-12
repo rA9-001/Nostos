@@ -55,9 +55,11 @@ public sealed class AppItemViewModel : ObservableObject
     private readonly Func<AppItemViewModel, Task> _remove;
     private RemovalRowState _state;
     private string? _detail;
+    private FolderSize? _measured;
+    private bool _measuring;
 
     public AppItemViewModel(InstalledApp app, Func<AppItemViewModel, Task> remove)
-        : this(app, remove, ReadIcon(app))
+        : this(app, remove, ReadIcon(app), AppFolder.Locate(app))
     {
     }
 
@@ -73,11 +75,14 @@ public sealed class AppItemViewModel : ObservableObject
     /// <para>So the caller reads on the pool with <see cref="ReadIcon"/> and constructs here.
     /// The single-argument constructor does both, which is what a test wants.</para>
     /// </summary>
-    public AppItemViewModel(InstalledApp app, Func<AppItemViewModel, Task> remove, IconSource icon)
+    public AppItemViewModel(InstalledApp app, Func<AppItemViewModel, Task> remove, IconSource icon,
+        AppLocation? location = null)
     {
         App = app;
         _remove = remove;
         Icon = Draw(icon);
+        Location = location;
+        OpenFolderCommand = new AsyncCommand(OpenFolderAsync, () => HasLocation);
     }
 
     public InstalledApp App { get; }
@@ -150,7 +155,7 @@ public sealed class AppItemViewModel : ObservableObject
             if (App.Version is { Length: > 0 } version)
                 parts.Add(version);
 
-            return parts.Count > 0 ? string.Join("  ·  ", parts) : App.InstallLocation ?? "";
+            return string.Join("  ·  ", parts);
         }
     }
 
@@ -163,8 +168,90 @@ public sealed class AppItemViewModel : ObservableObject
     ///
     /// EstimatedSize is absent more often than it is present and wrong a fair share of the time
     /// it is there, so an empty cell is the honest output rather than a confident "0 MB".
+    ///
+    /// <para>Once the folder has been measured, that replaces it: what is on the disk today is
+    /// the number somebody deciding what to remove wants, and the installer's estimate is what
+    /// a launcher weighed before it downloaded the game.</para>
     /// </summary>
-    public string SizeText => App.SizeBytes <= 0 ? "" : Format(App.SizeBytes);
+    public string SizeText => SizeBytes <= 0 ? "" : Format(SizeBytes);
+
+    /// <summary>The size used for the text, sorting and the total: measured when it can be.</summary>
+    public long SizeBytes => _measured?.Bytes ?? App.SizeBytes;
+
+    /// <summary>Under the size: where the number came from, so an estimate never passes for a measurement.</summary>
+    public string SizeNote => _measuring && _measured is null
+        ? Strings.Get("apps.size.measuring")
+        : _measured is { } measured
+            ? Strings.Get(measured.Complete ? "apps.size.ondisk" : "apps.size.atleast")
+            : App.SizeBytes > 0 ? Strings.Get("apps.size.estimate") : "";
+
+    public bool IsMeasured => _measured is not null;
+
+    /// <summary>Called as the folder walk starts, so the row can say a number is coming.</summary>
+    public void BeginMeasuring()
+    {
+        _measuring = true;
+        foreach (var property in SizeDependent)
+            Raise(property);
+    }
+
+    /// <summary>Called with what the walk found.</summary>
+    public void SetMeasured(FolderSize? size)
+    {
+        _measuring = false;
+        _measured = size;
+        foreach (var property in SizeDependent)
+            Raise(property);
+    }
+
+    /// <summary>Everything on the row a measurement changes.</summary>
+    public static readonly string[] SizeDependent =
+    [
+        nameof(SizeText),
+        nameof(SizeBytes),
+        nameof(SizeNote),
+        nameof(IsMeasured),
+    ];
+
+    // ------------------------------------------------------------------ where it is
+
+    /// <summary>The program's folder, recorded or worked out. Null when neither was possible.</summary>
+    public AppLocation? Location { get; }
+
+    public bool HasLocation => Location is not null;
+
+    /// <summary>The folder, or a plain statement that Windows was not told where it went.</summary>
+    public string LocationText => Location?.Path ?? Strings.Get("apps.location.none");
+
+    /// <summary>How the folder was found, for the tooltip. A worked-out folder says so.</summary>
+    public string LocationTip => Location?.Origin switch
+    {
+        FolderOrigin.Recorded => Strings.Get("apps.location.recorded"),
+        FolderOrigin.FromIcon => Strings.Get("apps.location.fromicon"),
+        FolderOrigin.FromUninstaller => Strings.Get("apps.location.fromuninstaller"),
+        _ => Strings.Get("apps.location.nonetip"),
+    };
+
+    public AsyncCommand OpenFolderCommand { get; }
+
+    private Task OpenFolderAsync()
+    {
+        if (Location is not { } location || !Directory.Exists(location.Path))
+            return Task.CompletedTask;
+
+        var start = new System.Diagnostics.ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+        start.ArgumentList.Add(location.Path);
+        try
+        {
+            System.Diagnostics.Process.Start(start)?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // No Explorer. The path is on the row to copy instead.
+        }
+
+        return Task.CompletedTask;
+    }
 
     public static string Format(long bytes) => bytes switch
     {
@@ -579,7 +666,7 @@ public sealed class AppItemViewModel : ObservableObject
     /// InvalidOperationException it threw escaped the constructor, emptied the whole collection
     /// and left the tab blank.
     /// </summary>
-    private static Bitmap? Draw(IconSource icon)
+    public static Bitmap? Draw(IconSource icon)
     {
         try
         {

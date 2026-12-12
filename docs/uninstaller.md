@@ -25,6 +25,31 @@ system component or a shared runtime.
 registers nothing, has no uninstaller and no package. There is nothing to enumerate. The page
 says so at the bottom rather than quietly implying it is complete.
 
+## How big it is, and where
+
+Each row shows the program's folder under its name, and how much space it takes on the right.
+Clicking the folder opens it in Explorer.
+
+- **The folder** is the one the installer recorded (InstallLocation, or a Store package's own
+  folder). About half of installers do not record one, so it is otherwise worked out from the
+  program's own file (its icon is almost always its executable) and, failing that, from where
+  its uninstaller sits. The tooltip says which. A folder many programs share is never used:
+  Program Files itself, the Windows folder, Common Files, the MSI and Package Cache folders,
+  the temp folder, a drive root. Most MSI packages -- the Visual C++ runtimes, for instance --
+  record no folder and run their uninstaller through MsiExec, so they say "Install folder not
+  recorded" rather than pointing at System32.
+- **The size** is measured, by adding up the files in that folder the way Explorer's
+  Properties does, once the Apps tab is opened. Until then, and for a program with no folder, it
+  is the installer's own EstimatedSize, labelled as such: that is what the installer claimed on
+  the day, and a launcher that downloaded 80 GB of game afterwards claimed 2 MB. Junctions are
+  not followed. A folder holding other listed programs' folders is measured without them, so
+  Steam is not counted as the size of every game inside it. A walk that stops at 400,000 files
+  says "at least".
+- **Largest first** sorts by that size. The count at the top carries the total of what is
+  showing, with a folder two registrations share counted once.
+- **Search** matches the folder as well as the name and publisher, so `D:\Games` finds what is
+  installed there.
+
 ## Icons
 
 Every row carries a picture. Five sources are tried in turn, each a weaker claim about what the

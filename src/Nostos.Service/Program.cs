@@ -112,25 +112,45 @@ switch (command)
             return 0;
         });
 
-    // Called by the unelevated app once it has downloaded and verified an update. The app can
-    // do everything except this: the service holds its own executable open and only an
-    // administrator can stop it, so the whole privileged half is one prompt and one verb.
+    // Two callers. The unelevated app, behind one UAC prompt, once it has downloaded and
+    // verified an update: then this is the installed copy, and the target is its own folder.
+    // And the service itself (see SelfUpdater), with no prompt: then this is the NEW build,
+    // started from the verified folder it was unpacked into, and the target is named -- and must
+    // be the folder the registered service runs from, so it cannot be pointed anywhere else.
     //
-    // Everything this receives has already been checked against a signature the app trusts. It
-    // is still handed a directory path by another process, so it re-checks the shape of what is
-    // there before it starts overwriting an installation.
+    // Everything this receives has already been checked against a signature the caller trusts.
+    // It is still handed a directory path by another process, so it re-checks the shape of what
+    // is there before it starts overwriting an installation.
     case "apply-update":
         return Guarded(() =>
         {
             var staged = args.ElementAtOrDefault(1);
             if (string.IsNullOrWhiteSpace(staged) || !Directory.Exists(staged))
             {
-                Console.Error.WriteLine("usage: Nostos.Service.exe apply-update <staged-directory>");
+                Console.Error.WriteLine("usage: Nostos.Service.exe apply-update <staged-directory> [<installation>]");
                 return 2;
             }
 
             var self = Environment.ProcessPath!;
-            var target = Path.GetDirectoryName(self)!;
+            var named = args.ElementAtOrDefault(2);
+            var target = named ?? Path.GetDirectoryName(self)!;
+            using var log = new FileLogSink(echoToConsole: true);
+
+            if (named is not null)
+            {
+                var registered = ServiceInstaller.QueryBinaryPath();
+                if (registered is null || !SamePath(Path.GetDirectoryName(registered)!, target))
+                {
+                    log.Error($"apply-update: '{target}' is not the folder the service runs from; refusing.");
+                    return 2;
+                }
+
+                // Started by the service, which is still answering the request that started
+                // this. Give that answer time to leave before the service is stopped under it.
+                Thread.Sleep(TimeSpan.FromSeconds(2));
+            }
+
+            log.Info($"apply-update: installing from {staged} into {target}");
 
             // A staged folder with no app in it is not an update, and copying it over an
             // installation would produce a broken one.
@@ -177,17 +197,19 @@ switch (command)
                 replaced++;
             }
 
-            Console.WriteLine($"Replaced {replaced} file(s) in {target}.");
+            log.Info($"apply-update: replaced {replaced} file(s) in {target}.");
 
             // Re-register rather than only starting. The binary path recorded by the SCM is
             // absolute, and re-pointing it at the same place is free, while skipping it would
-            // leave a moved installation pointing at a folder that no longer exists.
-            ServiceInstaller.Install(self);
+            // leave a moved installation pointing at a folder that no longer exists. Pointed at
+            // the installation's copy, never at this one: this may be running from the staging
+            // folder.
+            ServiceInstaller.Install(Path.Combine(target, "Nostos.Service.exe"));
 
             if (wasRunning)
             {
                 ServiceInstaller.Start();
-                Console.WriteLine($"State: {ServiceInstaller.QueryState()}");
+                log.Info($"apply-update: service {ServiceInstaller.QueryState()}");
             }
 
             try

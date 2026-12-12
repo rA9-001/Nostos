@@ -77,6 +77,14 @@
           <Border Classes="chip">
             <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" Text="{Binding OutstandingText}" />
           </Border>
+
+          <!-- Which version this is, and whether a newer one is out, always in view. Opens
+               Settings, where the install location, the data folder and the service are. -->
+          <Button Classes="versionchip" Command="{Binding OpenSettingsCommand}"
+                  ToolTip.Tip="{Binding VersionChipTip}"
+                  Classes.update="{Binding UpdateAvailable}">
+            <TextBlock FontSize="{DynamicResource FontDetail}" Text="{Binding VersionChipText}" />
+          </Button>
         </StackPanel>
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
@@ -189,10 +197,21 @@
       </StackPanel>
 
       <!-- ================================================================= content -->
-      <TabControl Grid.Row="3">
+      <TabControl Grid.Row="3" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}">
+
+        <!-- First, because it is where somebody new should start: what this PC is doing wrong
+             that no tweak can fix. Its index is MainWindowViewModel.SystemCheckTab. -->
+        <TabItem Header="{loc:Tr tab.check}" IsSelected="{Binding SystemCheck.IsActive, Mode=TwoWay}">
+          <views:SystemCheckView Classes="page" DataContext="{Binding SystemCheck}" />
+        </TabItem>
 
         <TabItem Header="{loc:Tr tab.tweaks}">
           <views:TweaksView Classes="page" />
+        </TabItem>
+
+        <!-- Per-game settings. Its index is MainWindowViewModel.GamesTab. -->
+        <TabItem Header="{loc:Tr tab.games}" IsSelected="{Binding Games.IsActive, Mode=TwoWay}">
+          <views:GamesView Classes="page" DataContext="{Binding Games}" />
         </TabItem>
 
         <TabItem Header="{loc:Tr tab.profiles}">
@@ -397,7 +416,7 @@
 
         <!-- After the Windows pages, because this one is about the programs you chose to put
              on the machine rather than about what Windows does on its own. -->
-        <TabItem Header="{loc:Tr tab.apps}">
+        <TabItem Header="{loc:Tr tab.apps}" IsSelected="{Binding AppsActive, Mode=TwoWay}">
           <views:AppsView Classes="page" />
         </TabItem>
 
@@ -468,7 +487,7 @@
             </Border>
             <TextBlock Grid.Column="1" Text="{loc:Tr settings.title}" FontSize="{DynamicResource FontDialog}" FontWeight="Bold"
                        VerticalAlignment="Center" />
-            <Button Grid.Column="2" Classes="icon ghost" Content="âœ•"
+            <Button Grid.Column="2" Classes="icon ghost" Content="✕"
                     FontSize="{DynamicResource FontLead}" Command="{Binding CloseSettingsCommand}" />
           </Grid>
 

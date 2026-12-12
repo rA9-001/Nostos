@@ -203,6 +203,88 @@
     <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
   </Style>
 
+  <!-- The version chip in the header: a chip that is also a button, because it opens the
+       panel that says where this copy lives. Same size and colour as the chips beside it, so it
+       reads as one of the window's facts rather than an action, until an update is out. Then
+       it takes the accent, because it is now news. -->
+  <Style Selector="Button.versionchip">
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerPill}" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+
+  <Style Selector="Button.versionchip:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+  </Style>
+
+  <Style Selector="Button.versionchip.update">
+    <Setter Property="Background" Value="{DynamicResource AccentTint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+  </Style>
+
+  <Style Selector="Button.versionchip.update:pointerover">
+    <Setter Property="Background" Value="{DynamicResource AccentTint}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+  </Style>
+
+  <!-- Two or three buttons in a pill, one of which is the view on screen: the NVIDIA tab's
+       All settings / Suggested switch. The selected one is filled, so which view this is can be
+       read without trying both. -->
+  <Style Selector="Button.modetab">
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerPill}" />
+    <Setter Property="Padding" Value="12,5" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  </Style>
+
+  <Style Selector="Button.modetab:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+  </Style>
+
+  <Style Selector="Button.modetab.selected">
+    <Setter Property="Background" Value="{DynamicResource AccentFill}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.modetab.selected:pointerover">
+    <Setter Property="Background" Value="{DynamicResource AccentFill}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <!-- A page's own sub-tabs: the same switch, larger, on an inset track with a visible edge so
+       it reads as navigation at a glance rather than as a small setting. -->
+  <Style Selector="Border.subtabs">
+    <Setter Property="Background" Value="{DynamicResource SurfaceInset}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CornerPill}" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+
+  <Style Selector="Button.modetab.subtab">
+    <Setter Property="Padding" Value="22,9" />
+    <Setter Property="FontSize" Value="{DynamicResource FontLead}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="MinWidth" Value="130" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+  </Style>
+
+  <Style Selector="Button.modetab.subtab.selected">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
   <Style Selector="TextBlock.chiptext">
     <Setter Property="FontSize" Value="{DynamicResource FontLabel}" />
     <Setter Property="FontWeight" Value="Bold" />

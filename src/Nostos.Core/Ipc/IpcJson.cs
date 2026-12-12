@@ -41,6 +41,10 @@ namespace Nostos.Ipc;
 [JsonSerializable(typeof(StartupSetRequest))]
 [JsonSerializable(typeof(StartupSetResult))]
 [JsonSerializable(typeof(List<StartupEntry>))]
+[JsonSerializable(typeof(WindowsUpdateInstallRequest))]
+[JsonSerializable(typeof(WindowsUpdateInstallResult))]
+[JsonSerializable(typeof(SelfUpdateRequest))]
+[JsonSerializable(typeof(SelfUpdateResult))]
 [JsonSerializable(typeof(string))]
 public sealed partial class IpcJsonContext : JsonSerializerContext;
 

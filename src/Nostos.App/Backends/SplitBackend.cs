@@ -58,7 +58,7 @@ public sealed class SplitBackend : IOptimizerBackend
     /// existed has never heard of their ids -- it would answer "unknown tweak" to every one.
     /// </summary>
     private bool RunsLocally(string tweakId)
-        => NvidiaChanges.Owns(tweakId)
+        => AppMadeChanges.Owns(tweakId)
            || _local.ScopeOf(tweakId) is TweakScope.User or TweakScope.Process;
 
     private IOptimizerBackend For(string tweakId) => RunsLocally(tweakId) ? _local : _service;
@@ -217,6 +217,14 @@ public sealed class SplitBackend : IOptimizerBackend
     /// LocalSystem service is SYSTEM's own hive and the write would succeed while changing
     /// nothing the user would ever see.
     /// </summary>
+    /// <summary>The service: it has the rights an install needs, whether or not the window does.</summary>
+    public Task<WindowsUpdateInstallResult> InstallWindowsUpdateAsync(string updateId, CancellationToken ct = default)
+        => _service.InstallWindowsUpdateAsync(updateId, ct);
+
+    /// <summary>The service: it is the one being replaced, and the one with the rights to do it.</summary>
+    public Task<SelfUpdateResult> InstallReleaseAsync(string version, CancellationToken ct = default)
+        => _service.InstallReleaseAsync(version, ct);
+
     public Task<StartupSetResult> SetStartupEnabledAsync(
         string id, bool enabled, CancellationToken ct = default)
         => StartupWire.Find(id) is { IsMachineWide: true }

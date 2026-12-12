@@ -141,6 +141,15 @@ public sealed class OptimizerClient : IAsyncDisposable
         StartupSetRequest request, CancellationToken ct = default)
         => CallAsync<StartupSetResult>(IpcCommands.StartupSet, request, ct);
 
+    /// <summary>Asks the service to download and install one Windows update. Can take minutes.</summary>
+    public Task<WindowsUpdateInstallResult> WindowsUpdateInstallAsync(
+        WindowsUpdateInstallRequest request, CancellationToken ct = default)
+        => CallAsync<WindowsUpdateInstallResult>(IpcCommands.WindowsUpdateInstall, request, ct);
+
+    /// <summary>Asks the service to install the latest release over itself. Takes as long as the download.</summary>
+    public Task<SelfUpdateResult> SelfUpdateAsync(SelfUpdateRequest request, CancellationToken ct = default)
+        => CallAsync<SelfUpdateResult>(IpcCommands.SelfUpdate, request, ct);
+
     public async ValueTask DisposeAsync()
     {
         _writer.Dispose();

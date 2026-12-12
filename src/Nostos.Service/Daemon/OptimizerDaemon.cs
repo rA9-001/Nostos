@@ -11,6 +11,7 @@ using Nostos.Ipc;
 using Nostos.Tweaks;
 using Nostos.Tweaks.Native;
 using Nostos.Win32.ServiceControl;
+using Nostos.Win32.WindowsUpdate;
 using Nostos.Win32.Services;
 
 namespace Nostos.Service.Daemon;
@@ -164,6 +165,12 @@ public sealed class OptimizerDaemon
             IpcCommands.StartupSet => IpcResponse.Success(
                 request.Id,
                 await SetStartupAsync(Required<StartupSetRequest>(request), ct).ConfigureAwait(false)),
+            IpcCommands.WindowsUpdateInstall => IpcResponse.Success(
+                request.Id,
+                await InstallWindowsUpdateAsync(Required<WindowsUpdateInstallRequest>(request), ct).ConfigureAwait(false)),
+            IpcCommands.SelfUpdate => IpcResponse.Success(
+                request.Id,
+                await new SelfUpdater(_log).RunAsync(Required<SelfUpdateRequest>(request), ct).ConfigureAwait(false)),
             _ => IpcResponse.Failure(request.Id, $"unknown command '{request.Command}'"),
         };
     }
@@ -236,10 +243,11 @@ public sealed class OptimizerDaemon
     {
         if (request.All)
         {
-            // NVIDIA driver changes are left to the app, which made them and reverts them as the
-            // signed-in user straight after asking the service for the rest. See RefuseUserScoped.
+            // NVIDIA driver changes and per-game settings are left to the app, which made them
+            // and reverts them as the signed-in user straight after asking the service for the
+            // rest. A per-game setting reverted here would be written into SYSTEM's own hive.
             var all = await _engine.RevertAllAsync(
-                    ToContext(request), request.Origin, ct, include: id => !NvidiaChanges.Owns(id))
+                    ToContext(request), request.Origin, ct, include: id => !AppMadeChanges.Owns(id))
                 .ConfigureAwait(false);
             return Flatten(all);
         }
@@ -247,7 +255,7 @@ public sealed class OptimizerDaemon
         var results = new List<TweakOperationResult>();
         foreach (var id in request.TweakIds)
         {
-            if (NvidiaChanges.Owns(id))
+            if (AppMadeChanges.Owns(id))
             {
                 results.Add(new TweakOperationResult(id, Outcome.Skipped, DriverChangesRefusal));
                 continue;
@@ -276,7 +284,7 @@ public sealed class OptimizerDaemon
     /// worse than one that is never attempted.
     /// </summary>
     private const string DriverChangesRefusal =
-        "NVIDIA driver profile changes are made by the app, not by the service";
+        "NVIDIA driver profile changes and per-game settings are made by the app, not by the service";
 
     private List<ChangeResult> RefuseUserScoped(
         IReadOnlyList<string> requested, out List<string> allowed)
@@ -286,7 +294,7 @@ public sealed class OptimizerDaemon
 
         foreach (var id in requested)
         {
-            if (NvidiaChanges.Owns(id))
+            if (AppMadeChanges.Owns(id))
             {
                 refusals.Add(new ChangeResult(id, Outcome.Skipped, DriverChangesRefusal, false));
                 continue;
@@ -364,6 +372,21 @@ public sealed class OptimizerDaemon
     /// LocalSystem, and HKCU here is SYSTEM's own hive. The write would appear to succeed and
     /// change nothing the signed-in user would ever see. The app does those itself.
     /// </summary>
+    /// <summary>
+    /// Installs one Windows update. The caller names it by Windows Update's id and nothing else;
+    /// the client searches for it itself, so an unprivileged caller can only ever pick one of
+    /// the updates Windows Update is already offering this PC.
+    /// </summary>
+    private async Task<WindowsUpdateInstallResult> InstallWindowsUpdateAsync(
+        WindowsUpdateInstallRequest request, CancellationToken ct)
+    {
+        _log.Info($"windows update: installing {request.UpdateId}");
+        var result = await WindowsUpdateClient.InstallAsync(request.UpdateId).ConfigureAwait(false);
+        _log.Info($"windows update: {request.UpdateId}: {result.Message}");
+        await WindowsUpdateClient.RecordAsync(_journal, result, ct).ConfigureAwait(false);
+        return result;
+    }
+
     private async Task<StartupSetResult> SetStartupAsync(StartupSetRequest request, CancellationToken ct)
     {
         if (StartupWire.Find(request.Id) is not { } item)

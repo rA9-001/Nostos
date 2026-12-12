@@ -10,6 +10,7 @@ using Nostos.Core.Safety;
 using Nostos.Ipc;
 using Nostos.Tweaks;
 using Nostos.Win32.Services;
+using Nostos.Win32.WindowsUpdate;
 
 namespace Nostos.App.Backends;
 
@@ -239,6 +240,29 @@ public sealed class LocalBackend : ILocalBackend
 
         return new StartupSetResult(id, true, enabled ? "enabled" : "disabled");
     }
+
+    /// <summary>
+    /// Installs a Windows update in this process, when it is elevated. Refused up front when it
+    /// is not, rather than after a search that would end in Windows Update saying the same.
+    /// </summary>
+    public async Task<WindowsUpdateInstallResult> InstallWindowsUpdateAsync(
+        string updateId, CancellationToken ct = default)
+    {
+        if (!WindowsPrivilegeCheck.Instance.IsElevated)
+        {
+            return new WindowsUpdateInstallResult(updateId, false, false,
+                "installing updates needs administrator rights",
+                WindowsUpdateClient.AccessDenied, NeedsAdministrator: true);
+        }
+
+        var result = await WindowsUpdateClient.InstallAsync(updateId).ConfigureAwait(false);
+        await WindowsUpdateClient.RecordAsync(_journal, result, ct).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>No service in direct mode, so nothing to update without a prompt.</summary>
+    public Task<SelfUpdateResult> InstallReleaseAsync(string version, CancellationToken ct = default)
+        => Task.FromResult(new SelfUpdateResult(false, "there is no background service to install it", ServiceTooOld: true));
 
     /// <summary>
     /// Uninstalls a program in this process, and records what happened.

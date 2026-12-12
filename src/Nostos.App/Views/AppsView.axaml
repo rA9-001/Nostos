@@ -38,6 +38,30 @@
       <Setter Property="Background" Value="#1E2537" />
       <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrong}" />
     </Style>
+    <!-- The folder under a program's name: reads as a line of text, and opens Explorer there
+         when clicked. No padding or background, so it lines up with the text above it. -->
+    <Style Selector="Button.pathlink">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="RenderTransform" Value="scale(1)" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+
+    <Style Selector="Button.pathlink:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="Button.pathlink:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBright}" />
+    </Style>
+
+    <Style Selector="Button.pathlink:pressed">
+      <Setter Property="RenderTransform" Value="scale(1)" />
+    </Style>
   </UserControl.Styles>
 
   <Border Classes="panel" Padding="10,14,10,10">
@@ -62,15 +86,28 @@
                 Command="{Binding RefreshAppsCommand}" Content="{loc:Tr apps.refresh}" />
       </Grid>
 
-      <Border DockPanel.Dock="Top" Classes="field" Margin="14,0,14,12">
-        <Grid ColumnDefinitions="Auto,*">
-          <Path Grid.Column="0" Data="{DynamicResource SearchIcon}" Stretch="Uniform"
-                Width="14" Height="14" Fill="{DynamicResource TextFaint}"
-                VerticalAlignment="Center" Margin="0,0,10,0" />
-          <TextBox Grid.Column="1" Classes="bare" PlaceholderText="{loc:Tr apps.search}"
-                   Text="{Binding AppSearch}" VerticalAlignment="Center" />
-        </Grid>
-      </Border>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,0,14,12">
+        <Border Grid.Column="0" Classes="field">
+          <Grid ColumnDefinitions="Auto,*">
+            <Path Grid.Column="0" Data="{DynamicResource SearchIcon}" Stretch="Uniform"
+                  Width="14" Height="14" Fill="{DynamicResource TextFaint}"
+                  VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBox Grid.Column="1" Classes="bare" PlaceholderText="{loc:Tr apps.search}"
+                     Text="{Binding AppSearch}" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+
+        <!-- "What is taking my space" is the other question this list gets asked, and it is
+             answered by putting the biggest at the top. -->
+        <Border Grid.Column="1" Classes="chip" Padding="3" Margin="10,0,0,0" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button Classes="modetab" Classes.selected="{Binding AppsByName}"
+                    Command="{Binding SortAppsByNameCommand}" Content="{loc:Tr apps.sort.name}" />
+            <Button Classes="modetab" Classes.selected="{Binding AppsBySize}"
+                    Command="{Binding SortAppsBySizeCommand}" Content="{loc:Tr apps.sort.size}" />
+          </StackPanel>
+        </Border>
+      </Grid>
 
       <!-- Said outright at the bottom, because a list claiming to be everything has to name
            what it cannot see. A game unzipped into D:\Games registers nothing. -->
@@ -140,6 +177,22 @@
                     <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" TextTrimming="CharacterEllipsis"
                                Text="{Binding Subtitle}" />
 
+                    <!-- Where it is. A button so the folder is one click away; a worked-out
+                         folder says so in the tooltip, and a missing one says that plainly. -->
+                    <Button Classes="pathlink" IsVisible="{Binding HasLocation}"
+                            Command="{Binding OpenFolderCommand}"
+                            ToolTip.Tip="{Binding LocationTip}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Data="{DynamicResource FolderIcon}" Stretch="Uniform" Width="12" Height="12"
+                              Fill="{Binding $parent[Button].Foreground}" VerticalAlignment="Center" />
+                        <TextBlock FontSize="{DynamicResource FontDetail}" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" Text="{Binding LocationText}" />
+                      </StackPanel>
+                    </Button>
+                    <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" FontStyle="Italic"
+                               IsVisible="{Binding !HasLocation}" ToolTip.Tip="{Binding LocationTip}"
+                               Text="{Binding LocationText}" />
+
                     <!-- What is happening to this row, or what happened. Kept after the work
                          finishes: the sentence saying what was swept up is the answer the
                          reader wanted, and a row that tidied itself away would take it. -->
@@ -149,10 +202,16 @@
                                Text="{Binding StatusText}" />
                   </StackPanel>
 
-                  <TextBlock Grid.Column="2" Classes="faint" FontSize="{DynamicResource FontDetail}"
-                             VerticalAlignment="Center" HorizontalAlignment="Right"
-                             MinWidth="74" TextAlignment="Right"
-                             Text="{Binding SizeText}" />
+                  <!-- The size, large enough to compare down the column at a glance, with where
+                       the number came from underneath: measured on disk, or only what the
+                       installer claimed. -->
+                  <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center"
+                              HorizontalAlignment="Right" MinWidth="110">
+                    <TextBlock FontSize="{DynamicResource FontLead}" FontWeight="SemiBold"
+                               HorizontalAlignment="Right" Text="{Binding SizeText}" />
+                    <TextBlock Classes="faint" FontSize="{DynamicResource FontLabel}"
+                               HorizontalAlignment="Right" Text="{Binding SizeNote}" />
+                  </StackPanel>
 
                   <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center"
                               HorizontalAlignment="Right">

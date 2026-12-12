@@ -1,3 +1,4 @@
+using System.Globalization;
 using Nostos.App.Backends;
 using Nostos.Core;
 using Nostos.Core.Engine;
@@ -115,6 +116,8 @@ public sealed class DriverProfilesViewModel : ObservableObject
     private readonly Func<IOptimizerBackend?> _backend;
     private readonly IDriverProfileSource _source;
     private readonly Func<CancellationToken, Task<IReadOnlyCollection<OutstandingChange>>> _outstanding;
+    private readonly Func<int?> _refreshRate;
+    private IReadOnlyList<DriverSuggestionRow>? _suggestions;
 
     private IReadOnlyList<DriverProfileRow> _allProfiles = [];
     private IReadOnlyDictionary<uint, DriverSettingInfo> _known = new Dictionary<uint, DriverSettingInfo>();
@@ -132,9 +135,11 @@ public sealed class DriverProfilesViewModel : ObservableObject
     public DriverProfilesViewModel(
         Func<IOptimizerBackend?> backend,
         IDriverProfileSource? source = null,
-        Func<CancellationToken, Task<IReadOnlyCollection<OutstandingChange>>>? outstanding = null)
+        Func<CancellationToken, Task<IReadOnlyCollection<OutstandingChange>>>? outstanding = null,
+        Func<int?>? refreshRate = null)
     {
         _backend = backend;
+        _refreshRate = refreshRate ?? Nostos.Win32.Services.DisplayInfo.PrimaryRefreshRate;
         _source = source ?? NvidiaDriverProfileSource.Instance;
         _outstanding = outstanding ?? ReadOutstandingAsync;
 
@@ -157,6 +162,20 @@ public sealed class DriverProfilesViewModel : ObservableObject
         CreateProfileCommand = new AsyncCommand(CreateProfileAsync, () => !IsBusy);
         AddAppCommand = new AsyncCommand(AddAppAsync, () => !IsBusy && CanAttachPrograms);
         RemoveAppCommand = new AsyncCommand(p => p is string app ? RemoveAppAsync(app) : Task.CompletedTask, _ => !IsBusy);
+        ShowSettingsCommand = new AsyncCommand(() =>
+        {
+            ShowSuggestions = false;
+            return Task.CompletedTask;
+        });
+        ShowSuggestedCommand = new AsyncCommand(() =>
+        {
+            ShowSuggestions = true;
+            return Task.CompletedTask;
+        });
+        ApplySuggestionCommand = new AsyncCommand(
+            p => p is DriverSuggestionRow row ? ApplySuggestionAsync(row) : Task.CompletedTask, _ => !IsBusy);
+        UndoSuggestionCommand = new AsyncCommand(
+            p => p is DriverSuggestionRow row ? UndoSuggestionAsync(row) : Task.CompletedTask, _ => !IsBusy);
 
         SettingsViews = BuildViews();
         SelectedSettingsView = SettingsViews[0];
@@ -227,6 +246,172 @@ public sealed class DriverProfilesViewModel : ObservableObject
     public AsyncCommand AddAppCommand { get; }
 
     public AsyncCommand RemoveAppCommand { get; }
+
+    public AsyncCommand ShowSettingsCommand { get; }
+
+    public AsyncCommand ShowSuggestedCommand { get; }
+
+    public AsyncCommand ApplySuggestionCommand { get; }
+
+    public AsyncCommand UndoSuggestionCommand { get; }
+
+    // ------------------------------------------------------------- suggested
+
+    /// <summary>
+    /// Which half of the tab is showing for the open profile: every setting, or the few changes
+    /// with evidence behind them. Switching reads nothing it does not need: the suggestions are
+    /// three settings' worth of reading.
+    /// </summary>
+    public bool ShowSuggestions
+    {
+        get;
+        set
+        {
+            if (!SetField(ref field, value))
+                return;
+            Raise(nameof(ShowSettings));
+            if (value)
+                SuggestionsLoaded = LoadSuggestionsAsync();
+        }
+    }
+
+    public bool ShowSettings => !ShowSuggestions;
+
+    /// <summary>
+    /// The suggestions, built the first time they are shown. The display's refresh rate is read
+    /// then, once: the frame cap is prefilled from it.
+    /// </summary>
+    public IReadOnlyList<DriverSuggestionRow> Suggestions
+        => _suggestions ??= [.. DriverSuggestion.All.Select(s => new DriverSuggestionRow(s, _refreshRate()))];
+
+    /// <summary>The last read of where the suggestions stand. What a test waits on.</summary>
+    public Task SuggestionsLoaded { get; private set; } = Task.CompletedTask;
+
+    private async Task LoadSuggestionsAsync()
+    {
+        if (SelectedProfile is not { } profile || !_loaded || UnavailableText is not null)
+            return;
+
+        var rows = Suggestions;
+        var ids = rows.SelectMany(r => r.Suggestion.Values.Select(v => v.SettingId)).Distinct().ToList();
+        try
+        {
+            var current = await Task.Run(() => _source.ReadSettings(profile.Name, ids)).ConfigureAwait(true);
+
+            // Read for a profile somebody has since clicked away from: not this one's to show.
+            if (!ReferenceEquals(profile, SelectedProfile))
+                return;
+
+            var defaults = ids.ToDictionary(id => id, DefaultFor);
+            foreach (var row in rows)
+            {
+                var nostos = row.Suggestion.Values.Any(v =>
+                    _changed.Contains(DriverSettingTweak.IdFor(profile.Name, v.SettingId)));
+                row.Update(current, defaults, profile.IsGlobal, nostos);
+            }
+        }
+        catch (Exception e)
+        {
+            Error = e.Message;
+        }
+    }
+
+    private async Task ApplySuggestionAsync(DriverSuggestionRow row)
+    {
+        if (SelectedProfile is not { } profile)
+            return;
+
+        Error = null;
+        Notice = null;
+
+        uint? cap = null;
+        if (row.TakesFrameCap)
+        {
+            if (!uint.TryParse(row.FrameCap.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var typed)
+                || typed < 1 || typed > 1023)
+            {
+                Error = Strings.Get("nvidia.suggest.badcap");
+                return;
+            }
+
+            // A cap at or over the refresh rate does not keep the frame rate inside the G-SYNC
+            // range, which is the whole point of having one in this recipe.
+            if (row.RefreshRate is { } hz && typed >= hz)
+            {
+                Error = Strings.Format("nvidia.suggest.capabove", typed, hz, hz - DriverSuggestion.CapMargin);
+                return;
+            }
+
+            cap = typed;
+        }
+
+        // Only what is not already so. A value the profile already inherits needs no copy of its
+        // own: writing one would turn a profile NVIDIA ships into one with changes, for nothing.
+        var writes = row.Suggestion.Values
+            .Select(v => (v.SettingId, Value: v.Value ?? cap!.Value))
+            .Where(t => row.Resolved(t.SettingId) != t.Value)
+            .ToList();
+
+        if (writes.Count == 0)
+        {
+            Notice = Strings.Get("nvidia.already");
+            return;
+        }
+
+        await ChangeAsync(
+                async backend =>
+                {
+                    IReadOnlyList<ChangeResult> last = [];
+                    foreach (var (id, value) in writes)
+                    {
+                        last = await backend.ApplyAsync(
+                            DriverSettingTweak.IdFor(profile.Name, id),
+                            Options((DriverSettingTweak.ValueOption, $"0x{value:X8}"))).ConfigureAwait(true);
+                        if (last.FirstOrDefault() is { Outcome: Outcome.Failed or Outcome.RolledBack or Outcome.Skipped or Outcome.Unverified })
+                            break;
+                    }
+                    return last;
+                },
+                Strings.Format("nvidia.suggest.applied", row.Title, profile.DisplayName),
+                settingId: null)
+            .ConfigureAwait(true);
+    }
+
+    private async Task UndoSuggestionAsync(DriverSuggestionRow row)
+    {
+        if (SelectedProfile is not { } profile)
+            return;
+
+        // Only the settings Nostos changed. One the person set themselves, before or since, is
+        // theirs, and undoing a suggestion is not a reason to touch it.
+        var ids = row.Suggestion.Values
+            .Select(v => DriverSettingTweak.IdFor(profile.Name, v.SettingId))
+            .Where(_changed.Contains)
+            .ToList();
+
+        if (ids.Count == 0)
+        {
+            Error = null;
+            Notice = Strings.Get("nvidia.suggest.nothingtoundo");
+            return;
+        }
+
+        await ChangeAsync(
+                async backend =>
+                {
+                    IReadOnlyList<ChangeResult> last = [];
+                    foreach (var id in ids)
+                    {
+                        last = await backend.RevertAsync(id).ConfigureAwait(true);
+                        if (last.FirstOrDefault() is { Outcome: Outcome.Failed or Outcome.Skipped })
+                            break;
+                    }
+                    return last;
+                },
+                Strings.Format("nvidia.suggest.undone", row.Title),
+                settingId: null)
+            .ConfigureAwait(true);
+    }
 
     // ------------------------------------------------------------------ state
 
@@ -360,6 +545,8 @@ public sealed class DriverProfilesViewModel : ObservableObject
             SelectedSetting = null;
             AddAppCommand.RaiseCanExecuteChanged();
             SettingsLoaded = LoadSettingsAsync();
+            if (ShowSuggestions)
+                SuggestionsLoaded = LoadSuggestionsAsync();
         }
     }
 
@@ -510,9 +697,15 @@ public sealed class DriverProfilesViewModel : ObservableObject
             Raise(nameof(ReadOnlyText));
             Raise(nameof(RangeText));
             Raise(nameof(ResetText));
+            Raise(nameof(UndocumentedText));
             RaiseCommands();
         }
     }
+
+    /// <summary>Said in the editor for a setting nobody names, so an unexplained id is not mistaken for an oversight.</summary>
+    public string? UndocumentedText => SelectedSetting is { IsUndocumented: true }
+        ? Strings.Get("nvidia.editor.undocumented")
+        : null;
 
     public bool HasSetting => SelectedSetting is not null;
 
@@ -568,8 +761,13 @@ public sealed class DriverProfilesViewModel : ObservableObject
     /// What resetting the selected setting would do, which is one of three different things:
     /// NVIDIA's value for this profile back, the driver default on the base profile, or the
     /// value removed so the game inherits again. Null when there is nothing to reset.
+    ///
+    /// Offered only for a value the tab calls changed. On the base profile the driver reports
+    /// every value as user-set, NVIDIA's own included, so "stored and not predefined" would have
+    /// offered to delete values NVIDIA put there -- including undocumented ones, whose default
+    /// nobody knows. There, changed means it differs from a default the driver documents.
     /// </summary>
-    public string? ResetText => SelectedSetting is { IsEditable: true, IsStored: true, IsPredefined: false } row
+    public string? ResetText => SelectedSetting is { IsEditable: true, IsStored: true, IsPredefined: false, IsChanged: true } row
         ? row.PredefinedDword is not null
             ? Strings.Get("nvidia.editor.reset.predefined")
             : SelectedProfile?.IsBase == true
@@ -585,6 +783,18 @@ public sealed class DriverProfilesViewModel : ObservableObject
     public bool CanReset => !IsBusy && ResetText is not null;
 
     // ------------------------------------------------------------------ loading
+
+    /// <summary>
+    /// Opens one profile by name, loading the tab first if it has not been. What a game's
+    /// "Open in the NVIDIA tab" does. The filter is set to the name so the row is in view.
+    /// </summary>
+    public async Task ShowProfileAsync(string name)
+    {
+        await LoadAsync(force: false).ConfigureAwait(true);
+        ProfileFilter = name;
+        SelectedProfile = _allProfiles.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
+                          ?? SelectedProfile;
+    }
 
     public async Task LoadAsync(bool force)
     {
@@ -732,8 +942,11 @@ public sealed class DriverProfilesViewModel : ObservableObject
             _ => rows,
         };
 
+        // Common first, then everything NVIDIA names, then what nobody names. An id among the
+        // names read as though it were a setting called "0x207514C5".
         return [.. shown
             .OrderBy(r => r.IsCommon ? r.CommonOrder : int.MaxValue)
+            .ThenBy(r => r.IsUndocumented)
             .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(r => r.Id)];
     }
@@ -1025,6 +1238,9 @@ public sealed class DriverProfilesViewModel : ObservableObject
                     SelectedSetting = Settings.FirstOrDefault(s => s.Id == id);
             }
 
+            if (ShowSuggestions)
+                await (SuggestionsLoaded = LoadSuggestionsAsync()).ConfigureAwait(true);
+
             RefreshAppChips();
         }
         catch (Exception e)
@@ -1089,6 +1305,14 @@ public sealed class DriverProfilesViewModel : ObservableObject
 
         foreach (var profile in _allProfiles)
             profile.RefreshText();
+
+        if (_suggestions is not null)
+        {
+            foreach (var suggestion in _suggestions)
+                suggestion.RefreshText();
+            if (ShowSuggestions)
+                SuggestionsLoaded = LoadSuggestionsAsync();
+        }
 
         if (_lastUnavailable is { } reason)
             UnavailableText = Strings.Format("nvidia.unavailable", reason);
@@ -1206,6 +1430,8 @@ public sealed class DriverProfilesViewModel : ObservableObject
         CreateProfileCommand.RaiseCanExecuteChanged();
         AddAppCommand.RaiseCanExecuteChanged();
         RemoveAppCommand.RaiseCanExecuteChanged();
+        ApplySuggestionCommand.RaiseCanExecuteChanged();
+        UndoSuggestionCommand.RaiseCanExecuteChanged();
     }
 }
 
@@ -1330,10 +1556,17 @@ public sealed class DriverSettingRow
     public string IdText => $"0x{Id:X8}";
 
     /// <summary>
-    /// False when the setting has no name and the name line already is the id, so the row does
-    /// not say "0x00313537" twice. Most of what NVIDIA predefines for a game is like that.
+    /// True for a setting neither the driver nor NVIDIA's SDK names: its name is only its id.
+    /// Most of what NVIDIA predefines for a game is like that, and so is one setting on the
+    /// base profile. Nobody has published what they do, which is worth saying in so many words.
     /// </summary>
-    public bool ShowsId => !string.Equals(Name, IdText, StringComparison.OrdinalIgnoreCase);
+    public bool IsUndocumented => string.Equals(Name, IdText, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The row's title: the setting's name, or "Undocumented setting" with the id underneath.</summary>
+    public string DisplayName => IsUndocumented ? Strings.Get("nvidia.undocumented") : Name;
+
+    /// <summary>The id line under the title. Always shown now that an unnamed setting no longer uses its id as its title.</summary>
+    public bool ShowsId => !string.Equals(DisplayName, IdText, StringComparison.OrdinalIgnoreCase);
 
     public string Name { get; }
 
@@ -1401,6 +1634,7 @@ public sealed class DriverSettingRow
 
     public bool Matches(string filter)
         => Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+           || DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase)
            || IdText.Contains(filter, StringComparison.OrdinalIgnoreCase)
            || ValueText.Contains(filter, StringComparison.OrdinalIgnoreCase);
 }

@@ -41,6 +41,14 @@ public sealed class SettingsViewModelTests
         public int RevertResult { get; set; } = 3;
         public string CheckResult { get; set; } = "You are running the newest version (1.2.3).";
 
+        public string? AvailableUpdate { get; set; }
+
+        public Task InstallUpdateAsync()
+        {
+            Calls.Add("install");
+            return Task.CompletedTask;
+        }
+
         public Task<string> CheckForUpdatesAsync(CancellationToken ct = default)
         {
             Calls.Add("check");
@@ -316,5 +324,28 @@ public sealed class SettingsViewModelTests
         await settings.CloseCommand.ExecuteAsync(null);
 
         Assert.Equal(1, exits);
+    }
+
+    [Fact]
+    public void Installing_on_its_own_is_shown_on_written_down_and_said_in_the_policy()
+    {
+        var (settings, _, _, store) = Build();
+        Assert.True(settings.InstallAutomatically);
+        Assert.Contains("installs a new version on its own", settings.UpdatePolicyText, StringComparison.Ordinal);
+
+        settings.InstallAutomatically = false;
+
+        Assert.False(store.Settings.InstallUpdatesAutomatically);
+        Assert.Contains("never installs anything on its own", settings.UpdatePolicyText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Turning_checking_off_turns_installing_on_its_own_off_with_it()
+    {
+        var (settings, _, _, _) = Build();
+
+        settings.CheckForUpdates = false;
+
+        Assert.False(settings.InstallAutomatically);
     }
 }

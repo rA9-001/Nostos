@@ -25,12 +25,14 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     private readonly List<TweakItemViewModel> _allTweaks = [];
     private readonly CancellationTokenSource _shutdown = new();
     private ReleaseInfo? _update;
+    private readonly IUpdateRestart _restart;
 
     private readonly IOptimizerBackend? _injectedBackend;
     private readonly DriverProfilesViewModel? _injectedNvidia;
 
     /// <summary>NVIDIA changes in the journal not yet undone. Part of <see cref="OutstandingCount"/>.</summary>
     private int _driverOutstanding;
+    private int _gameOutstanding;
 
     private IOptimizerBackend? _backend;
     private string _connectionText = Strings.Get("connection.connecting");
@@ -97,9 +99,15 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         ActivityTracker? activity = null,
         ISystemRemover? remover = null,
         ISettingsStore? store = null,
-        DriverProfilesViewModel? nvidia = null)
+        DriverProfilesViewModel? nvidia = null,
+        WindowsUpdatesViewModel? windowsUpdates = null,
+        ISystemFactsSource? systemFacts = null,
+        ICheckLauncher? checkLauncher = null,
+        IUpdateRestart? updateRestart = null,
+        IGameSource? gameSource = null)
     {
         _injectedBackend = backend;
+        _restart = updateRestart ?? LiveUpdateRestart.Instance;
         _injectedNvidia = nvidia;
 
         _activity = activity ?? new ActivityTracker();
@@ -147,6 +155,16 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             p is CleanupItemViewModel item ? CleanAsync(item) : Task.CompletedTask);
         CleanAllCommand = new AsyncCommand(CleanEverythingAsync);
         RefreshAppsCommand = new AsyncCommand(ReloadAppsAsync);
+        SortAppsByNameCommand = new AsyncCommand(() =>
+        {
+            AppsBySize = false;
+            return Task.CompletedTask;
+        });
+        SortAppsBySizeCommand = new AsyncCommand(() =>
+        {
+            AppsBySize = true;
+            return Task.CompletedTask;
+        });
 
         ToggleStartupCommand = new AsyncCommand(p =>
             p is StartupItemViewModel item ? item.ToggleAsync() : Task.CompletedTask);
@@ -164,6 +182,24 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
                 ? null
                 : _ => Task.FromResult<IReadOnlyCollection<OutstandingChange>>([]));
         Nvidia.ChangesMade += OnDriverChangesMadeAsync;
+
+        // Under an injected backend -- a test -- an empty Windows Update, so nothing that opens
+        // the tab ever asks Microsoft anything.
+        WindowsUpdates = windowsUpdates ?? new WindowsUpdatesViewModel(
+            () => _detached ? null : _backend,
+            _injectedBackend is null ? null : NoWindowsUpdates.Instance);
+        WindowsUpdates.InstallsMade += () => ReloadJournalAsync();
+        SystemCheck = new SystemCheckViewModel(ShowTweak, systemFacts, checkLauncher);
+
+        // Under an injected backend -- a test -- an empty journal, so a test never counts
+        // per-game changes from the journal of the machine it happens to run on.
+        Games = new GamesViewModel(
+            () => _detached ? null : _backend,
+            Settings,
+            ShowNvidiaProfileAsync,
+            gameSource,
+            _injectedBackend is null ? null : _ => Task.FromResult<IReadOnlyCollection<string>>([]));
+        Games.ChangesMade += OnGameChangesMadeAsync;
         Settings.Exit += () => ExitRequested?.Invoke();
 
         OpenSettingsCommand = new AsyncCommand(() =>
@@ -171,6 +207,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             // The removal plan is built on open rather than on construction: it reads the SCM,
             // and a window that never opens Settings should never pay for that.
             Settings.PrepareRemoval();
+            Settings.RefreshFacts();
             ShowSettings = true;
             return Task.CompletedTask;
         });
@@ -213,6 +250,9 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             item.RefreshText();
 
         Nvidia.RefreshText();
+        WindowsUpdates.RefreshText();
+        SystemCheck.RefreshText();
+        Games.RefreshText();
 
         foreach (var app in _allApps)
             app.RefreshText();
@@ -228,6 +268,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         Raise(nameof(LastUpdatedText));
         Raise(nameof(UpdateTitle));
         Raise(nameof(UpdateDetail));
+        RaiseVersionChip();
         Raise(nameof(SetupBannerTitle));
         Raise(nameof(SetupActionLabel));
         Raise(nameof(SelectedCategoryPromise));
@@ -282,6 +323,54 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
     /// <summary>The NVIDIA tab. See <see cref="DriverProfilesViewModel"/>.</summary>
     public DriverProfilesViewModel Nvidia { get; }
+
+    /// <summary>The update list on the Windows Update tab. See <see cref="WindowsUpdatesViewModel"/>.</summary>
+    public WindowsUpdatesViewModel WindowsUpdates { get; }
+
+    /// <summary>The System check tab. See <see cref="SystemCheckViewModel"/>.</summary>
+    public SystemCheckViewModel SystemCheck { get; }
+
+    /// <summary>The System check tab's position, first: it is where somebody new should start.</summary>
+    public const int SystemCheckTab = 0;
+
+    /// <summary>The Tweaks tab's position, for a check that points at a tweak.</summary>
+    public const int TweaksTab = 1;
+
+    /// <summary>The Games tab's position, right after Tweaks.</summary>
+    public const int GamesTab = 2;
+
+    /// <summary>The NVIDIA tab's position, for a game that opens its driver profile there.</summary>
+    public const int NvidiaTab = 5;
+
+    /// <summary>The Games tab. See <see cref="GamesViewModel"/>.</summary>
+    public GamesViewModel Games { get; }
+
+    /// <summary>Opens a game's NVIDIA driver profile on the NVIDIA tab.</summary>
+    public async Task ShowNvidiaProfileAsync(string profile)
+    {
+        SelectedTab = NvidiaTab;
+        await Nvidia.ShowProfileAsync(profile).ConfigureAwait(true);
+    }
+
+    /// <summary>Bound to the tab strip's SelectedIndex, so a check's button can move to the Tweaks tab.</summary>
+    public int SelectedTab
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    /// <summary>
+    /// Shows one tweak on the Tweaks tab: every category, searched by its id, selected. What a
+    /// check's "Show on the Tweaks tab" does, so the change is made where it is journalled and
+    /// can be undone, rather than by the check page reaching into the registry itself.
+    /// </summary>
+    public void ShowTweak(string id)
+    {
+        SelectedCategory = AllCategories;
+        SearchText = id;
+        SelectedTweak = Tweaks.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.Ordinal));
+        SelectedTab = TweaksTab;
+    }
 
     /// <summary>True while the settings panel is covering the window.</summary>
     public bool ShowSettings
@@ -738,8 +827,48 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     public AsyncCommand CleanAllCommand { get; }
 
     public AsyncCommand RefreshAppsCommand { get; }
+    public AsyncCommand SortAppsByNameCommand { get; }
+    public AsyncCommand SortAppsBySizeCommand { get; }
 
     private string _appSearch = "";
+    private bool _appsActive;
+    private bool _appsBySize;
+    private bool _measureWanted = true;
+    private CancellationTokenSource? _measuring;
+
+    /// <summary>
+    /// Bound to the Apps tab's IsSelected. The folders are measured the first time the tab is
+    /// shown, and again after a refresh while it is showing: walking every program's folder is
+    /// disk work, and nobody who never opens the tab should pay for it.
+    /// </summary>
+    public bool AppsActive
+    {
+        get => _appsActive;
+        set
+        {
+            if (SetField(ref _appsActive, value) && value && _measureWanted)
+                MeasureApps();
+        }
+    }
+
+    /// <summary>Largest first rather than A to Z. The question "what is taking my space" sorted for.</summary>
+    public bool AppsBySize
+    {
+        get => _appsBySize;
+        set
+        {
+            if (SetField(ref _appsBySize, value))
+            {
+                Raise(nameof(AppsByName));
+                ApplyAppFilter();
+            }
+        }
+    }
+
+    public bool AppsByName => !_appsBySize;
+
+    /// <summary>The last folder walk, for a test to wait on.</summary>
+    public Task AppsMeasured { get; private set; } = Task.CompletedTask;
 
     /// <summary>
     /// Filters the list as you type.
@@ -757,7 +886,18 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         }
     }
 
-    public string AppsSummary => Strings.Format("apps.summary", Apps.Count, _allApps.Count);
+    public string AppsSummary => AppsTotalBytes is > 0 and var total
+        ? Strings.Format("apps.summary.size", Apps.Count, _allApps.Count, AppItemViewModel.Format(total))
+        : Strings.Format("apps.summary", Apps.Count, _allApps.Count);
+
+    /// <summary>
+    /// What the rows showing add up to. Two registrations of one folder count it once, and a
+    /// row without a measured folder counts its installer's estimate.
+    /// </summary>
+    public long AppsTotalBytes => Apps
+        .DistinctBy(a => a.IsMeasured && a.Location is { } location ? location.Path : "id:" + a.Id,
+            StringComparer.OrdinalIgnoreCase)
+        .Sum(a => Math.Max(0, a.SizeBytes));
 
     /// <summary>The line under the heading. Carries the total, so the count is stated once.</summary>
     public string AppsBlurb => Strings.Format("apps.blurb", _allApps.Count);
@@ -788,21 +928,103 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     {
         var read = await Task.Run(
             () => Win32Apps.InstalledApps.List()
-                .Select(app => (App: app, Icon: AppItemViewModel.ReadIcon(app)))
+                .Select(app => (App: app, Icon: AppItemViewModel.ReadIcon(app), Location: Win32Apps.AppFolder.Locate(app)))
                 .ToList(),
             _shutdown.Token).ConfigureAwait(true);
 
         _allApps.Clear();
-        _allApps.AddRange(read.Select(r => new AppItemViewModel(r.App, RemoveAppAsync, r.Icon)));
+        _allApps.AddRange(read.Select(r => new AppItemViewModel(r.App, RemoveAppAsync, r.Icon, r.Location)));
 
         ApplyAppFilter();
+
+        _measureWanted = true;
+        if (_appsActive)
+            MeasureApps();
+    }
+
+    /// <summary>
+    /// Measures every listed program's folder, one at a time, on a background thread, filling
+    /// each row in as its number arrives.
+    ///
+    /// One at a time because these are mostly on the same disk, and several walks at once on a
+    /// hard drive are slower than the same walks in a row. A folder two registrations share is
+    /// walked once. A program's folder that holds other programs' folders -- Steam and its games
+    /// -- is measured without them, since each of those is its own row.
+    /// </summary>
+    private void MeasureApps()
+    {
+        _measureWanted = false;
+        _measuring?.Cancel();
+        var cancel = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        _measuring = cancel;
+
+        var rows = _allApps.Where(a => a.HasLocation).ToList();
+        var folders = rows.Select(a => a.Location!.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var row in rows)
+            row.BeginMeasuring();
+
+        AppsMeasured = Task.Factory.StartNew(() =>
+        {
+            var done = new Dictionary<string, Win32Apps.FolderSize>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var row in rows)
+            {
+                if (cancel.IsCancellationRequested)
+                    return;
+
+                var path = row.Location!.Path;
+                if (!done.TryGetValue(path, out var size))
+                {
+                    var inside = folders
+                        .Where(f => f.Length > path.Length + 1
+                                    && f.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    try
+                    {
+                        size = Win32Apps.AppFolder.Measure(path, cancel.Token, inside);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+
+                    done[path] = size;
+                }
+
+                // Set from here rather than posted: the row's notifications are marshalled to
+                // the UI thread by Raise already, and only the list itself has to be touched there.
+                row.SetMeasured(size);
+                Raise(nameof(AppsSummary));
+            }
+
+            OnUi(() =>
+            {
+                // Re-sorted once at the end rather than as each number lands, so the list does
+                // not reshuffle under somebody reading it.
+                if (!cancel.IsCancellationRequested && _appsBySize)
+                    ApplyAppFilter();
+            });
+        }, cancel.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    private static void OnUi(Action action)
+    {
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+            action();
+        else
+            Avalonia.Threading.Dispatcher.UIThread.Post(action);
     }
 
     private void ApplyAppFilter()
     {
         Apps.Clear();
 
-        foreach (var app in _allApps.Where(a => Matches(a, _appSearch)))
+        var shown = _allApps.Where(a => Matches(a, _appSearch));
+        if (_appsBySize)
+            shown = shown.OrderByDescending(a => a.SizeBytes).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase);
+
+        foreach (var app in shown)
             Apps.Add(app);
 
         Raise(nameof(AppsSummary));
@@ -815,7 +1037,8 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             return true;
 
         return app.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-               || (app.App.Publisher?.Contains(search, StringComparison.CurrentCultureIgnoreCase) ?? false);
+               || (app.App.Publisher?.Contains(search, StringComparison.CurrentCultureIgnoreCase) ?? false)
+               || (app.Location?.Path.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false);
     }
 
     /// <summary>
@@ -1438,6 +1661,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
             IsServiceMode = _backend.IsService;
             CanApplyMachineScope = _backend.CanApplyMachineScope;
+
+            // Whether updates can be installed from here depends on the backend, which did not
+            // exist when the tab was built.
+            WindowsUpdates.RefreshText();
             ConnectionText = _backend.Description;
             ConnectionDetail = null;
 
@@ -1616,8 +1843,11 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         // background loop keeps the last count, which changes only when somebody changes
         // something, and that path counts them again (OnDriverChangesMadeAsync).
         if (includeHistory)
+        {
             _driverOutstanding = await Nvidia.CountOutstandingAsync();
-        OutstandingCount = _allTweaks.Count(t => t.IsManaged) + _driverOutstanding;
+            _gameOutstanding = await Games.CountOutstandingAsync();
+        }
+        OutstandingCount = _allTweaks.Count(t => t.IsManaged) + _driverOutstanding + _gameOutstanding;
 
         // The bulk read above uses default selections, because a single call has nowhere to
         // carry per-tweak choices. Anything the user has chosen differently is re-read here, or
@@ -1850,7 +2080,9 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         var built = JournalEntryViewModel.Build(
             lines, id => titles.TryGetValue(id, out var title)
                 ? title
-                : Nostos.Tweaks.Native.NvidiaChanges.TitleFor(id) ?? id);
+                : Nostos.Tweaks.Native.AppMadeChanges.TitleFor(id)
+                  ?? Core.Journal.WindowsUpdateJournal.TitleFor(id)
+                  ?? id);
 
         Journal.Clear();
         foreach (var entry in built)
@@ -1944,6 +2176,36 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// <summary>The release on offer, or null when this is the newest build.</summary>
     public bool UpdateAvailable => _update is not null;
 
+    /// <summary>The newer release, as "0.5.0", for the settings panel. Null when there is none.</summary>
+    public string? AvailableUpdate => _update?.Version.ToString(3);
+
+    /// <summary>
+    /// The version, always on screen in the header. Which build is running used to be one
+    /// click into Settings away, and the answer to "am I up to date" only appeared when the
+    /// answer was no. The chip says both, and opens Settings, where the rest of it is.
+    /// </summary>
+    public string VersionChipText => DescribeVersion(UpdateClient.CurrentVersion(), _update?.Version);
+
+    /// <summary>"v0.4.0", "Development build", or either followed by "· 0.5.0 available".</summary>
+    public static string DescribeVersion(Version current, Version? available)
+    {
+        var mine = current == new Version(0, 0, 0, 0)
+            ? Strings.Get("app.version.dev")
+            : Strings.Format("app.version", current.ToString(3));
+        return available is null ? mine : Strings.Format("app.version.update", mine, available.ToString(3));
+    }
+
+    /// <summary>Where this copy runs from, under the pointer, so the chip answers "which one is this".</summary>
+    public string VersionChipTip => Strings.Format(
+        "app.version.tip", Environment.ProcessPath ?? AppContext.BaseDirectory);
+
+    private void RaiseVersionChip()
+    {
+        Raise(nameof(VersionChipText));
+        Raise(nameof(VersionChipTip));
+        Raise(nameof(AvailableUpdate));
+    }
+
     public string UpdateTitle => _update is null
         ? ""
         : Strings.Format("update.available.title", _update.Version.ToString(3));
@@ -1971,16 +2233,55 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     private async Task LaunchUpdateCheckAsync()
     {
         await CheckForUpdatesAsync(_shutdown.Token).ConfigureAwait(true);
-        Settings.RecordCheck();
+        await OnUiThreadAsync(() => Settings.RecordCheck()).ConfigureAwait(true);
+
+        if (_update is not null && InstallsAutomatically)
+        {
+            await Avalonia.Threading.Dispatcher.UIThread
+                .InvokeAsync(() => InstallUpdateAsync(automatic: true))
+                .ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// Whether an update found at launch is installed without a click.
+    ///
+    /// The user's setting, on unless they turned it off -- and never for a build stamped 0.0.0,
+    /// which is a copy somebody built from source: every release is "newer" than it, and
+    /// replacing a developer's build with the last release would undo whatever they were
+    /// working on.
+    /// </summary>
+    public bool InstallsAutomatically
+        => Settings.Current.AutoInstallEnabled && UpdateClient.CurrentVersion() > new Version(0, 0, 0, 0);
+
+    /// <summary>
+    /// Runs window state changes on the UI thread, wherever the caller is.
+    ///
+    /// The launch check runs on the pool on purpose (see where it is started), and its result
+    /// used to be applied from there. Raising a property is marshalled for us, but a command's
+    /// CanExecuteChanged is not: Avalonia's button reacts to it on the calling thread and throws.
+    /// The throw landed after the banner had been told about the update and before the button
+    /// had, so every update offered at launch came with an Update button that could not be
+    /// pressed.
+    /// </summary>
+    private static Task OnUiThreadAsync(Action action)
+    {
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            action();
+            return Task.CompletedTask;
+        }
+
+        return Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(action).GetTask();
     }
 
     /// <summary>
     /// Asks GitHub whether there is a newer release. Nothing is downloaded here.
     ///
-    /// Checking on launch and installing on a click are deliberately separate. The whole premise
-    /// of this program is that nothing happens to the machine unless somebody asked for it, and
-    /// an updater that fetched and swapped code on its own would be the one exception -- on the
-    /// component that runs as LocalSystem, of all of them.
+    /// Checking and installing are separate steps. Installing what a launch check found happens
+    /// only under the "install new versions on their own" setting (see
+    /// <see cref="InstallsAutomatically"/>), only for signed releases, and only where it needs no
+    /// prompt; everything else waits for a click on the banner.
     /// </summary>
     /// <returns>
     /// What to tell somebody who asked for this check. On launch nobody did, and the caller
@@ -2002,13 +2303,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             if (!status.UpdateAvailable)
                 return Strings.Format("update.newest", status.Current.ToString(3));
 
-            _update = status.Latest;
-            Raise(nameof(UpdateAvailable));
-            Raise(nameof(UpdateTitle));
-            Raise(nameof(UpdateDetail));
-            InstallUpdateCommand.RaiseCanExecuteChanged();
+            var latest = status.Latest!;
+            await OnUiThreadAsync(() => OfferUpdate(latest)).ConfigureAwait(true);
 
-            return Strings.Format("update.available.status", _update!.Version.ToString(3));
+            return Strings.Format("update.available.status", latest.Version.ToString(3));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -2035,6 +2333,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         var results = await _backend.RevertAllAsync(linked.Token).ConfigureAwait(true);
         await ReloadAsync().ConfigureAwait(true);
         await Nvidia.RefreshAfterRevertAsync().ConfigureAwait(true);
+        await Games.RefreshAfterRevertAsync().ConfigureAwait(true);
         return results.Count;
     }
 
@@ -2065,24 +2364,90 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         EnableServiceCommand.RaiseCanExecuteChanged();
     }
 
-    private async Task InstallUpdateAsync()
+    /// <summary>Puts a release on offer: the banner, the version chip, Settings.</summary>
+    public void OfferUpdate(ReleaseInfo? release)
     {
-        if (_update is null)
+        _update = release;
+        Raise(nameof(UpdateAvailable));
+        Raise(nameof(UpdateTitle));
+        Raise(nameof(UpdateDetail));
+        InstallUpdateCommand.RaiseCanExecuteChanged();
+        RaiseVersionChip();
+        Settings.OnUpdateStatusChanged();
+    }
+
+    /// <summary>Installs the release on offer. The banner's button, and Settings' as well.</summary>
+    public Task InstallUpdateAsync() => InstallUpdateAsync(automatic: false);
+
+    /// <summary>
+    /// Installs the release on offer, and restarts into it.
+    ///
+    /// <para><b>A folder install</b> -- the app with the background service beside it -- is
+    /// handed to the service, which downloads and verifies the release itself and replaces both
+    /// halves with no prompt (see SelfUpdater in the service). Only a service too old to know
+    /// how sends this to the installer that asks for administrator rights instead, and an
+    /// automatic update never does: a prompt nobody asked for is the one thing it must not
+    /// produce. The banner stays, and the click is theirs.</para>
+    ///
+    /// <para><b>A single file</b> swaps itself in place, which needs no rights at all.</para>
+    ///
+    /// <para>Either way, once the new build is on disk this window starts it and closes. A
+    /// window left running the old build next to a service on the new one is the state the
+    /// "service too old" messages exist to explain, so it is not left that way.</para>
+    /// </summary>
+    public async Task InstallUpdateAsync(bool automatic)
+    {
+        if (_update is not { } release || IsBusy)
             return;
 
+        var version = release.Version.ToString(3);
         IsBusy = true;
-        await using var activity = _activity.Begin(
-            Strings.Format("update.downloading", _update.Version.ToString(3)));
+        await using var activity = _activity.Begin(Strings.Format("update.downloading", version));
 
         try
         {
+            if (_restart.Kind == InstallKind.Folder)
+            {
+                var viaService = _backend is null
+                    ? new SelfUpdateResult(false, "no connection", ServiceTooOld: true)
+                    : await _backend.InstallReleaseAsync(version, _shutdown.Token).ConfigureAwait(true);
+
+                if (viaService.Started)
+                {
+                    activity.Describe(Strings.Format("update.installing", version));
+                    SetStatus(Strings.Format("update.installing", version));
+                    OfferUpdate(null);
+
+                    if (await _restart.WaitForServiceAsync(release.Version, _shutdown.Token).ConfigureAwait(true)
+                        && _restart.Relaunch())
+                    {
+                        ExitRequested?.Invoke();
+                    }
+                    else
+                    {
+                        SetStatus(Strings.Format("update.restartlater", version));
+                    }
+
+                    return;
+                }
+
+                if (!viaService.ServiceTooOld)
+                {
+                    SetStatus(Strings.Format("update.failed", viaService.Message), isError: true);
+                    return;
+                }
+
+                if (automatic)
+                    return;
+            }
+
             using var client = new UpdateClient();
             var progress = new Progress<double>(fraction =>
                 activity.Describe(
                     Strings.Format("update.downloading.percent", (int)(fraction * 100))));
 
             var outcome = await new UpdateInstaller()
-                .ApplyAsync(client, _update, progress, _shutdown.Token)
+                .ApplyAsync(client, release, progress, _shutdown.Token)
                 .ConfigureAwait(true);
 
             SetStatus(outcome.Message, isError: !outcome.Applied);
@@ -2091,9 +2456,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             {
                 // The banner has to go even though the running process is still the old build:
                 // leaving it up invites a second download of something already installed.
-                _update = null;
-                Raise(nameof(UpdateAvailable));
-                InstallUpdateCommand.RaiseCanExecuteChanged();
+                OfferUpdate(null);
+
+                if (outcome.NeedsRelaunch && _restart.Relaunch())
+                    ExitRequested?.Invoke();
             }
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -2171,7 +2537,15 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     private async Task OnDriverChangesMadeAsync()
     {
         _driverOutstanding = await Nvidia.CountOutstandingAsync().ConfigureAwait(true);
-        OutstandingCount = _allTweaks.Count(t => t.IsManaged) + _driverOutstanding;
+        OutstandingCount = _allTweaks.Count(t => t.IsManaged) + _driverOutstanding + _gameOutstanding;
+        await ReloadJournalAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>After the Games tab changed something: count it, and show it in History.</summary>
+    private async Task OnGameChangesMadeAsync()
+    {
+        _gameOutstanding = await Games.CountOutstandingAsync().ConfigureAwait(true);
+        OutstandingCount = _allTweaks.Count(t => t.IsManaged) + _driverOutstanding + _gameOutstanding;
         await ReloadJournalAsync().ConfigureAwait(true);
     }
 
@@ -2194,6 +2568,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
             await ReloadAsync();
             await Nvidia.RefreshAfterRevertAsync();
+            await Games.RefreshAfterRevertAsync();
         }
         catch (Exception e)
         {

@@ -25,6 +25,14 @@ try
     if (command == "service")
         return await ServiceCommands.RunAsync(commandLine, cancellation.Token);
 
+    // Reads the machine and changes nothing: no engine, no journal, no service.
+    if (command == "check")
+        return CheckCommands.Run(commandLine);
+
+    // Reads the launchers; changing a game's setting is an ordinary apply.
+    if (command == "games")
+        return GameCommands.Run(commandLine);
+
     // --service routes the whole command through the privileged daemon instead of the local
     // engine: no elevation prompt, and machine-scope tweaks work from an ordinary shell.
     if (commandLine.Has("service"))
@@ -97,6 +105,10 @@ static void PrintUsage()
                                   Switch one startup entry, the way Task Manager does
           journal                 Show the change log
           doctor                  Report the environment and any pending state
+          check [--details]       What this PC is doing that costs more than any tweak:
+                                  refresh rate, memory channels and speed, GPU slot, ...
+          games                   Installed games, the program each runs as, and its
+                                  per-game graphics settings (change one with apply)
           profile list | apply <path>
           service status | install | uninstall | start | stop
 
@@ -115,6 +127,7 @@ static void PrintUsage()
           --verbose               Debug logging and full stack traces
 
         {Ansi.Bold}Examples{Ansi.Reset}
+          nos check
           nos list --category ping
           nos apply mmcss.system-responsiveness --dry-run
           nos show mmcss.system-responsiveness

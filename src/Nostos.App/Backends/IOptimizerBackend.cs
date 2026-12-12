@@ -133,6 +133,24 @@ public interface IOptimizerBackend : IAsyncDisposable
     /// </summary>
     Task<StartupSetResult> SetStartupEnabledAsync(
         string id, bool enabled, CancellationToken ct = default);
+
+    /// <summary>
+    /// Downloads and installs one Windows update, named by Windows Update's own id. Can take
+    /// minutes. Needs administrator rights: the service has them; the app in direct mode has
+    /// them only when it was started elevated, and says so when it was not.
+    ///
+    /// Searching for updates is not here, for the same reason listing startup entries is not:
+    /// it needs no privilege, so the window does it itself.
+    /// </summary>
+    Task<WindowsUpdateInstallResult> InstallWindowsUpdateAsync(string updateId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Has the background service install a Nostos release over this installation, with no
+    /// prompt. Only the service can: in direct mode there is no service to ask, and the answer
+    /// says so (<see cref="SelfUpdateResult.ServiceTooOld"/>), which sends the window to the
+    /// installer that asks for administrator rights instead.
+    /// </summary>
+    Task<SelfUpdateResult> InstallReleaseAsync(string version, CancellationToken ct = default);
 }
 
 /// <summary>

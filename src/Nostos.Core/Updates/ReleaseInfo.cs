@@ -118,6 +118,26 @@ public static class ReleaseVersion
 
     /// <summary>True when <paramref name="candidate"/> is a version worth moving to.</summary>
     public static bool IsNewer(Version current, Version candidate) => candidate > current;
+
+    /// <summary>
+    /// Why the service will not install <paramref name="requested"/> over itself, or null when
+    /// it will: only when the latest release is exactly that version, and newer than what is
+    /// installed. The caller names a version; everything else is decided here, from what GitHub
+    /// said, so a request can never be a downgrade or an install of anything but the newest.
+    /// </summary>
+    public static string? RefusalFor(Version installed, ReleaseInfo? latest, string? requested)
+    {
+        if (latest is null)
+            return "there is no release to install";
+
+        if (!IsNewer(installed, latest.Version))
+            return $"the latest release, {latest.Version.ToString(3)}, is not newer than this installation ({installed.ToString(3)})";
+
+        if (Parse(requested) is not { } asked || asked != latest.Version)
+            return $"the latest release is {latest.Version.ToString(3)}, not {requested}";
+
+        return null;
+    }
 }
 
 // ---------------------------------------------------------------- wire shapes

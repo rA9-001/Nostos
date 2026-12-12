@@ -38,6 +38,58 @@
       </StackPanel>
     </Border>
 
+    <!-- ================================================================== this copy ==
+
+         Which build is running, from where, where its record is kept, and what the background
+         service is. Everything a person needs to answer "which Nostos is this", and the
+         question that matters most after an update: is the service the same build as the app. -->
+    <Border Classes="card" Padding="18">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="section" Text="{loc:Tr about.heading}" />
+
+        <Grid ColumnDefinitions="150,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="10">
+          <TextBlock Grid.Row="0" Grid.Column="0" Classes="muted" Text="{loc:Tr about.version}" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" FontWeight="SemiBold" TextWrapping="Wrap"
+                     Text="{Binding CopyVersionText}" />
+
+          <TextBlock Grid.Row="1" Grid.Column="0" Classes="muted" Text="{loc:Tr about.kind}" />
+          <TextBlock Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Text="{Binding CopyKindText}" />
+
+          <TextBlock Grid.Row="2" Grid.Column="0" Classes="muted" Text="{loc:Tr about.location}" />
+          <!-- Paths on one line, trimmed from the front: the end of a path is the part that says
+               which copy it is. The whole of it is under the pointer. -->
+          <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono" VerticalAlignment="Top"
+                     TextTrimming="LeadingCharacterEllipsis"
+                     Text="{Binding CopyLocationText}" ToolTip.Tip="{Binding CopyLocationText}" />
+          <Button Grid.Row="2" Grid.Column="2" Classes="ghost" VerticalAlignment="Top"
+                  Content="{loc:Tr about.open}" Command="{Binding OpenInstallFolderCommand}" />
+
+          <TextBlock Grid.Row="3" Grid.Column="0" Classes="muted" Text="{loc:Tr about.data}" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Classes="mono" VerticalAlignment="Top"
+                     TextTrimming="LeadingCharacterEllipsis"
+                     Text="{Binding CopyDataText}" ToolTip.Tip="{Binding CopyDataText}" />
+          <Button Grid.Row="3" Grid.Column="2" Classes="ghost" VerticalAlignment="Top"
+                  Content="{loc:Tr about.open}" Command="{Binding OpenDataFolderCommand}" />
+
+          <TextBlock Grid.Row="4" Grid.Column="0" Classes="muted" Text="{loc:Tr about.service}" />
+          <StackPanel Grid.Row="4" Grid.Column="1" Spacing="4">
+            <TextBlock TextWrapping="Wrap" Text="{Binding ServiceText}" />
+            <TextBlock Classes="mono faint" FontSize="{DynamicResource FontDetail}"
+                       TextTrimming="LeadingCharacterEllipsis"
+                       Text="{Binding ServicePathText}" ToolTip.Tip="{Binding ServicePathText}"
+                       IsVisible="{Binding HasServicePath}" />
+          </StackPanel>
+          <Button Grid.Row="4" Grid.Column="2" Classes="ghost" VerticalAlignment="Top"
+                  Content="{loc:Tr about.open}" Command="{Binding OpenServiceFolderCommand}"
+                  IsVisible="{Binding HasServicePath}" />
+        </Grid>
+
+        <Border Classes="banner warn" IsVisible="{Binding HasServiceWarning}">
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding ServiceWarning}" />
+        </Border>
+      </StackPanel>
+    </Border>
+
     <!-- ==================================================================== updates -->
     <Border Classes="card" Padding="18">
       <StackPanel Spacing="14">
@@ -46,6 +98,15 @@
           <TextBlock Classes="section" Text="{loc:Tr settings.updates}" />
           <TextBlock Text="{Binding VersionText}" Classes="title" />
         </StackPanel>
+
+        <!-- The answer first, then the controls that decide when it is asked again. -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Grid.Column="0" TextWrapping="Wrap" VerticalAlignment="Center"
+                     Text="{Binding UpdateStatusText}" />
+          <Button Grid.Column="1" Classes="accent" VerticalAlignment="Center"
+                  Content="{loc:Tr banner.update.install}" Command="{Binding InstallUpdateCommand}"
+                  IsVisible="{Binding HasAvailableUpdate}" />
+        </Grid>
 
         <CheckBox IsChecked="{Binding CheckForUpdates, Mode=TwoWay}"
                   Content="{loc:Tr settings.check}" />
@@ -63,6 +124,12 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </StackPanel>
+
+        <!-- Installing on its own: only signed releases, and only where no administrator
+             prompt is needed; a copy that would have to ask shows the banner instead. -->
+        <CheckBox IsChecked="{Binding InstallAutomatically, Mode=TwoWay}"
+                  IsEnabled="{Binding CadenceEnabled}"
+                  Content="{loc:Tr settings.autoinstall}" />
 
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding UpdatePolicyText}" />
 

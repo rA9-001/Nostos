@@ -69,13 +69,87 @@ from Profile Inspector, which ships its own names for undocumented settings: mos
 predefines for a game is undocumented, so a game's profile reads as hex ids here. A name nobody
 can check is worse than a number, in a program whose point is that it can tell you what it did.
 
-## Why nothing here is rated
+## Why the settings are not rated
 
 Every tweak in the catalog carries an evidence rating and a docs page saying what it is worth.
-Driver settings have neither, and the tab says so rather than inventing one. Whether *Maximum
-pre-rendered frames = 1* helps depends on the game, the engine and where the bottleneck is. The
-common settings get notes on what they do and what they cost, which is a different claim from
-saying they help.
+The raw driver settings have neither, and the tab says so rather than inventing one. Whether
+*Maximum pre-rendered frames = 1* helps depends on the game, the engine and where the bottleneck
+is. The common settings get notes on what they do and what they cost, which is a different claim
+from saying they help.
+
+The few that do have evidence behind them are under *Suggested*, below, rated the way the
+catalog rates tweaks.
+
+## Suggested
+
+*All settings* / *Suggested* at the top of the tab switches between the inspector and three
+changes with evidence behind them, for whichever profile is open. Each card says what it does,
+when it helps, what it costs and where the evidence is; shows whether it is already in force on
+that profile, and what its settings are now; and is applied and undone like any other change.
+
+**None of them raises average FPS.** What they improve is input lag and smoothness, and only in
+the conditions each one gives. In a game that has NVIDIA Reflex, turning Reflex on in the game
+does more than any of them.
+
+### Low Latency Mode: On -- measured
+
+Writes *Maximum pre-rendered frames* = 1: the CPU may prepare one frame ahead of the GPU. This is
+what the NVIDIA Control Panel's Low Latency Mode "On" sets.
+
+**How much this is worth, honestly.** It lowers input lag when the GPU is the bottleneck, which
+is when frames queue up waiting for it; NVIDIA documents it and latency testers have reproduced
+it. When the CPU is the bottleneck the queue is already empty and it does nothing. A game using
+Reflex overrides it whatever it is set to. The cost is a little smoothness when the CPU is close
+to being the bottleneck, because there is no queued frame to absorb a slow one.
+
+The Control Panel's "Ultra" setting is not offered: it adds a frame-rate cap through an
+undocumented companion setting, and this tab writes only settings NVIDIA documents.
+
+Sources: [NVIDIA, system latency optimization guide](https://www.nvidia.com/en-us/geforce/guides/system-latency-optimization-guide);
+[Blur Busters, G-SYNC 101](https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/14/).
+
+### G-SYNC with V-Sync and a frame cap -- measured
+
+Three settings, applied and undone together: *Vertical Sync* on in the driver, *G-SYNC* allowed
+for the profile, and the *Frame Rate Limiter* set below the refresh rate. The cap is prefilled
+with the primary display's refresh rate less 3 (141 at 144 Hz) and can be changed; a cap at or
+above the refresh rate is refused, because it would not keep the frame rate inside the G-SYNC
+range. Only what is not already in force is written: G-SYNC is allowed by default, so on most
+profiles that part is left alone rather than copied.
+
+**How much this is worth, honestly.** On a G-SYNC or G-SYNC Compatible display this is Blur
+Busters' measured recommendation: no tearing, with input lag close to V-Sync off. The cap is the
+part that matters most -- without it, reaching the refresh rate brings V-Sync's lag back. On a
+display without G-SYNC it is plain V-Sync and adds input lag, so skip it. Where the game has its
+own frame limiter, use that at the same cap instead: Blur Busters measured in-game limiters as
+lower latency than external ones. G-SYNC itself has to be enabled in the Control Panel's display
+settings, which this does not change.
+
+Sources: [Blur Busters, G-SYNC 101: optimal settings](https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/14/);
+[in-game vs. external FPS limiters](https://www.blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/11/).
+
+### Power management: Prefer maximum performance -- plausible
+
+Keeps the GPU's clocks up instead of letting them drop when there is little to do.
+
+**How much this is worth, honestly.** The mechanism is real: in a game that loads the GPU lightly
+or unevenly, clocks that drop between frames can show up as frametime spikes. But no controlled
+frametime study of it turned up, only explanations and anecdotes, so it is rated plausible. In a
+CPU-bound game, or one that already keeps the GPU busy, it changes nothing. It costs power and
+heat, which is why the card warns when the open profile is the global one: set it on a game's
+profile instead.
+
+Source: [NVIDIA Control Panel reference, Manage 3D Settings](https://www.nvidia.com/content/Control-Panel-Help/vLatest/en-us/mergedProjects/nv3d/Manage_3D_Settings_(reference).htm).
+
+### Left out, and why
+
+- **Shader cache size.** A larger cache plausibly means fewer recompiles, but NVIDIA does not
+  document the units of the size setting, so there is no honest value to write.
+- **Texture filtering quality: High performance.** A negligible gain on a modern GPU, for a small
+  cost in image quality.
+- **Threaded optimization.** Game-dependent in both directions.
+- **Forcing Resizable BAR through the profile.** Gains in some games, losses in others, and it
+  uses undocumented settings.
 
 ## Changing things
 
@@ -83,14 +157,21 @@ saying they help.
 the range NVIDIA documents for that setting -- 2000 for a limiter that tops out at 1023 -- is
 refused before anything is written, with the range in the message.
 
-**Reset.** On a value somebody stored, the editor offers to put NVIDIA's own state back. What
-that means depends on the profile, and the button says which:
+**Reset.** On a value that is not NVIDIA's, the editor offers to put NVIDIA's own state back.
+What that means depends on the profile, and the button says which:
 
 - *Reset to NVIDIA's value* -- NVIDIA ships this profile with a value for the setting.
 - *Remove from this profile* -- it does not, so the value is removed and the game inherits again.
 - *Reset to driver default* -- on the base profile, where removing the value leaves the default.
 
-A reset is a change like any other: journaled first, and undoable.
+A reset is a change like any other: journaled first, and undoable. On the base profile it is
+offered only for a value that differs from a default the driver documents, because the driver
+reports every base-profile value as user-set, NVIDIA's own included.
+
+**Undocumented settings.** A setting neither the driver nor NVIDIA's SDK names is listed as
+*Undocumented setting* with its id underneath, after the named ones, and the editor says that
+what it does is not public. The base profile carries one (`0x207514C5`); most of what NVIDIA
+predefines for a game is like that. Nostos does not guess at names for them.
 
 **A new profile.** *New profile* takes a name and a program, both at once, because the driver
 matches games to profiles by program and a profile without one does nothing. The program is a

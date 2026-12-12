@@ -149,7 +149,8 @@ public sealed class NvidiaTabTests
         Strings.Language = Language.English;
         var driver = new FakeDriver { Unavailable = unavailable };
         var backend = new DriverBackend(driver);
-        var tab = new DriverProfilesViewModel(() => backend, driver, _ => Task.FromResult(backend.Changes()));
+        var tab = new DriverProfilesViewModel(
+            () => backend, driver, _ => Task.FromResult(backend.Changes()), refreshRate: () => 144);
         return (tab, driver, backend);
     }
 
@@ -284,7 +285,6 @@ public sealed class NvidiaTabTests
         var predefined = tab.Settings.Single(s => s.Id == Unnamed);
         Assert.Equal("NVIDIA's value for this profile", predefined.SourceText);
         Assert.True(predefined.IsEditable);
-        Assert.False(predefined.ShowsId);
 
         // String settings are shown, because hiding part of a profile would misdescribe it, but
         // they cannot be edited here.
@@ -294,6 +294,34 @@ public sealed class NvidiaTabTests
         Assert.False(tab.CanApply);
         Assert.Null(tab.ResetText);
         Assert.Contains("WSTRING", tab.ReadOnlyText);
+    }
+
+    [Fact]
+    public async Task A_setting_nobody_names_says_so_and_sorts_after_the_named_ones()
+    {
+        // The base profile on a real driver stores one of these, 0x207514C5. Its id used to be
+        // its title, in among the named settings, and read like a setting called "0x207514C5".
+        var (tab, driver, _) = await Loaded();
+        driver.Stored[DriverProfiles.BaseProfileName].Add(Stored(0x207514C5, "0x207514C5", 0));
+        driver.Stored[DriverProfiles.BaseProfileName].Add(Stored(0x00AAAAAA, "Ambient Occlusion", 0));
+        await tab.LoadAsync(force: true);
+
+        var unnamed = tab.Settings.Single(s => s.Id == 0x207514C5);
+        Assert.True(unnamed.IsUndocumented);
+        Assert.Equal("Undocumented setting", unnamed.DisplayName);
+        Assert.True(unnamed.ShowsId);
+        Assert.Equal(unnamed, tab.Settings[^1]);
+        Assert.True(tab.Settings.ToList().IndexOf(tab.Settings.Single(s => s.Id == 0x00AAAAAA))
+                    < tab.Settings.ToList().IndexOf(unnamed));
+
+        tab.SelectedSetting = unnamed;
+        Assert.StartsWith("Neither the driver nor NVIDIA's SDK names this setting", tab.UndocumentedText);
+
+        tab.SelectedSetting = tab.Settings.Single(s => s.Id == 0x00AAAAAA);
+        Assert.Null(tab.UndocumentedText);
+
+        tab.SettingFilter = "undocumented";
+        Assert.Equal([0x207514C5u], tab.Settings.Select(s => s.Id));
     }
 
     [Fact]
@@ -478,6 +506,26 @@ public sealed class NvidiaTabTests
         var (id, options) = Assert.Single(backend.Applies);
         Assert.Equal("nvidia:Counter-strike 2:1057EB71", id);
         Assert.Equal(DriverSettingTweak.ResetValue, options![DriverSettingTweak.ValueOption]);
+    }
+
+    [Fact]
+    public async Task Reset_is_not_offered_for_a_base_profile_value_nobody_has_shown_to_be_changed()
+    {
+        // The driver calls every base-profile value user-set. Offering to reset one that matches
+        // its default, or one nobody documents, would delete a value NVIDIA put there.
+        var (tab, driver, backend) = await Loaded();
+        driver.Stored[DriverProfiles.BaseProfileName].Add(Stored(0x207514C5, "0x207514C5", 0));
+        await tab.LoadAsync(force: true);
+
+        tab.SelectedSetting = tab.Settings.Single(s => s.Id == 0x207514C5);
+        Assert.Null(tab.ResetText);
+        Assert.False(tab.CanReset);
+
+        tab.SelectedSetting = tab.Settings.Single(s => s.Id == PowerMode);
+        Assert.Null(tab.ResetText);
+
+        await tab.ResetCommand.ExecuteAsync(null);
+        Assert.Empty(backend.Applies);
     }
 
     [Fact]
@@ -715,6 +763,178 @@ public sealed class NvidiaTabTests
 
         Assert.True(driver.Reads > reads);
         Assert.False(tab.Settings.Single(s => s.Id == PowerMode).IsChangedByNostos);
+    }
+
+    // --------------------------------------------------------------- suggested
+
+    private static async Task<DriverSuggestionRow> Suggest(DriverProfilesViewModel tab, string profile, string key)
+    {
+        await Open(tab, profile);
+        tab.ShowSuggestions = true;
+        await tab.SuggestionsLoaded;
+        return tab.Suggestions.Single(s => s.Key == key);
+    }
+
+    [Fact]
+    public async Task Suggested_lists_the_three_changes_with_their_ratings_and_where_each_stands()
+    {
+        var (tab, _, _) = await Loaded();
+        Assert.True(tab.ShowSettings);
+
+        await Suggest(tab, "Some Racing Game", "lowlatency");
+
+        Assert.False(tab.ShowSettings);
+        Assert.Equal(["lowlatency", "gsync", "power"], tab.Suggestions.Select(s => s.Key));
+        Assert.Equal(["measured", "measured", "plausible"], tab.Suggestions.Select(s => s.EvidenceText));
+
+        // Nothing stored on this profile: pre-rendered frames and power are at their defaults,
+        // and G-SYNC is already allowed by default -- one part of three.
+        Assert.Equal(SuggestionState.Off, tab.Suggestions[0].State);
+        Assert.Equal(SuggestionState.Partly, tab.Suggestions[1].State);
+        Assert.Equal(SuggestionState.Off, tab.Suggestions[2].State);
+        Assert.All(tab.Suggestions, s => Assert.False(string.IsNullOrWhiteSpace(s.When)));
+    }
+
+    [Fact]
+    public async Task The_frame_cap_is_prefilled_three_below_the_refresh_rate()
+    {
+        var (tab, _, _) = await Loaded();
+
+        var gsync = await Suggest(tab, "Some Racing Game", "gsync");
+
+        Assert.True(gsync.TakesFrameCap);
+        Assert.Equal("141", gsync.FrameCap);
+        Assert.Contains("144 Hz", gsync.FrameCapHint);
+    }
+
+    [Fact]
+    public async Task Low_latency_writes_one_frame_of_queue_to_the_open_profile()
+    {
+        var (tab, _, backend) = await Loaded();
+        var row = await Suggest(tab, "Some Racing Game", "lowlatency");
+
+        await tab.ApplySuggestionCommand.ExecuteAsync(row);
+
+        var (id, options) = Assert.Single(backend.Applies);
+        Assert.Equal("nvidia:Some Racing Game:007BA09E", id);
+        Assert.Equal("0x00000001", options![DriverSettingTweak.ValueOption]);
+        Assert.Equal("Low Latency Mode: On: applied to Some Racing Game.", tab.Notice);
+    }
+
+    [Fact]
+    public async Task The_gsync_recipe_writes_what_is_missing_and_leaves_what_is_already_so()
+    {
+        var (tab, _, backend) = await Loaded();
+        var row = await Suggest(tab, "Some Racing Game", "gsync");
+
+        await tab.ApplySuggestionCommand.ExecuteAsync(row);
+
+        // V-Sync on and the cap; G-SYNC is already allowed by default, and writing a copy of a
+        // default would turn a profile NVIDIA ships into one with changes, for nothing.
+        Assert.Equal(
+            ["nvidia:Some Racing Game:00A879CF", "nvidia:Some Racing Game:10835002"],
+            backend.Applies.Select(a => a.TweakId));
+        Assert.Equal("0x47814940", backend.Applies[0].Options![DriverSettingTweak.ValueOption]);
+        Assert.Equal("0x0000008D", backend.Applies[1].Options![DriverSettingTweak.ValueOption]);
+    }
+
+    [Theory]
+    [InlineData("150", "A cap of 150 is not below this display's 144 Hz, so it would not keep G-SYNC in range. Blur Busters recommends 141.")]
+    [InlineData("144", "A cap of 144 is not below this display's 144 Hz, so it would not keep G-SYNC in range. Blur Busters recommends 141.")]
+    [InlineData("fast", "The frame cap has to be a whole number from 1 to 1023.")]
+    [InlineData("0", "The frame cap has to be a whole number from 1 to 1023.")]
+    [InlineData("", "The frame cap has to be a whole number from 1 to 1023.")]
+    public async Task A_cap_that_would_not_keep_gsync_in_range_is_refused(string cap, string reason)
+    {
+        var (tab, _, backend) = await Loaded();
+        var row = await Suggest(tab, "Some Racing Game", "gsync");
+        row.FrameCap = cap;
+
+        await tab.ApplySuggestionCommand.ExecuteAsync(row);
+
+        Assert.Empty(backend.Applies);
+        Assert.Equal(reason, tab.Error);
+    }
+
+    [Fact]
+    public async Task Prefer_maximum_performance_warns_on_the_global_profile_only()
+    {
+        var (tab, _, _) = await Loaded();
+
+        var onGlobal = await Suggest(tab, DriverProfiles.BaseProfileName, "power");
+        Assert.True(onGlobal.HasGlobalWarning);
+
+        var onGame = await Suggest(tab, "Some Racing Game", "power");
+        Assert.False(onGame.HasGlobalWarning);
+
+        // Only the power suggestion carries the warning.
+        await Suggest(tab, DriverProfiles.BaseProfileName, "power");
+        Assert.False(tab.Suggestions.Single(s => s.Key == "lowlatency").HasGlobalWarning);
+    }
+
+    [Fact]
+    public async Task A_suggestion_already_in_force_says_so_and_writes_nothing()
+    {
+        var (tab, driver, backend) = await Loaded();
+        driver.Stored["Some Racing Game"].Add(Stored(DriverSuggestion.PreRenderedFrames, "Maximum pre-rendered frames", 1));
+
+        var row = await Suggest(tab, "Some Racing Game", "lowlatency");
+        Assert.Equal(SuggestionState.InForce, row.State);
+        Assert.True(row.IsInForce);
+
+        await tab.ApplySuggestionCommand.ExecuteAsync(row);
+
+        Assert.Empty(backend.Applies);
+        Assert.Equal("Nothing to do: that is already the case.", tab.Notice);
+    }
+
+    [Fact]
+    public async Task Undo_puts_back_only_what_nostos_changed_for_that_suggestion()
+    {
+        var vsync = DriverSettingTweak.IdFor("Some Racing Game", DriverSuggestion.VerticalSync);
+        var (tab, _, backend) = await Loaded(vsync);
+
+        var row = await Suggest(tab, "Some Racing Game", "gsync");
+        Assert.True(row.IsChangedByNostos);
+        Assert.False(tab.Suggestions.Single(s => s.Key == "power").IsChangedByNostos);
+
+        await tab.UndoSuggestionCommand.ExecuteAsync(row);
+
+        Assert.Equal([vsync], backend.Reverted);
+    }
+
+    [Fact]
+    public async Task Undo_with_nothing_of_nostos_to_put_back_says_so()
+    {
+        var (tab, _, backend) = await Loaded();
+        var row = await Suggest(tab, "Some Racing Game", "power");
+
+        await tab.UndoSuggestionCommand.ExecuteAsync(row);
+
+        Assert.Empty(backend.Reverted);
+        Assert.Equal("Nostos has not changed any of these settings on this profile.", tab.Notice);
+    }
+
+    [Fact]
+    public async Task Without_a_known_refresh_rate_the_cap_is_left_for_the_person_to_fill()
+    {
+        Strings.Language = Language.English;
+        var driver = new FakeDriver();
+        var backend = new DriverBackend(driver);
+        var tab = new DriverProfilesViewModel(
+            () => backend, driver, _ => Task.FromResult(backend.Changes()), refreshRate: () => null);
+        await tab.LoadAsync(false);
+        await tab.SettingsLoaded;
+
+        var row = await Suggest(tab, "Some Racing Game", "gsync");
+
+        Assert.Equal("", row.FrameCap);
+        Assert.Equal("FPS, at least 3 below the display's refresh rate.", row.FrameCapHint);
+
+        // With no refresh rate to compare against, any valid cap is taken.
+        row.FrameCap = "117";
+        await tab.ApplySuggestionCommand.ExecuteAsync(row);
+        Assert.Contains(backend.Applies, a => a.Options![DriverSettingTweak.ValueOption] == "0x00000075");
     }
 
     // ---------------------------------------------------------------- language

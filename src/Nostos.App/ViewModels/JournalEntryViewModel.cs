@@ -67,7 +67,22 @@ public sealed class JournalEntryViewModel
 
     private string StartupName => Core.Journal.StartupJournal.NameOf(Line.TweakId, Line.Detail);
 
-    public string Headline => IsStartup
+    /// <summary>
+    /// True for a Windows update being installed. Like a startup switch it is not a captured
+    /// change, so "your previous setting was saved first" would not be true of it either.
+    /// </summary>
+    public bool IsWindowsUpdate => Core.Journal.WindowsUpdateJournal.Owns(Line.TweakId);
+
+    /// <summary>"KB5048685", or the update id for one without a KB number.</summary>
+    private string WindowsUpdateLabel => Line.TweakId[Core.Journal.WindowsUpdateJournal.IdPrefix.Length..];
+
+    public string Headline => IsWindowsUpdate
+        ? Strings.Format(
+            Line.Action == nameof(Core.Journal.JournalAction.ApplyCommitted)
+                ? "journal.headline.wuinstalled"
+                : "journal.headline.wufailed",
+            WindowsUpdateLabel)
+        : IsStartup
         ? Strings.Format(
             StartupEnabled ? "journal.headline.startupon" : "journal.headline.startupoff",
             StartupName)
@@ -100,6 +115,13 @@ public sealed class JournalEntryViewModel
                 return Strings.Get(StartupEnabled
                     ? "journal.explain.startupon"
                     : "journal.explain.startupoff");
+            }
+
+            if (IsWindowsUpdate)
+            {
+                return Strings.Get(Line.Action == nameof(Core.Journal.JournalAction.ApplyCommitted)
+                    ? "journal.explain.wuinstalled"
+                    : "journal.explain.wufailed");
             }
 
             if (IsUnfinished)

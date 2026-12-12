@@ -1,6 +1,55 @@
 # The Windows Update tab
 
-Everything this program can do about Windows Update, on one page, with a switch on each row.
+Everything this program can do about Windows Update, on two pages: **Updates**, for what is
+waiting to be installed, and **How it behaves**, a switch on each row for how Windows Update goes
+about things.
+
+## Available updates, installed from here
+
+The *Updates* page lists what Windows Update is offering this PC -- the same list Settings shows
+-- and installs what you tick, without opening Settings.
+
+- **The list** comes from the Windows Update Agent API, the COM interface Windows' own Settings
+  page and every management tool use. It is read only when you press *Check for updates*
+  (and *Check again* after that), never just because the tab was opened: a search contacts
+  Microsoft and can take a minute. Searching needs no privilege, so the window does it itself, in any mode.
+- **Drivers are listed apart and not ticked**, the way Windows lists them under optional
+  updates. A driver from Windows Update is not always newer than the one the hardware maker's own
+  tool installed, and replacing a GPU driver behind somebody's back is the problem
+  `stability.driver-search-off` on this same tab exists to solve.
+- **Installing** downloads and installs each ticked update in turn, one at a time, saying which
+  it is on. Some updates, drivers mostly, carry a licence that has to be accepted first; it is
+  accepted the same way Settings accepts it when you press Install.
+- **A restart Windows is waiting for** is shown, with a *Restart* button that asks twice: a
+  restart closes every other program.
+- **Sizes are not shown.** Windows Update reports a maximum download size covering every variant
+  of a package -- 92 GB for a monthly security update, on the machine this was built on -- which
+  is not what gets downloaded. Settings does not show them either.
+
+### Who installs it
+
+Installing needs administrator rights; Windows Update refuses anything else.
+
+| Running as | Installs |
+| --- | --- |
+| Folder install with the background service | The service does it, as LocalSystem. No prompt. |
+| Started as administrator | This process does it. |
+| Neither (the portable single file, unelevated) | Nothing. The tab says why, and *Open Windows Update* hands over to Settings, which can install without asking. |
+
+Each update is its own request to the service, over a connection of its own, so the window keeps
+refreshing while a long install runs and can say which update it is on. The service is told only
+an update id, and only a GUID is accepted. It searches for that id itself, so an unprivileged
+caller can only ever choose among the updates Windows Update is already offering this PC.
+
+A service built before this answers "unknown command", and the tab says the service is an older
+build rather than showing the error.
+
+### History, and why it is not undone
+
+Each install, and each failure, appears in History as *Windows update installed -- KB5132061*.
+Installed updates are **not** part of *Revert everything*. There is no prior value to capture:
+some updates cannot be uninstalled at all, and the ones that can are uninstalled by Windows, from
+Settings > Windows Update > Update history, not by restoring a snapshot. The History line says so.
 
 ## Why it is a tab and not a category
 

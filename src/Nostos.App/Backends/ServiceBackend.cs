@@ -158,5 +158,46 @@ public sealed class ServiceBackend : IOptimizerBackend
         string id, bool enabled, CancellationToken ct = default)
         => await _client.StartupSetAsync(new StartupSetRequest(id, enabled), ct).ConfigureAwait(false);
 
+    /// <summary>
+    /// Over a connection of its own. Calls on the shared one take turns, and an install that
+    /// runs for ten minutes would hold up the window's refresh for all of them.
+    ///
+    /// A service built before this command answers "unknown command"; that becomes a result
+    /// saying the service is too old, rather than an error the window cannot explain.
+    /// </summary>
+    public async Task<WindowsUpdateInstallResult> InstallWindowsUpdateAsync(
+        string updateId, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var client = await OptimizerClient.ConnectAsync(ct: ct).ConfigureAwait(false);
+            return await client.WindowsUpdateInstallAsync(new WindowsUpdateInstallRequest(updateId), ct)
+                .ConfigureAwait(false);
+        }
+        catch (InvalidOperationException e) when (e.Message.Contains("unknown command", StringComparison.OrdinalIgnoreCase))
+        {
+            return new WindowsUpdateInstallResult(updateId, false, false,
+                "the background service is an older build that cannot install updates", ServiceTooOld: true);
+        }
+    }
+
+    /// <summary>
+    /// Over a connection of its own, like a Windows update: the download takes as long as it
+    /// takes, and the shared connection is not held up by it. A service from before this
+    /// command answers "unknown command", which comes back as too old, not as an error.
+    /// </summary>
+    public async Task<SelfUpdateResult> InstallReleaseAsync(string version, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var client = await OptimizerClient.ConnectAsync(ct: ct).ConfigureAwait(false);
+            return await client.SelfUpdateAsync(new SelfUpdateRequest(version), ct).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException e) when (e.Message.Contains("unknown command", StringComparison.OrdinalIgnoreCase))
+        {
+            return new SelfUpdateResult(false, "the background service is an older build that cannot update itself", ServiceTooOld: true);
+        }
+    }
+
     public ValueTask DisposeAsync() => _client.DisposeAsync();
 }

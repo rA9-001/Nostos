@@ -113,4 +113,23 @@ public sealed class SettingsTests
 
         Assert.Equal(original, back);
     }
+
+    [Fact]
+    public void Installing_on_its_own_is_on_unless_turned_off_and_never_without_checking()
+    {
+        Assert.True(new AppSettings().AutoInstallEnabled);
+        Assert.False(new AppSettings { InstallUpdatesAutomatically = false }.AutoInstallEnabled);
+
+        // Nothing is installed that was never looked for.
+        Assert.False(new AppSettings { CheckForUpdates = false, InstallUpdatesAutomatically = true }.AutoInstallEnabled);
+    }
+
+    [Fact]
+    public void A_settings_file_from_before_automatic_installs_gets_the_default()
+    {
+        var settings = JsonSerializer.Deserialize("""{"cadence":"Daily"}""", SettingsJsonContext.Default.AppSettings);
+
+        Assert.Null(settings!.InstallUpdatesAutomatically);
+        Assert.True(settings.AutoInstallEnabled);
+    }
 }

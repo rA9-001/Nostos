@@ -17,8 +17,12 @@ what broke. This one is built the other way around.
 
 **[Download the latest release](https://github.com/rA9-001/Nostos/releases/latest)** and run
 `Nostos.exe` — the whole application in one 28 MB file. There is no installer and nothing
-appears in Programs and Features. On first launch it installs a background service: one
-administrator prompt, once, ever. Decline it and the app carries on in direct mode.
+appears in Programs and Features; it keeps its settings and history beside itself. The folder
+download, `Nostos-x.y.z-win-x64.zip`, adds a background service so machine-wide tweaks apply
+without a prompt each time: one administrator prompt, once, on first launch.
+
+The version, and whether a newer release is out, are always in the window's header. Click it
+for where this copy runs from, where its history is kept, and which build the service is.
 
 Windows warns on first run because the build is not code-signed yet. Every release publishes
 SHA-256 hashes and a build attestation:
@@ -43,13 +47,19 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
   thing to do and a dishonest thing to sell as a framerate tweak.
 - **Risky changes take a System Restore point first**, and services move to *Manual* rather than
   Disabled, so anything that turns out to need one still works.
+- **A System check for what no tweak can fix**: a monitor left at 60 Hz, one memory stick,
+  memory below its rated speed, a graphics card in the wrong slot. Read from the machine,
+  nothing changed by looking, each with what to do.
+- **Per-game settings for every installed game**, from Steam, Epic, GOG, Ubisoft, Battle.net,
+  Riot, Rockstar and the EA app: which GPU it runs on, windowed and fullscreen optimizations, and
+  its NVIDIA profile, each change journalled and undoable.
 - **NVIDIA driver profiles, inspected and edited** the way Profile Inspector shows them, through
   the same journal, so they are undone with everything else.
 
 ## Status
 
 Early, but usable end to end. The engine, journal, safety machinery, CLI, a catalog of 84
-tweaks, the LocalSystem service and the desktop app are all done and tested. 1,153 tests, no
+tweaks, the LocalSystem service and the desktop app are all done and tested. 1,367 tests, no
 manual steps in CI.
 
 ## Building
@@ -63,6 +73,8 @@ in [docs/internals.md](docs/internals.md).
 | --- | --- |
 | [internals.md](docs/internals.md) | Install detail, CLI, how a tweak works, layout, roadmap |
 | [architecture.md](docs/architecture.md) | Engine, journal, service, drift reconciliation |
+| [games.md](docs/games.md) | The Games tab: finding games, picking the program, the settings it changes |
+| [system-check.md](docs/system-check.md) | The System check tab: what it reads, and how it judges |
 | [nvidia-profiles.md](docs/nvidia-profiles.md) | The NVIDIA tab: driver profiles, and how changes to them are undone |
 | [distribution.md](docs/distribution.md) | Code signing, attestation, releases |
 | [uninstall.md](docs/uninstall.md) | Removing it, including by hand |

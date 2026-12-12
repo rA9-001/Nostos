@@ -478,4 +478,121 @@ public sealed class AppsTabTests : IDisposable
 
         Assert.Equal("Removed. Nothing was left behind.", row.StatusText);
     }
+
+    // ------------------------------------------------------------------ size and folder
+
+    private static AppItemViewModel Located(InstalledApp app, string path, FolderOrigin origin = FolderOrigin.Recorded)
+        => new(app, _ => Task.CompletedTask, default, new AppLocation(path, origin));
+
+    [Fact]
+    public void A_measured_size_replaces_the_installers_estimate_and_says_where_it_came_from()
+    {
+        // A launcher that claimed 2 MB the day it installed is 80 GB once the game has
+        // downloaded. The row shows today's number, and never lets an estimate pass for one.
+        var row = Located(Fake(size: 2L * 1024 * 1024), @"C:\Games\Widget");
+
+        Assert.Equal("2 MB", row.SizeText);
+        Assert.Equal("installer’s estimate", row.SizeNote);
+
+        row.BeginMeasuring();
+        Assert.Equal("measuring…", row.SizeNote);
+
+        row.SetMeasured(new FolderSize(80L * 1024 * 1024 * 1024, 60_000, Complete: true));
+        Assert.Equal("80 GB", row.SizeText);
+        Assert.Equal("on disk", row.SizeNote);
+
+        row.SetMeasured(new FolderSize(80L * 1024 * 1024 * 1024, 400_000, Complete: false));
+        Assert.Equal("at least, on disk", row.SizeNote);
+    }
+
+    [Fact]
+    public void A_row_with_no_size_at_all_says_nothing_rather_than_zero()
+    {
+        var row = Row(Fake());
+
+        Assert.Equal("", row.SizeText);
+        Assert.Equal("", row.SizeNote);
+    }
+
+    [Fact]
+    public void The_folder_is_on_the_row_and_says_when_it_was_worked_out()
+    {
+        var recorded = Located(Fake(), @"D:\Games\Widget");
+        Assert.True(recorded.HasLocation);
+        Assert.Equal(@"D:\Games\Widget", recorded.LocationText);
+        Assert.StartsWith("Where the installer says", recorded.LocationTip, StringComparison.Ordinal);
+
+        var guessed = Located(Fake(), @"D:\Games\Widget", FolderOrigin.FromUninstaller);
+        Assert.Contains("uninstaller", guessed.LocationTip, StringComparison.Ordinal);
+
+        var nowhere = Row(Fake());
+        Assert.False(nowhere.HasLocation);
+        Assert.Equal("Install folder not recorded", nowhere.LocationText);
+        Assert.False(nowhere.OpenFolderCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Everything_a_measurement_changes_is_announced()
+    {
+        Assert.Contains(nameof(AppItemViewModel.SizeText), AppItemViewModel.SizeDependent);
+        Assert.Contains(nameof(AppItemViewModel.SizeNote), AppItemViewModel.SizeDependent);
+        Assert.All(
+            AppItemViewModel.SizeDependent,
+            name => Assert.NotNull(typeof(AppItemViewModel).GetProperty(name)));
+    }
+
+    [Fact]
+    public async Task Folders_are_not_walked_until_the_tab_is_opened()
+    {
+        // Walking every program's folder is disk work. Somebody who never opens the tab should
+        // not pay for it.
+        var window = new MainWindowViewModel(new FakeBackend());
+        await window.InitialiseAsync();
+
+        Assert.DoesNotContain(window.Apps, a => a.IsMeasured);
+        Assert.DoesNotContain(window.Apps, a => a.SizeNote == "measuring…");
+    }
+
+    [Fact]
+    public async Task Largest_first_puts_the_biggest_at_the_top_and_A_to_Z_puts_it_back()
+    {
+        var window = new MainWindowViewModel(new FakeBackend());
+        await window.InitialiseAsync();
+        var byName = window.Apps.Select(a => a.Id).ToList();
+
+        await window.SortAppsBySizeCommand.ExecuteAsync(null);
+
+        Assert.True(window.AppsBySize);
+        Assert.False(window.AppsByName);
+        var sizes = window.Apps.Select(a => a.SizeBytes).ToList();
+        Assert.Equal(sizes.OrderByDescending(s => s), sizes);
+        Assert.Equal(byName.Count, window.Apps.Count);
+
+        await window.SortAppsByNameCommand.ExecuteAsync(null);
+        Assert.Equal(byName, window.Apps.Select(a => a.Id).ToList());
+    }
+
+    [Fact]
+    public async Task The_count_carries_the_total_size_of_what_is_showing()
+    {
+        var window = new MainWindowViewModel(new FakeBackend());
+        await window.InitialiseAsync();
+
+        if (window.AppsTotalBytes > 0)
+            Assert.Contains(AppItemViewModel.Format(window.AppsTotalBytes), window.AppsSummary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Measuring_fills_in_the_rows_once_the_tab_is_opened()
+    {
+        var window = new MainWindowViewModel(new FakeBackend());
+        await window.InitialiseAsync();
+
+        window.AppsActive = true;
+        await window.AppsMeasured;
+
+        // Every row with a folder now has a number from the disk; rows without one keep the
+        // installer's estimate. Nothing is left saying it is still measuring.
+        Assert.All(window.Apps.Where(a => a.HasLocation), a => Assert.NotEqual("measuring…", a.SizeNote));
+    }
 }
