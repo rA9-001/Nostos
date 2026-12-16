@@ -119,7 +119,7 @@ public sealed class WindowsServiceTweak : ITweak
         {
             return Task.FromResult(Applicability.No(
                 "notapplicable.servicemissing",
-                $"'{_serviceName}' is not registered on this machine, so there is nothing to change.",
+                $"'{_serviceName}' does not exist on this PC, so there is nothing to change.",
                 _serviceName));
         }
 

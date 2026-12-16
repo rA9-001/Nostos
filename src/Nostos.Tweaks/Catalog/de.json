@@ -631,6 +631,31 @@
     "summary": "Die Richtlinie hinter „AllowTelemetry=0“. Auf Home und Pro bleibt die Untergrenze „Erforderlich“, egal was Sie hier schreiben — der Teil, den die Tweak-Anleitungen weglassen."
   },
 
+  "privacy.tailored-experiences-off": {
+    "title": "Maßgeschneiderte Erlebnisse abschalten",
+    "summary": "Microsoft nutzt die ohnehin gesammelten Diagnosedaten, um die angezeigten Tipps, Angebote und Empfehlungen auszuwählen. Abgeschaltet werden die Daten weiter auf der eingestellten Stufe gesendet, aber nicht mehr zum Zuschneiden genutzt."
+  },
+
+  "privacy.online-speech-off": {
+    "title": "Online-Spracherkennung abschalten",
+    "summary": "Die Online-Spracherkennung schickt Gesprochenes zur Umwandlung in Text an Microsofts Cloud, fürs Diktieren und Spracheingabe. Abgeschaltet nutzt Windows nur die Erkennung auf diesem PC."
+  },
+
+  "privacy.typing-data-off": {
+    "title": "Lernen aus Tipp- und Schreibeingaben abschalten",
+    "summary": "Windows legt aus Getipptem und Handgeschriebenem ein Wörterbuch an und kann es an Microsoft senden. Abgeschaltet hört die Sammlung auf und die erstellte Liste wird gelöscht."
+  },
+
+  "privacy.website-language-off": {
+    "title": "Sprachliste nicht mehr an Websites geben",
+    "summary": "Windows teilt Websites mit, welche Sprachen installiert sind, damit sie eine wählen können. Die Liste ist ungewöhnlich genug, um Sie seitenübergreifend wiederzuerkennen; abgeschaltet sehen sie nur die Einstellung des Browsers."
+  },
+
+  "privacy.feedback-requests-off": {
+    "title": "Feedback-Anfragen von Windows abschalten",
+    "summary": "Windows fragt hin und wieder per Popup, wie es läuft, und schickt die Antwort mit den Diagnosedaten. Abgeschaltet fragt es nie; Feedback lässt sich weiter selbst über den Feedback-Hub senden."
+  },
+
   "update.notify-before-download": {
     "title": "Windows Update vor dem Herunterladen nachfragen lassen",
     "summary": "Verhindert, dass Windows mitten in der Runde einen mehrere Gigabyte großen Download startet. Sie bekommen stattdessen eine Benachrichtigung und entscheiden, wann er läuft."
@@ -646,6 +671,41 @@
   "network.tcp-latency": {
     "title": "Kleine TCP-Pakete sofort senden",
     "summary": "Schaltet verzögerte Bestätigungen und Nagle-Zusammenfassung auf jedem Netzwerkadapter ab, sodass die kleinen, häufigen TCP-Schreibvorgänge eines Spiels sofort hinausgehen, statt auf eine Bündelung zu warten."
+  },
+
+  "network.tcp-autotuning-normal": {
+    "title": "Windows das TCP-Empfangsfenster bemessen lassen",
+    "summary": "Auto-Tuning des Empfangsfensters lässt einen Download sein Fenster so weit vergrößern, dass er eine schnelle Leitung füllt. Alte Tuning-Anleitungen setzen es auf restricted oder disabled, was einen einzelnen Download bei allem über ein paar Dutzend Megabit auf einen Bruchteil der Leitung begrenzt. Normal ist die Einstellung von Windows."
+  },
+
+  "network.rss-on": {
+    "title": "Eingehenden Netzwerkverkehr auf mehrere Kerne verteilen",
+    "summary": "Receive-Side Scaling lässt die Netzwerkkarte eingehende Pakete an mehr als einen Prozessorkern geben. Aus, erledigt ein Kern alles, und bei einer schnellen Leitung wird dieser Kern zur Grenze. An ist die Einstellung von Windows."
+  },
+
+  "network.congestion-cubic": {
+    "title": "CUBIC für Internetverbindungen verwenden",
+    "summary": "Wie TCP bremst, wenn die Leitung voll ist. CUBIC ist seit Windows 10 die Wahl von Windows für einen PC. CTCP und NewReno setzen ältere Programme; BBR2 ist in Windows experimentell und hat auf manchen Builds bekannte Probleme."
+  },
+
+  "network.legacy-tcp-cleanup": {
+    "title": "Alte TCP-Tuning-Werte entfernen",
+    "summary": "Löscht TcpWindowSize, GlobalMaxTcpWindowSize, DefaultTTL, SackOpts, TcpMaxDupAcks und ein abgeschaltetes EnablePMTUDiscovery aus den TCP-Einstellungen, wo Tuning-Programme für Windows XP sie hinterlassen haben. Windows regelt all das seit Vista selbst, und ein von Hand festgelegter Wert ist auf einer heutigen Leitung nur schlechter."
+  },
+
+  "network.dns-cloudflare": {
+    "title": "Cloudflare-DNS verwenden",
+    "summary": "Stellt die DNS-Server deiner Ethernet- und WLAN-Adapter auf Cloudflare (1.1.1.1, 1.0.0.1). DNS übersetzt den Namen einer Seite in ihre Adresse, bevor irgendetwas anderes passieren kann; ein schnellerer Server lässt also jede neue Verbindung früher starten. Cloudflare speichert keine Protokolle, die dich identifizieren, länger als einen Tag."
+  },
+
+  "network.dns-google": {
+    "title": "Google-DNS verwenden",
+    "summary": "Stellt die DNS-Server deiner Ethernet- und WLAN-Adapter auf Google (8.8.8.8, 8.8.4.4). DNS übersetzt den Namen einer Seite in ihre Adresse, bevor irgendetwas anderes passieren kann; ein schnellerer Server lässt also jede neue Verbindung früher starten. Google speichert vorübergehende Protokolle mit deiner Adresse für ein bis zwei Tage."
+  },
+
+  "network.dns-quad9": {
+    "title": "Quad9-DNS verwenden",
+    "summary": "Stellt die DNS-Server deiner Ethernet- und WLAN-Adapter auf Quad9 (9.9.9.9, 149.112.112.112). DNS übersetzt den Namen einer Seite in ihre Adresse, bevor irgendetwas anderes passieren kann; ein schnellerer Server lässt also jede neue Verbindung früher starten. Quad9 blockiert Seiten, die bekanntermaßen Schadsoftware verbreiten, und speichert keine Protokolle deiner Adresse."
   },
 
   "process.game-tuning": {
@@ -759,8 +819,60 @@
     }
   },
 
+  "update.delay-feature-updates": {
+    "title": "Mit dem großen Windows-Upgrade ein Jahr warten",
+    "summary": "Das jährliche Upgrade bedeutet mehrere Gigabyte, einen langen Neustart und teils zurückgesetzte Einstellungen. Hiermit kommt es jeweils ein Jahr nach Erscheinen, wenn die ersten Fehler behoben sind. Die monatlichen Sicherheitsupdates sind nicht betroffen."
+  },
+
+  "update.delay-monthly-updates": {
+    "title": "Mit jedem monatlichen Update vier Tage warten",
+    "summary": "Ein fehlerhaftes Monatsupdate fällt meist innerhalb weniger Tage auf und wird zurückgezogen. Wer vier Tage wartet, lässt das andere herausfinden. Die Sicherheitskorrekturen stecken im selben Update und kommen deshalb ebenfalls vier Tage später."
+  },
+
   "update.store-auto-download-off": {
     "title": "Verhindern, dass der Microsoft Store Apps von sich aus aktualisiert",
     "summary": "Der Store ist ein zweiter Downloader mit eigenem Zeitplan, den die Einstellungen von Windows Update nicht berühren. Er zieht bereitwillig mitten im Match ein paar Gigabyte herunter."
+  },
+
+  // ============================================================ Sicherheit
+
+  "security.smartscreen-on": {
+    "title": "SmartScreen für heruntergeladene Programme eingeschaltet lassen",
+    "summary": "Prüft ein aus dem Internet geladenes Programm vor dem Start gegen Microsofts Reputationsliste und warnt bei unbekannten. Per Richtlinie festgelegt, damit es nichts unbemerkt abschalten kann."
+  },
+
+  "security.pua-protection": {
+    "title": "Potenziell unerwünschte Programme blockieren",
+    "summary": "Lässt Microsoft Defender neben Viren auch Adware, mitinstallierte Symbolleisten und falsche Optimierer blockieren. Wirkungslos, solange ein anderes Antivirenprogramm zuständig ist."
+  },
+
+  "security.autorun-off": {
+    "title": "USB-Sticks und Discs am Starten von Programmen hindern",
+    "summary": "Schaltet AutoRun und AutoPlay für alle Laufwerksarten ab, sodass das Einstecken nie etwas startet oder danach fragt."
+  },
+
+  "security.llmnr-off": {
+    "title": "LLMNR-Namensauflösung abschalten",
+    "summary": "Wird ein Name nicht gefunden, fragt Windows jedes Gerät im lokalen Netz, wem er gehört, und glaubt der ersten Antwort. Angreifer in öffentlichen WLANs antworten darauf, um Anmelde-Hashes zu sammeln."
+  },
+
+  "security.file-extensions-shown": {
+    "title": "Dateiendungen im Explorer anzeigen",
+    "summary": "Windows blendet die Endung bekannter Dateitypen aus, „rechnung.pdf.exe“ erscheint also als „rechnung.pdf“. Mit sichtbarer Endung fällt der älteste Trick der Welt auf."
+  },
+
+  "security.remote-assistance-off": {
+    "title": "Remoteunterstützung abschalten",
+    "summary": "Ein alter Weg, über den jemand anderes diesen PC auf Einladung sehen oder steuern kann. Abgelöst durch Remotehilfe, die hiervon unberührt bleibt."
+  },
+
+  "security.remote-desktop-off": {
+    "title": "Remotedesktop abschalten",
+    "summary": "Dieser PC nimmt keine Remotedesktopverbindungen mehr an. Auf einem normalen PC ist das schon so; sicherzugehen lohnt, denn ein offener Remotedesktop gehört zu den meistangegriffenen Zielen im Internet."
+  },
+
+  "security.lsa-protection": {
+    "title": "Anmeldegeheimnisse vor anderen Programmen schützen",
+    "summary": "Führt den Teil von Windows, der Ihre Anmeldegeheimnisse hält, als geschützten Prozess aus, damit Schadsoftware mit Administratorrechten sie nicht einfach aus dem Speicher lesen kann. Braucht einen Neustart."
   }
 }

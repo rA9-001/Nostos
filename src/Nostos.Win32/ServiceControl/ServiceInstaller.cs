@@ -26,7 +26,7 @@ public static class ServiceInstaller
 
     // Spelled out rather than left as the bare product name: this is what somebody sees in
     // services.msc months later while working out what a service called "Nostos" is for.
-    public const string DisplayName = "Nostos Gaming Optimizer";
+    public const string DisplayName = "Nostos Windows Utility";
 
     // Says what it actually does. An earlier version of this string claimed the service
     // "activates profiles when games start", which was true of a process watcher that was
@@ -34,7 +34,7 @@ public static class ServiceInstaller
     // service description that overstates what a LocalSystem process does is exactly the kind
     // of thing that should not be left to rot.
     private const string Description =
-        "Applies and reverts gaming performance tweaks on request, and re-applies the ones " +
+        "Applies and reverts changes to Windows on request, and re-applies the ones " +
         "Windows has reset behind your back. Does not watch running processes, and never undoes " +
         "a change on its own. Every change is journaled and revertible.";
 

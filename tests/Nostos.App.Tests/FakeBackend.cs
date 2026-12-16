@@ -179,7 +179,7 @@ public class FakeBackend : IOptimizerBackend
     /// </summary>
     public Func<BatchProgress, Task>? WhileRunning { get; set; }
 
-    public async Task<IReadOnlyList<ChangeResult>> ApplyProfileAsync(
+    public virtual async Task<IReadOnlyList<ChangeResult>> ApplyProfileAsync(
         string name, Func<BatchProgress, Task>? onProgress = null, CancellationToken ct = default)
     {
         ProfilesApplied.Add(name);
@@ -279,7 +279,7 @@ public class FakeBackend : IOptimizerBackend
     /// <summary>Target ids the window asked to empty, in order.</summary>
     public List<string> Cleaned { get; } = [];
 
-    public Task<IReadOnlyList<CleanupFinding>> ScanCleanupAsync(CancellationToken ct = default)
+    public virtual Task<IReadOnlyList<CleanupFinding>> ScanCleanupAsync(CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<CleanupFinding>>(CleanupFindings);
 
     public Task<CleanupResult> CleanAsync(

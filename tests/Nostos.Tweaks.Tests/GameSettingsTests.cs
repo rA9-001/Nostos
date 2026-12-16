@@ -209,6 +209,11 @@ public sealed class GameSettingsTests : IDisposable
 
         var tool = new Dictionary<string, string> { ["appid"] = "228980", ["name"] = "Steamworks Common Redistributables", ["installdir"] = "Ready Or Not" };
         Assert.Null(InstalledGames.SteamGame(tool, steamapps));
+
+        // Installs like a game and is a tool for other games.
+        tool["appid"] = "993090";
+        tool["name"] = "Lossless Scaling";
+        Assert.Null(InstalledGames.SteamGame(tool, steamapps));
     }
 
     [Fact]

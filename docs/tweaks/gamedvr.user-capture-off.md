@@ -1,6 +1,6 @@
 # gamedvr.user-capture-off
 
-**Group:** Gaming · **Improves:** Performance · **Risk:** Safe · **Evidence:** Measured · **Scope:** User · **Reboot:** no
+**Group:** Performance & Gaming · **Improves:** Performance · **Risk:** Safe · **Evidence:** Measured · **Scope:** User · **Reboot:** no
 
 > Raises the FPS and evens out frametimes, by giving the game CPU, GPU or memory that Windows was spending on something else.
 

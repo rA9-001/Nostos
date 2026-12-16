@@ -26,7 +26,11 @@ public static partial class SystemProbe
             Power: Try(ReadPower),
             Drives: drives,
             Libraries: Try(Storage.ReadLibraries),
-            Windows: Try(ReadWindows));
+            Windows: Try(ReadWindows),
+            Security: Try(SecurityProbe.Read),
+            DriveHealth: Try(DriveHealthProbe.Read),
+            Batteries: Try(BatteryProbe.Read),
+            Privacy: Try(PrivacyProbe.Read));
     }
 
     private static T? Try<T>(Func<T?> read) where T : class

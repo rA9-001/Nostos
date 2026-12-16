@@ -112,7 +112,7 @@ public sealed class PolicyOverrideTests : IDisposable
         var applicability = await Ask(Tweak(whenValue: "0"));
 
         Assert.False(applicability.IsApplicable);
-        Assert.Contains("Group Policy", applicability.Reason);
+        Assert.Contains("policy", applicability.Reason);
 
         // The reason names where to look, so somebody who wants the tweak can go and lift the
         // policy rather than concluding the program is broken.

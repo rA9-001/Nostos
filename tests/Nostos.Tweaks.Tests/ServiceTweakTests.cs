@@ -162,7 +162,7 @@ public sealed class ServiceTweakTests
         var applicability = await tweak.CheckApplicabilityAsync(TweakContext.Default);
 
         Assert.False(applicability.IsApplicable);
-        Assert.Contains("not registered", applicability.Reason);
+        Assert.Contains("does not exist", applicability.Reason);
     }
 
     [Fact]

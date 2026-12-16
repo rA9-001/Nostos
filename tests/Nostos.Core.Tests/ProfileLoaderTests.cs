@@ -113,9 +113,10 @@ public sealed class ProfileLoaderTests : IDisposable
     public void The_shipped_profiles_read_as_a_ladder()
     {
         // Sorted by Order, not by file name. Alphabetically this is Basic, Expert,
-        // Intermediate, which says the opposite of what the three names mean.
+        // Intermediate, which says the opposite of what the three names mean. Security stands
+        // beside the ladder rather than on it, so it comes after.
         Assert.Equal(
-            ["basic", "intermediate", "expert"],
+            ["basic", "intermediate", "expert", "security"],
             ProfileLoader.LoadDirectory(ShippedDirectory).Select(p => p.Name));
     }
 

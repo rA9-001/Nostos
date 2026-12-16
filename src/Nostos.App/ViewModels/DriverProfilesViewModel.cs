@@ -796,6 +796,9 @@ public sealed class DriverProfilesViewModel : ObservableObject
                           ?? SelectedProfile;
     }
 
+    /// <summary>The window's activity panel, where what this page is doing shows from anywhere.</summary>
+    public ActivityTracker Activity { get; set; } = new();
+
     public async Task LoadAsync(bool force)
     {
         if (_loaded && !force)
@@ -803,6 +806,7 @@ public sealed class DriverProfilesViewModel : ObservableObject
 
         IsLoading = true;
         Error = null;
+        await using var activity = Activity.Begin(Strings.Get("nvidia.activity"), page: MainWindowViewModel.NvidiaTab, holdsRefresh: false);
         try
         {
             var unavailable = await Task.Run(() => _source.Unavailable).ConfigureAwait(true);

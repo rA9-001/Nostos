@@ -3,11 +3,18 @@
 > *nóstos* (νόστος) — the homecoming. The Greek word for the journey back, and the root of
 > *nostalgia*.
 
-A Windows gaming optimizer that can prove what it changed, and put all of it back.
+A Windows utility that does the whole job: makes a PC faster, safer, quieter and easier to look after.
 
-Most tools in this category apply folklore alongside real tweaks without distinguishing them,
-"restore defaults" instead of restoring *your* prior values, and leave you no way to find out
-what broke. This one is built the other way around.
+It tells you what each change is worth, writes down what was there before it touches anything,
+and can undo its changes wherever Windows allows it.
+
+| | |
+| --- | --- |
+| **Optimize** | A catalog of tweaks for performance, input lag, network and boot, with ready-made profiles; what starts with Windows; a network check that measures the line and fixes what old tuning tools left behind |
+| **Protect** | A security check of the PC -- antivirus, firewall, encryption, Secure Boot, remote access -- and hardening you can switch on and off |
+| **Gaming** | Per-game graphics settings for every installed game, and NVIDIA driver profiles |
+| **Windows** | Updates installed from one place, a table of what fills your drives, programs removed with what they leave behind, disk space reclaimed, a history of every change |
+| **Overview** | A welcome page that says how the PC is doing, and a system check for what no setting can fix: a monitor at 60 Hz, memory below its rated speed, a card in the wrong slot |
 
 [![build](https://github.com/rA9-001/Nostos/actions/workflows/ci.yml/badge.svg)](https://github.com/rA9-001/Nostos/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/rA9-001/Nostos?sort=semver)](https://github.com/rA9-001/Nostos/releases/latest)
@@ -35,7 +42,8 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 
 - **Every change is captured before it is made.** The prior value goes to an append-only
   journal on disk *before* the machine is touched, so a crash, a bluescreen or a power cut
-  still leaves `nos revert --all` able to undo everything.
+  still leaves `nos revert --all` able to undo every tweak. What cannot be undone -- an
+  installed update, a deleted cache -- says so before you do it.
 - **Every tweak carries an honest evidence rating** — `Measured` or `Plausible` — and every one
   is listed, always. Several are documented as probably doing nothing on your machine, because
   that is the truth.
@@ -43,8 +51,10 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
   only documented Win32 APIs from outside the process, so there is nothing for EAC, BattlEye or
   Vanguard to object to.
 - **Nothing runs while you play.** No process watcher, nothing reacting to a game starting.
-- **Gaming and Windows changes are kept apart.** Turning off the Fax service is a reasonable
-  thing to do and a dishonest thing to sell as a framerate tweak.
+- **It never trades your security for speed.** No tweak turns off Defender, SmartScreen, account
+  control or a processor mitigation, and a test in CI keeps it that way.
+- **Performance, security and Windows changes are kept apart.** Turning off the Fax service is a
+  reasonable thing to do and a dishonest thing to sell as a framerate tweak.
 - **Risky changes take a System Restore point first**, and services move to *Manual* rather than
   Disabled, so anything that turns out to need one still works.
 - **A System check for what no tweak can fix**: a monitor left at 60 Hz, one memory stick,
@@ -58,8 +68,8 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 
 ## Status
 
-Early, but usable end to end. The engine, journal, safety machinery, CLI, a catalog of 84
-tweaks, the LocalSystem service and the desktop app are all done and tested. 1,367 tests, no
+Early, but usable end to end. The engine, journal, safety machinery, CLI, a catalog of 111
+tweaks, the LocalSystem service and the desktop app are all done and tested. 1,628 tests, no
 manual steps in CI.
 
 ## Building
@@ -74,6 +84,10 @@ in [docs/internals.md](docs/internals.md).
 | [internals.md](docs/internals.md) | Install detail, CLI, how a tweak works, layout, roadmap |
 | [architecture.md](docs/architecture.md) | Engine, journal, service, drift reconciliation |
 | [games.md](docs/games.md) | The Games tab: finding games, picking the program, the settings it changes |
+| [security.md](docs/security.md) | The Security page: what it reads, how it judges, and the hardening tweaks |
+| [network.md](docs/network.md) | The Network page: ping, DNS, bufferbloat, and Windows' TCP settings checked against them |
+| [privacy.md](docs/privacy.md) | The Privacy page: who used the camera, microphone and location, and what Windows shares |
+| [app-updates.md](docs/app-updates.md) | Updating programs through winget from the Apps page |
 | [system-check.md](docs/system-check.md) | The System check tab: what it reads, and how it judges |
 | [nvidia-profiles.md](docs/nvidia-profiles.md) | The NVIDIA tab: driver profiles, and how changes to them are undone |
 | [distribution.md](docs/distribution.md) | Code signing, attestation, releases |

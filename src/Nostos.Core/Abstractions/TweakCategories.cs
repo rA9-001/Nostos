@@ -10,8 +10,11 @@ namespace Nostos.Core.Abstractions;
 /// </summary>
 public enum TweakGroup
 {
-    /// <summary>Changes with a mechanism that reaches the game: frames, latency, faults.</summary>
+    /// <summary>Changes with a mechanism that reaches the program in front of you: frames, latency, faults.</summary>
     Gaming,
+
+    /// <summary>Changes that close a way in. Never about speed, and never a protection turned off.</summary>
+    Security,
 
     /// <summary>Changes to Windows itself. Worth doing, but not because of a game.</summary>
     Windows,
@@ -77,6 +80,9 @@ public static class TweakCategories
     public const string Ping = "ping";
     public const string Stability = "stability";
 
+    // Security.
+    public const string Security = "security";
+
     // Windows.
     public const string Interruptions = "interruptions";
     public const string Telemetry = "telemetry";
@@ -140,11 +146,25 @@ public static class TweakCategories
         },
         new()
         {
+            Id = Security,
+            Group = TweakGroup.Security,
+            Keywords =
+            [
+                "security", "hardening", "protection", "malware", "virus", "hacker", "phishing",
+                "smartscreen", "defender", "remote", "password", "usb",
+            ],
+            Name = "Security",
+            Order = 4,
+            Promise = "Closes a way into this PC that most people never use, or turns on a "
+                    + "protection Windows has and leaves off. Costs no speed and gains none.",
+        },
+        new()
+        {
             Id = Interruptions,
             Group = TweakGroup.Windows,
             Keywords = ["popup", "toast", "notification", "overlay", "alt-tab", "focus", "windows update"],
             Name = "Interruptions",
-            Order = 4,
+            Order = 5,
             Promise = "Stops things appearing over what you are doing, stealing focus, or "
                     + "restarting the machine at a moment you did not choose.",
         },
@@ -164,7 +184,7 @@ public static class TweakCategories
                 "advertising", "location", "activity history",
             ],
             Name = "Telemetry & Privacy",
-            Order = 5,
+            Order = 6,
             Promise = "Stops Windows collecting, identifying and uploading what you do. Nothing "
                     + "here is about speed, and none of it is a substitute for the privacy "
                     + "settings Windows already offers.",
@@ -175,7 +195,7 @@ public static class TweakCategories
             Group = TweakGroup.Windows,
             Keywords = ["startup", "boot", "start-up", "login", "sign-in", "prefetch", "superfetch", "indexing"],
             Name = "Startup & Boot",
-            Order = 6,
+            Order = 7,
             Promise = "Shortens the gap between signing in and a machine that is actually ready, "
                     + "by removing work Windows schedules for itself in those first minutes.",
         },
@@ -201,7 +221,7 @@ public static class TweakCategories
                 "smart card", "nfc", "sensors", "xbox", "game pass", "game bar", "gamebar",
             ],
             Name = "Unused Features",
-            Order = 7,
+            Order = 8,
             // The Xbox services live here rather than in a category of their own. They were
             // separated on the argument that they are one decision rather than four, which is
             // true -- and it is equally true of printing, of Bluetooth and of Fax. "Do you use
@@ -221,7 +241,7 @@ public static class TweakCategories
                 "link tracking", "offline files", "backup", "plumbing",
             ],
             Name = "Background Services",
-            Order = 8,
+            Order = 9,
             // The honest home for a service with no user-visible feature attached. Turning off
             // Distributed Link Tracking is a reasonable thing to do and a dishonest thing to
             // sell as a framerate tweak, and this bucket is what lets the catalog offer it
@@ -237,7 +257,7 @@ public static class TweakCategories
             Group = TweakGroup.Windows,
             Keywords = ["disk", "ssd", "hdd", "ntfs", "filesystem", "file system", "storage", "writes"],
             Name = "Disk & Filesystem",
-            Order = 9,
+            Order = 10,
             Promise = "Removes bookkeeping NTFS does on every file operation for the sake of "
                     + "software that is no longer here.",
         },
@@ -253,7 +273,8 @@ public static class TweakCategories
     /// <summary>Heading for a group, as the UI and the CLI both print it.</summary>
     public static string NameOfGroup(TweakGroup group) => group switch
     {
-        TweakGroup.Gaming => "Gaming",
+        TweakGroup.Gaming => "Performance & Gaming",
+        TweakGroup.Security => "Security",
         TweakGroup.Windows => "Windows",
         _ => group.ToString(),
     };
@@ -261,8 +282,9 @@ public static class TweakCategories
     /// <summary>One line saying what the group is for, printed under its heading.</summary>
     public static string DescriptionOfGroup(TweakGroup group) => group switch
     {
-        TweakGroup.Gaming => "Changes with a mechanism that reaches the game.",
-        TweakGroup.Windows => "Changes to Windows itself. Worth doing, but not because of a game.",
+        TweakGroup.Gaming => "Changes with a mechanism that makes programs, and games above all, run better.",
+        TweakGroup.Security => "Changes that make this PC harder to get into.",
+        TweakGroup.Windows => "Changes to how Windows behaves: quieter, leaner, more private.",
         _ => "",
     };
 

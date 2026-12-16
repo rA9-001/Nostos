@@ -242,4 +242,63 @@ public sealed class ProfileViewModelTests : IDisposable
 
         Assert.Equal("ChevronUpIcon", profile.ToggleGlyphKey);
     }
+
+    // --------------------------------------------------------------- what cannot be applied
+
+    private static ProfileViewModel Mixed(bool restApplied)
+    {
+        var catalog = new Dictionary<string, TweakItemViewModel>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["on"] = Row("on", applied: true),
+            ["left"] = Row("left", applied: restApplied),
+            ["fax"] = new(FakeBackend.Tweak("fax", title: "Fax", applicable: false)),
+        };
+
+        return new ProfileViewModel(
+            new ProfileSummary("p", "d", 3, ["on", "left", "fax"]), id => catalog.GetValueOrDefault(id));
+    }
+
+    [Fact]
+    public void What_this_pc_cannot_take_is_said_before_apply_and_not_counted_as_left_to_do()
+    {
+        var profile = Mixed(restApplied: false);
+
+        Assert.Equal("1 of 2 already applied", profile.AppliedText);
+        Assert.Equal("1 not possible on this PC", profile.UnavailableText);
+        Assert.Equal("Apply 1", profile.ApplyLabel);
+
+        var fax = profile.Tweaks[2];
+        Assert.Equal("–", fax.StateGlyph);
+        Assert.Equal("not applicable here", fax.UnavailableReason);
+    }
+
+    [Fact]
+    public void With_everything_possible_on_the_button_no_longer_promises_anything()
+    {
+        var profile = Mixed(restApplied: true);
+
+        Assert.Equal("2 of 2 already applied", profile.AppliedText);
+        Assert.Equal("Apply again", profile.ApplyLabel);
+    }
+
+    [Fact]
+    public void A_refusal_the_card_announced_is_not_reported_again_but_any_other_is()
+    {
+        var profile = Mixed(restApplied: false);
+
+        Assert.True(profile.WasExpected(new ChangeResult("fax", Core.Engine.Outcome.Skipped, "", false)));
+        Assert.False(profile.WasExpected(new ChangeResult("left", Core.Engine.Outcome.Skipped, "", false)));
+        Assert.False(profile.WasExpected(new ChangeResult("fax", Core.Engine.Outcome.Failed, "", false)));
+    }
+
+    [Fact]
+    public void Apply_is_off_when_everything_left_would_be_refused()
+    {
+        var tweak = Row("one");
+        tweak.MachineScopeAvailable = false;
+        var profile = new ProfileViewModel(new ProfileSummary("p", "d", 1, ["one"]), _ => tweak);
+
+        Assert.False(profile.CanApply);
+        Assert.True(profile.HasAdminNote);
+    }
 }

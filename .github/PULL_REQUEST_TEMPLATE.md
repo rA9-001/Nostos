@@ -13,7 +13,7 @@
 - [ ] `docs/tweaks/<id>.md` exists, states the group, the category and the evidence rating
 - [ ] The page has a **Trade-off** section that names something real
 - [ ] The evidence rating is `Measured` only if something was actually measured
-- [ ] It is filed under a Gaming category only if the mechanism reaches the game
+- [ ] It is filed under a Performance & Gaming category only if the mechanism reaches the game
 
 CI checks the first, third and fourth of those. It cannot check the second, which is the one
 that matters most.

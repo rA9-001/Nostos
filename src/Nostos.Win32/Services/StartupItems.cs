@@ -19,6 +19,15 @@ public enum StartupSource
 
     /// <summary>A shortcut in this account's Startup folder.</summary>
     UserStartupFolder,
+
+    /// <summary>A scheduled task that runs when someone signs in.</summary>
+    TaskAtSignIn,
+
+    /// <summary>A scheduled task that runs when Windows starts, before anyone signs in.</summary>
+    TaskAtStart,
+
+    /// <summary>Another program's service, set to start automatically.</summary>
+    Service,
 }
 
 /// <summary>One thing that runs when you sign in.</summary>
@@ -39,7 +48,12 @@ public sealed record StartupItem(
 {
     /// <summary>True when turning this off affects every account, and so needs the service.</summary>
     public bool IsMachineWide =>
-        Source is StartupSource.MachineRun or StartupSource.MachineRun32 or StartupSource.MachineStartupFolder;
+        Source is StartupSource.MachineRun or StartupSource.MachineRun32 or StartupSource.MachineStartupFolder
+            or StartupSource.TaskAtSignIn or StartupSource.TaskAtStart or StartupSource.Service;
+
+    /// <summary>A scheduled task or a service rather than a program in a Run key or the Startup folder.</summary>
+    public bool IsTaskOrService =>
+        Source is StartupSource.TaskAtSignIn or StartupSource.TaskAtStart or StartupSource.Service;
 }
 
 /// <summary>
@@ -65,7 +79,11 @@ public static class StartupItems
 
     // ---------------------------------------------------------------- reading
 
-    public static IReadOnlyList<StartupItem> List()
+    /// <param name="tasksAndServices">
+    /// False to read only the Run keys and Startup folders: a quick registry read with no
+    /// processes to start. Tests that build the window many times over use it.
+    /// </param>
+    public static IReadOnlyList<StartupItem> List(bool tasksAndServices = true)
     {
         var found = new List<StartupItem>();
 
@@ -74,6 +92,11 @@ public static class StartupItems
         found.AddRange(FromRunKey(StartupSource.UserRun));
         found.AddRange(FromFolder(StartupSource.MachineStartupFolder));
         found.AddRange(FromFolder(StartupSource.UserStartupFolder));
+        if (tasksAndServices)
+        {
+            found.AddRange(StartupTasks.List());
+            found.AddRange(StartupServices.List());
+        }
 
         // By name, because that is what the reader is scanning for. Grouping by source first was
         // tried and read worse: somebody looking for Steam does not know or care which of five
@@ -159,6 +182,16 @@ public static class StartupItems
     /// </summary>
     public static void SetEnabled(StartupItem item, bool enabled)
     {
+        switch (item.Source)
+        {
+            case StartupSource.TaskAtSignIn or StartupSource.TaskAtStart:
+                StartupTasks.SetEnabled(item, enabled);
+                return;
+            case StartupSource.Service:
+                StartupServices.SetEnabled(item, enabled);
+                return;
+        }
+
         var approvalName = ApprovalNameOf(item);
 
         using var baseKey = RegistryKey.OpenBaseKey(HiveOf(item.Source), ViewOf(item.Source));
@@ -341,6 +374,9 @@ public static class StartupItems
         StartupSource.UserRun => @"HKCU\...\CurrentVersion\Run",
         StartupSource.MachineStartupFolder => "Startup folder (all users)",
         StartupSource.UserStartupFolder => "Startup folder",
+        StartupSource.TaskAtSignIn => "Scheduled task, at sign-in",
+        StartupSource.TaskAtStart => "Scheduled task, at Windows start",
+        StartupSource.Service => "Service, starts with Windows",
         _ => "",
     };
 }

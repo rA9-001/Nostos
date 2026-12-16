@@ -187,4 +187,101 @@ public sealed class StartupTabTests : IDisposable
         Assert.Contains(
             viewModel.StartupItems.Count.ToString(), viewModel.StartupSummary, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void What_starts_comes_first_and_both_halves_are_by_name()
+    {
+        static StartupEntry Entry(string name, bool enabled)
+            => new("user-run:" + name, name, "UserRun", name, name, enabled, "Run", false);
+
+        var ordered = MainWindowViewModel.StartupOrder(
+            [Entry("Zoom", true), Entry("adobe", false), Entry("Steam", false), Entry("discord", true), Entry("Argus", true)],
+            e => e);
+
+        Assert.Equal(["Argus", "discord", "Zoom", "adobe", "Steam"], ordered.Select(e => e.Name));
+    }
+
+    [Fact]
+    public async Task The_window_shows_them_in_that_order()
+    {
+        var viewModel = new MainWindowViewModel(new FakeBackend());
+        await viewModel.InitialiseAsync();
+
+        Assert.Equal(
+            MainWindowViewModel.StartupOrder(viewModel.StartupItems, i => i.Entry).Select(i => i.Id),
+            viewModel.StartupItems.Select(i => i.Id));
+    }
+
+    // ------------------------------------------------------------ what each entry costs
+
+    private static readonly DateTime SignIn = new(2026, 12, 16, 11, 1, 49, DateTimeKind.Utc);
+
+    private static Nostos.Win32.Services.RunningProgram Running(double secondsAfterSignIn, long megabytes)
+        => new(@"C:\Games\Steam.exe", SignIn.AddSeconds(secondsAfterSignIn), megabytes << 20, 1);
+
+    [Fact]
+    public void A_running_entry_says_when_it_started_and_what_it_holds()
+    {
+        var row = Row(Entry());
+        row.SetRuntime(Running(4.2, 212), SignIn);
+
+        Assert.Equal("Started 4.2 s after sign-in · 212 MB in use now", row.RuntimeText);
+    }
+
+    [Fact]
+    public void Something_opened_by_hand_later_is_not_credited_to_the_start()
+    {
+        var row = Row(Entry());
+        row.SetRuntime(Running(3600, 168), SignIn);
+
+        Assert.Equal("Running · 168 MB in use now", row.RuntimeText);
+        Assert.Null(row.SecondsAfterSignIn);
+    }
+
+    [Fact]
+    public void An_entry_that_is_off_has_no_cost_even_when_its_program_is_running()
+    {
+        var row = Row(Entry(enabled: false));
+        row.SetRuntime(Running(3600, 168), SignIn);
+
+        Assert.False(row.HasRuntime);
+    }
+
+    [Fact]
+    public void A_service_seen_only_by_name_says_what_it_holds_without_a_start_time()
+    {
+        var row = Row(Entry() with { Source = "Service" });
+        row.SetRuntime(new Nostos.Win32.Services.RunningProgram("mullvad-daemon", null, 41L << 20, 1), SignIn);
+
+        Assert.Equal("Running · 41 MB in use now", row.RuntimeText);
+        Assert.Equal(StartupKind.Service, row.Kind);
+    }
+
+    [Fact]
+    public void The_boot_card_adds_up_what_started_after_sign_in()
+    {
+        var steam = Row(Entry());
+        steam.SetRuntime(Running(9.9, 100), SignIn);
+        var off = Row(Entry(id: "user-run:Zoom", name: "Zoom", enabled: false));
+        off.SetRuntime(Running(2, 500), SignIn);
+        var task = Row(Entry(id: "task:\\RTSS", name: "RTSS") with { Source = "TaskAtSignIn" });
+        task.SetRuntime(Running(0.3, 4), SignIn);
+
+        var boots = new Nostos.Win32.Services.BootTimeline(
+        [
+            new(SignIn.AddSeconds(-16.5), SignIn, Nostos.Win32.Services.BootKind.Full),
+            new(SignIn.AddDays(-1), SignIn.AddDays(-1).AddSeconds(10), Nostos.Win32.Services.BootKind.Full),
+            new(SignIn.AddDays(-2), SignIn.AddDays(-2).AddHours(2), Nostos.Win32.Services.BootKind.Full),   // walked away
+        ], 9.079);
+
+        var card = new BootSummaryViewModel();
+        card.Update(boots, [steam, off, task]);
+
+        Assert.Equal("9.1 s", card.FirmwareText);
+        Assert.Equal("16.5 s", card.SignInText);
+        Assert.Equal("2 running", card.ProgramsText);
+        Assert.Equal("104 MB in use; the last started 9.9 s after sign-in.", card.ProgramsDetail);
+        Assert.Equal("Over the last 2 starts: 13.3 s to sign-in on average, 10.0 s at the fastest.", card.AverageText);
+        Assert.False(card.WasFastStartup);
+    }
 }

@@ -52,8 +52,7 @@ public sealed class RegistryTweak : ITweak
         {
             return Task.FromResult(Applicability.No(
                 "notapplicable.policy",
-                $"a Group Policy on this machine ({policy.Describe}) already controls this "
-                + "setting, and Windows will not let anything else change it",
+                $"Already taken care of by a policy on this PC ({policy.Describe}).",
                 policy.Describe));
         }
 

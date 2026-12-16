@@ -20,6 +20,12 @@ internal static partial class NativeMethods
     [LibraryImport("powrprof.dll")]
     internal static partial uint PowerSetActiveScheme(IntPtr userRootPowerKey, in Guid schemeGuid);
 
+    /// <summary>With access flag 16 (ACCESS_SCHEME): the schemes the machine has, one index at a time.</summary>
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerEnumerate(
+        IntPtr rootPowerKey, IntPtr schemeGuid, IntPtr subGroupOfPowerSettingsGuid,
+        uint accessFlags, uint index, out Guid buffer, ref uint bufferSize);
+
     [LibraryImport("powrprof.dll")]
     internal static partial uint PowerDuplicateScheme(
         IntPtr rootPowerKey, in Guid sourceSchemeGuid, ref IntPtr destinationSchemeGuid);
@@ -58,6 +64,18 @@ internal static partial class NativeMethods
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool CloseHandle(IntPtr handle);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true,
+        StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool QueryFullProcessImageName(IntPtr process, uint flags, [Out] char[] buffer, ref uint size);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel, out long user);
+
+    [LibraryImport("shlwapi.dll", EntryPoint = "SHLoadIndirectString", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int SHLoadIndirectString(string source, [Out] char[] buffer, uint size, IntPtr reserved);
 
     /// <summary>PROCESS_INFORMATION_CLASS. Only the member we use is declared.</summary>
     internal enum ProcessInformationClass

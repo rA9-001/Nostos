@@ -6,6 +6,7 @@ using Nostos.Core;
 using Nostos.Core.Abstractions;
 using Nostos.Core.Localization;
 using Nostos.Core.Settings;
+using Nostos.Core.SystemCheck;
 using Nostos.Core.Updates;
 using Nostos.Win32.Updates;
 using Nostos.Core.Engine;
@@ -104,7 +105,11 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         ISystemFactsSource? systemFacts = null,
         ICheckLauncher? checkLauncher = null,
         IUpdateRestart? updateRestart = null,
-        IGameSource? gameSource = null)
+        IGameSource? gameSource = null,
+        IStorageSource? storageSource = null,
+        IAppUpdateSource? appUpdateSource = null,
+        IAppInstallSource? appInstallSource = null,
+        IWindowsAppsSource? windowsAppsSource = null)
     {
         _injectedBackend = backend;
         _restart = updateRestart ?? LiveUpdateRestart.Instance;
@@ -117,7 +122,14 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             Raise(nameof(BusyText));
             Raise(nameof(ActivityTitle));
             Raise(nameof(ActivityDetail));
+            RaiseActivityProgress();
         };
+        GoToActivityCommand = new AsyncCommand(() =>
+        {
+            if (_activity.Page is { } page)
+                SelectedTab = page;
+            return Task.CompletedTask;
+        });
 
         RefreshCommand = new AsyncCommand(RefreshAsync, () => !IsBusy && !_detached);
         InstallUpdateCommand = new AsyncCommand(
@@ -141,6 +153,30 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         ToggleTweakCommand = new AsyncCommand(p => p is TweakItemViewModel tweak
             ? tweak.ShowsAsApplied ? RevertAsync(tweak) : ApplyAsync(tweak)
             : Task.CompletedTask);
+        ToggleUpdateDetailsCommand = new AsyncCommand(p =>
+        {
+            if (p is UpdateSettingViewModel row)
+                row.IsOpen = !row.IsOpen;
+            return Task.CompletedTask;
+        });
+        FoldUpdateGroupCommand = new AsyncCommand(p =>
+        {
+            if (p is UpdateSettingGroup group)
+                group.IsOpen = !group.IsOpen;
+            return Task.CompletedTask;
+        });
+        ShowUpdateTweakCommand = new AsyncCommand(p =>
+        {
+            if (p is UpdateSettingViewModel row)
+                ShowTweak(row.Tweak.Id);
+            return Task.CompletedTask;
+        });
+        UseUpdateModeCommand = new AsyncCommand(p => UseUpdateModeAsync(p as UpdateModeViewModel));
+        ShowUpdateSwitchesCommand = new AsyncCommand(() =>
+        {
+            ShowUpdateSwitches = !ShowUpdateSwitches;
+            return Task.CompletedTask;
+        });
 
         RemoveAppCommand = new AsyncCommand(p =>
             p is AppItemViewModel app ? app.RemoveAsync() : Task.CompletedTask);
@@ -154,7 +190,15 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         CleanItemCommand = new AsyncCommand(p =>
             p is CleanupItemViewModel item ? CleanAsync(item) : Task.CompletedTask);
         CleanAllCommand = new AsyncCommand(CleanEverythingAsync);
-        RefreshAppsCommand = new AsyncCommand(ReloadAppsAsync);
+        RefreshAppsCommand = new AsyncCommand(async () =>
+        {
+            // On the Updates view the reader means the updates, which a re-read of the list
+            // alone left as they were.
+            if (ShowAppUpdates && AppUpdates is { IsUpdating: false })
+                await AppUpdates.CheckCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            await ReloadAppsAsync().ConfigureAwait(true);
+        });
         SortAppsByNameCommand = new AsyncCommand(() =>
         {
             AppsBySize = false;
@@ -189,7 +233,28 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             () => _detached ? null : _backend,
             _injectedBackend is null ? null : NoWindowsUpdates.Instance);
         WindowsUpdates.InstallsMade += () => ReloadJournalAsync();
-        SystemCheck = new SystemCheckViewModel(ShowTweak, systemFacts, checkLauncher);
+        SystemCheck = new SystemCheckViewModel(ShowTweak, systemFacts, checkLauncher) { Activity = _activity };
+        Security = new SystemCheckViewModel(ShowTweak, systemFacts, checkLauncher, page: CheckPage.Security)
+        {
+            Activity = _activity,
+            Page = SecurityTab,
+        };
+        Privacy = new SystemCheckViewModel(ShowTweak, systemFacts, checkLauncher, page: CheckPage.Privacy,
+            applyTweak: ApplyTweakByIdAsync)
+        {
+            Activity = _activity,
+            Page = PrivacyTab,
+        };
+        // Under a test, the facts the test gave, or none: never pings and DNS queries from a test run.
+        Network = new SystemCheckViewModel(ShowTweak,
+            systemFacts ?? (_injectedBackend is null ? new LiveNetworkFacts() : new EmptyFacts()),
+            checkLauncher, page: CheckPage.Network, applyTweak: ApplyTweakByIdAsync)
+        {
+            Activity = _activity,
+            Page = NetworkTab,
+        };
+        WindowsUpdates.Activity = _activity;
+        Nvidia.Activity = _activity;
 
         // Under an injected backend -- a test -- an empty journal, so a test never counts
         // per-game changes from the journal of the machine it happens to run on.
@@ -200,6 +265,74 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             gameSource,
             _injectedBackend is null ? null : _ => Task.FromResult<IReadOnlyCollection<string>>([]));
         Games.ChangesMade += OnGameChangesMadeAsync;
+        Games.Activity = _activity;
+
+        Storage = new StorageViewModel(() => _allApps, () => AppsMeasured, ShowAppInList, storageSource) { Activity = _activity };
+        ShowAppListCommand = new AsyncCommand(() =>
+        {
+            ShowStorage = false;
+            return Task.CompletedTask;
+        });
+        ShowStorageCommand = new AsyncCommand(() =>
+        {
+            ShowStorage = true;
+            return Task.CompletedTask;
+        });
+        ShowAppUpdatesCommand = new AsyncCommand(() =>
+        {
+            ShowAppUpdates = true;
+            return Task.CompletedTask;
+        });
+
+        // Under an injected backend -- a test -- nothing is ever run or written.
+        AppUpdates = new AppUpdatesViewModel(
+            appUpdateSource,
+            name => _allApps.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase))?.Icon
+                    ?? _allApps.FirstOrDefault(a => a.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase)
+                                                    || name.StartsWith(a.Name, StringComparison.OrdinalIgnoreCase))?.Icon,
+            _injectedBackend is null ? RecordAppUpdateAsync : null,
+            _injectedBackend is null ? new FileAppUpdateMemory(Path.Combine(AppPaths.Root, "app-updates-refused.txt")) : null,
+            _injectedBackend is null
+                ? new LiveReinstallGuard(name =>
+                    (_allApps.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase))
+                     ?? _allApps.FirstOrDefault(a => a.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase)))?.App)
+                : null,
+            _injectedBackend is null
+                ? (name, wanted) => _allApps.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)) is { } found
+                    ? Win32Apps.InstalledVersion.AtLeast(found.App, wanted)
+                    : null
+                : null);
+        AppUpdates.Activity = _activity;
+        ShowAppInstallCommand = new AsyncCommand(() =>
+        {
+            ShowAppInstall = true;
+            return Task.CompletedTask;
+        });
+        AppInstall = new AppInstallViewModel(appInstallSource, appUpdateSource,
+            _injectedBackend is null ? RecordAppInstallAsync : null) { Activity = _activity };
+        ShowWindowsAppsCommand = new AsyncCommand(() =>
+        {
+            ShowWindowsApps = true;
+            return Task.CompletedTask;
+        });
+        WindowsApps = new WindowsAppsViewModel(windowsAppsSource,
+            _injectedBackend is null ? RecordWindowsAppAsync : null) { Activity = _activity };
+        WindowsApps.Changed += async () =>
+        {
+            await ReloadJournalAsync().ConfigureAwait(true);
+            await ReloadAppsAsync().ConfigureAwait(true);
+        };
+        AppInstall.InstallsMade += async () =>
+        {
+            await ReloadJournalAsync().ConfigureAwait(true);
+            await ReloadAppsAsync().ConfigureAwait(true);
+        };
+        AppUpdates.UpdatesMade += async () =>
+        {
+            await ReloadJournalAsync().ConfigureAwait(true);
+            await ReloadAppsAsync().ConfigureAwait(true);
+        };
+        Welcome = new WelcomeViewModel(this);
         Settings.Exit += () => ExitRequested?.Invoke();
 
         OpenSettingsCommand = new AsyncCommand(() =>
@@ -248,11 +381,29 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
         foreach (var item in StartupItems)
             item.RefreshText();
+        StartupBoot.RefreshText();
+        ApplyStartupFilter();
 
+        foreach (var group in UpdateGroups)
+            group.RefreshText();
+
+        foreach (var mode in UpdateModes)
+            mode.RefreshText();
+
+        Raise(nameof(UpdateSwitchesLabel));
+        RaiseUpdateSettings();
         Nvidia.RefreshText();
         WindowsUpdates.RefreshText();
         SystemCheck.RefreshText();
+        Security.RefreshText();
+        Privacy.RefreshText();
+        Network.RefreshText();
         Games.RefreshText();
+        Storage.RefreshText();
+        AppUpdates.RefreshText();
+        AppInstall.RefreshText();
+        WindowsApps.RefreshText();
+        Welcome.RefreshText();
 
         foreach (var app in _allApps)
             app.RefreshText();
@@ -330,17 +481,49 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// <summary>The System check tab. See <see cref="SystemCheckViewModel"/>.</summary>
     public SystemCheckViewModel SystemCheck { get; }
 
-    /// <summary>The System check tab's position, first: it is where somebody new should start.</summary>
-    public const int SystemCheckTab = 0;
+    /// <summary>The Security page: the same kind of page, over <see cref="SecurityChecks"/>.</summary>
+    public SystemCheckViewModel Security { get; }
 
-    /// <summary>The Tweaks tab's position, for a check that points at a tweak.</summary>
-    public const int TweaksTab = 1;
+    /// <summary>The Privacy page: who used the camera, microphone and location, and what Windows shares.</summary>
+    public SystemCheckViewModel Privacy { get; }
 
-    /// <summary>The Games tab's position, right after Tweaks.</summary>
-    public const int GamesTab = 2;
+    /// <summary>The Network page: the line measured, and Windows' TCP and DNS settings judged against it.</summary>
+    public SystemCheckViewModel Network { get; }
 
-    /// <summary>The NVIDIA tab's position, for a game that opens its driver profile there.</summary>
-    public const int NvidiaTab = 5;
+    /// <summary>Facts with nothing in them, for a test that gave none.</summary>
+    private sealed class EmptyFacts : ISystemFactsSource
+    {
+        public Task<SystemFacts> ReadAsync(CancellationToken cancel) => Task.FromResult(new SystemFacts());
+    }
+
+    /// <summary>
+    /// Applies one tweak by id, for a check page's "Turn off": the same path as the Tweaks tab, so
+    /// it is journalled and History can undo it.
+    /// </summary>
+    private Task ApplyTweakByIdAsync(string id)
+        => Tweaks.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.Ordinal)) is { } tweak
+            ? ApplyAsync(tweak)
+            : Task.CompletedTask;
+
+    /// <summary>The first page. See <see cref="WelcomeViewModel"/>.</summary>
+    public WelcomeViewModel Welcome { get; }
+
+    // Where each page is in the sidebar, for everything that sends the reader to one. A test holds
+    // these to the order the pages have in MainWindow.axaml.
+    public const int WelcomeTab = 0;
+    public const int SystemCheckTab = 1;
+    public const int TweaksTab = 2;
+    public const int ProfilesTab = 3;
+    public const int StartupTab = 4;
+    public const int NetworkTab = 5;
+    public const int SecurityTab = 6;
+    public const int PrivacyTab = 7;
+    public const int GamesTab = 8;
+    public const int NvidiaTab = 9;
+    public const int UpdatesTab = 10;
+    public const int AppsTab = 11;
+    public const int CleanupTab = 12;
+    public const int HistoryTab = 13;
 
     /// <summary>The Games tab. See <see cref="GamesViewModel"/>.</summary>
     public GamesViewModel Games { get; }
@@ -356,7 +539,11 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     public int SelectedTab
     {
         get;
-        set => SetField(ref field, value);
+        set
+        {
+            if (SetField(ref field, value))
+                Raise(nameof(CanGoToActivity));
+        }
     }
 
     /// <summary>
@@ -425,6 +612,8 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
                 foreach (var entry in StartupItems)
                     entry.MachineScopeAvailable = value;
+
+                RaiseUpdateSettings();
             }
         }
     }
@@ -526,6 +715,8 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
                 return;
 
             Raise(nameof(IsWorking));
+            RaiseActivityProgress();
+            Raise(nameof(CanUseUpdateMode));
             RefreshCommand.RaiseCanExecuteChanged();
             RevertAllCommand.RaiseCanExecuteChanged();
             EnableServiceCommand.RaiseCanExecuteChanged();
@@ -550,6 +741,31 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// </summary>
     public bool IsWorking => _activity.IsVisible;
 
+    /// <summary>The panel's bar fills when the work can say how far it has got, and only says "working" when not.</summary>
+    public bool ActivityIndeterminate => IsWorking && _activity.Fraction is null;
+
+    public double ActivityFraction => _activity.Fraction ?? 0;
+
+    public bool HasActivityPercent => IsWorking && _activity.Fraction is not null;
+
+    public string ActivityPercentText => _activity.Fraction is { } f
+        ? f.ToString("P0", System.Globalization.CultureInfo.CurrentCulture)
+        : "";
+
+    /// <summary>Offered while the work runs on a page other than the one on screen.</summary>
+    public bool CanGoToActivity => IsWorking && _activity.Page is { } page && page != SelectedTab;
+
+    public AsyncCommand GoToActivityCommand { get; }
+
+    private void RaiseActivityProgress()
+    {
+        Raise(nameof(ActivityIndeterminate));
+        Raise(nameof(ActivityFraction));
+        Raise(nameof(HasActivityPercent));
+        Raise(nameof(ActivityPercentText));
+        Raise(nameof(CanGoToActivity));
+    }
+
     /// <summary>The activity panel's headline: what is happening, or what last happened.</summary>
     public string ActivityTitle => _activity.IsVisible
         ? _activity.Caption ?? Strings.Get("activity.working")
@@ -566,7 +782,12 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         get
         {
             if (_activity.IsVisible)
-                return Strings.Get("activity.saved.first");
+            {
+                // What it is doing now, and whether anything else is running alongside.
+                var step = _activity.Step
+                           ?? Strings.Get(_activity.Page is null ? "activity.saved.first" : "activity.working.detail");
+                return _activity.Others > 0 ? $"{step}  ·  {Strings.Format("activity.others", _activity.Others)}" : step;
+            }
 
             if (!string.IsNullOrWhiteSpace(StatusDetail))
                 return StatusDetail;
@@ -774,6 +995,140 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// </summary>
     public ObservableCollection<TweakItemViewModel> UpdateTweaks { get; } = [];
 
+    /// <summary>
+    /// The same rows as the page shows them: what suits nearly everybody first, what is a matter of
+    /// taste next, and what can do harm folded away. See <see cref="UpdateSettingViewModel"/>.
+    /// </summary>
+    public IReadOnlyList<UpdateSettingGroup> UpdateGroups { get; } =
+        [.. Enum.GetValues<UpdateSettingLevel>().Select(level => new UpdateSettingGroup(level))];
+
+    public AsyncCommand ToggleUpdateDetailsCommand { get; }
+    public AsyncCommand FoldUpdateGroupCommand { get; }
+    public AsyncCommand ShowUpdateTweakCommand { get; }
+
+    /// <summary>The cards: Windows' own way, the recommended way, and the monthly security updates with little else.</summary>
+    public IReadOnlyList<UpdateModeViewModel> UpdateModes { get; } =
+        [.. Enum.GetValues<UpdateMode>().Select(mode => new UpdateModeViewModel(mode))];
+
+    /// <summary>Sets the page to one of the cards, given as the parameter.</summary>
+    public AsyncCommand UseUpdateModeCommand { get; }
+
+    public AsyncCommand ShowUpdateSwitchesCommand { get; }
+
+    /// <summary>
+    /// What the cards cannot show: that the PC matches none of them, or that switches no card
+    /// covers are on as well. Empty when the marked card is the whole answer.
+    /// </summary>
+    public string UpdateModeNote
+    {
+        get
+        {
+            if (UpdateTweaks.Count == 0)
+                return "";
+
+            if (!UpdateModes.Any(m => m.IsCurrent))
+                return Strings.Get("updates.mode.custom");
+
+            var extra = UpdateTweaks.Count(t =>
+                t.ShowsAsApplied && UpdateModeViewModel.Wants(UpdateMode.Recommended, t.Id) is null);
+            return extra > 0 ? Strings.Format("updates.mode.extra", extra) : "";
+        }
+    }
+
+    public bool HasUpdateModeNote => UpdateModeNote.Length > 0;
+
+    /// <summary>The single switches, folded away until somebody wants to choose for themselves.</summary>
+    public bool ShowUpdateSwitches
+    {
+        get;
+        private set
+        {
+            if (SetField(ref field, value))
+                Raise(nameof(UpdateSwitchesLabel));
+        }
+    }
+
+    public string UpdateSwitchesLabel => Strings.Get(ShowUpdateSwitches ? "updates.fold.hide" : "updates.switches.show");
+
+    public bool CanUseUpdateMode => !UpdatesNeedAdmin && !IsBusy;
+
+    /// <summary>
+    /// Said once above the list. Every switch on the page needs the same rights, so a note on each
+    /// row was the same sentence ten times over.
+    /// </summary>
+    public bool UpdatesNeedAdmin => UpdateTweaks.Any(t => t.NeedsAdmin);
+
+    public string UpdatesAdminNote => Strings.Get("updates.needsadmin");
+
+    /// <summary>
+    /// Turns on what the mode has on and undoes what it has off, touching nothing already right.
+    ///
+    /// Undoing needs the value from before, and Nostos only has that for what it turned on itself.
+    /// A switch something else turned on therefore stays on, and the summary says so: the card the
+    /// reader pressed will not be the one marked, and that needs a reason next to it.
+    /// </summary>
+    private async Task UseUpdateModeAsync(UpdateModeViewModel? card)
+    {
+        if (card is null || !card.IsAvailable || _backend is null || !CanUseUpdateMode)
+            return;
+
+        IsBusy = true;
+        var activity = _activity.Begin(Strings.Format("activity.applying", card.Title));
+        try
+        {
+            var results = new List<ChangeResult>();
+            foreach (var tweak in UpdateTweaks.Where(t => t.IsApplicable).ToList())
+            {
+                if (UpdateModeViewModel.Wants(card.Mode, tweak.Id) is not { } wanted
+                    || wanted == tweak.IsApplied)
+                {
+                    continue;
+                }
+
+                results.AddRange(wanted
+                    ? await _backend.ApplyAsync(tweak.Id, tweak.SelectedOptions, ct: _shutdown.Token)
+                    : await _backend.RevertAsync(tweak.Id, _shutdown.Token));
+            }
+
+            var kept = results.Count(r => r.Outcome == Outcome.NothingToRevert);
+            var failed = results.Any(r => r.Outcome is Outcome.Failed or Outcome.RolledBack or Outcome.Unverified);
+            Report(() => kept > 0 && !failed
+                ? new ChangeSummary(
+                    Strings.Format("updates.mode.kept", kept), Strings.Get("updates.mode.kept.detail"), IsProblem: false)
+                : ChangeSummary.ForMany(results, card.Title));
+
+            await ReloadAsync();
+        }
+        catch (Exception e)
+        {
+            SetStatus(e.Message, isError: true);
+        }
+        finally
+        {
+            IsBusy = false;
+            await activity.DisposeAsync();
+        }
+    }
+
+    private void RaiseUpdateSettings()
+    {
+        Raise(nameof(UpdateSummary));
+
+        // One card at most: the first that fits, where too little applies here to tell them apart.
+        var found = false;
+        foreach (var mode in UpdateModes)
+        {
+            mode.Update(UpdateTweaks, found);
+            found |= mode.IsCurrent;
+        }
+
+        Raise(nameof(UpdateModeNote));
+        Raise(nameof(HasUpdateModeNote));
+        Raise(nameof(CanUseUpdateMode));
+        Raise(nameof(UpdatesNeedAdmin));
+        Raise(nameof(UpdatesAdminNote));
+    }
+
     /// <summary>The tag that puts a tweak on the Windows Update tab.</summary>
     public const string UpdateTag = "windows-update";
 
@@ -829,6 +1184,189 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     public AsyncCommand RefreshAppsCommand { get; }
     public AsyncCommand SortAppsByNameCommand { get; }
     public AsyncCommand SortAppsBySizeCommand { get; }
+    public AsyncCommand ShowAppListCommand { get; }
+    public AsyncCommand ShowStorageCommand { get; }
+    public AsyncCommand ShowAppUpdatesCommand { get; }
+    public AsyncCommand ShowAppInstallCommand { get; }
+    public AsyncCommand ShowWindowsAppsCommand { get; }
+
+    /// <summary>The Windows apps view of the Apps page. See <see cref="WindowsAppsViewModel"/>.</summary>
+    public WindowsAppsViewModel WindowsApps { get; }
+
+    /// <summary>Microsoft's own apps rather than the other views.</summary>
+    public bool ShowWindowsApps
+    {
+        get;
+        set
+        {
+            if (!SetField(ref field, value))
+                return;
+
+            if (value)
+            {
+                ShowStorage = false;
+                ShowAppUpdates = false;
+                ShowAppInstall = false;
+                WindowsApps.Load();
+            }
+
+            Raise(nameof(ShowAppList));
+        }
+    }
+
+    /// <summary>The Install view of the Apps page. See <see cref="AppInstallViewModel"/>.</summary>
+    public AppInstallViewModel AppInstall { get; }
+
+    /// <summary>Install rather than the list, Storage or Updates.</summary>
+    public bool ShowAppInstall
+    {
+        get;
+        set
+        {
+            if (!SetField(ref field, value))
+                return;
+
+            if (value)
+            {
+                ShowStorage = false;
+                ShowAppUpdates = false;
+                ShowWindowsApps = false;
+                _ = AppInstall.LoadAsync();
+            }
+
+            Raise(nameof(ShowAppList));
+        }
+    }
+
+    /// <summary>The Updates view of the Apps page. See <see cref="AppUpdatesViewModel"/>.</summary>
+    public AppUpdatesViewModel AppUpdates { get; }
+
+    /// <summary>Updates rather than the list or Storage.</summary>
+    public bool ShowAppUpdates
+    {
+        get;
+        set
+        {
+            if (!SetField(ref field, value))
+                return;
+
+            if (value)
+            {
+                ShowStorage = false;
+                ShowAppInstall = false;
+                ShowWindowsApps = false;
+            }
+
+            Raise(nameof(ShowAppList));
+        }
+    }
+
+    /// <summary>The Storage view of the Apps page.</summary>
+    public StorageViewModel Storage { get; }
+
+    private bool _storageWanted = true;
+
+    /// <summary>Storage rather than the list. Measured the first time it is shown, and after a refresh.</summary>
+    public bool ShowStorage
+    {
+        get;
+        set
+        {
+            if (!SetField(ref field, value))
+                return;
+
+            if (value)
+            {
+                ShowAppUpdates = false;
+                ShowAppInstall = false;
+                ShowWindowsApps = false;
+            }
+
+            Raise(nameof(ShowAppList));
+            if (value && _storageWanted)
+                LoadStorage();
+        }
+    }
+
+    public bool ShowAppList => !ShowStorage && !ShowAppUpdates && !ShowAppInstall && !ShowWindowsApps;
+
+    /// <summary>The last measuring of the Storage view, for a test to wait on.</summary>
+    public Task StorageLoaded { get; private set; } = Task.CompletedTask;
+
+    private void LoadStorage()
+    {
+        _storageWanted = false;
+        StorageLoaded = Storage.LoadAsync();
+    }
+
+    /// <summary>
+    /// Writes an update into History, as removing a program does. Tried a few times, because the
+    /// service may be writing to the same file at that moment.
+    /// </summary>
+    private static async Task RecordAppUpdateAsync(AppUpdateRow row, Win32Apps.AppUpdateResult result)
+    {
+        var journal = new Core.Journal.JsonlJournal(AppPaths.JournalPath);
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await Core.Journal.AppUpdateJournal.RecordAsync(
+                    journal, row.Id, row.Name, row.ToVersion, result.Succeeded,
+                    result.Succeeded ? null : row.FailureText).ConfigureAwait(false);
+                return;
+            }
+            catch (IOException) when (attempt < 4)
+            {
+                await Task.Delay(150).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task RecordWindowsAppAsync(WindowsAppRow row, bool removed, bool succeeded)
+    {
+        var journal = new Core.Journal.JsonlJournal(AppPaths.JournalPath);
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await Core.Journal.AppUpdateJournal.RecordAsync(
+                    journal, row.Info.Package, row.Name, "", succeeded, succeeded ? null : row.Problem,
+                    origin: removed ? Core.Journal.AppUpdateJournal.RemovedOrigin : Core.Journal.AppUpdateJournal.RestoredOrigin)
+                    .ConfigureAwait(false);
+                return;
+            }
+            catch (IOException) when (attempt < 4)
+            {
+                await Task.Delay(150).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task RecordAppInstallAsync(InstallRow row, bool succeeded)
+    {
+        var journal = new Core.Journal.JsonlJournal(AppPaths.JournalPath);
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await Core.Journal.AppUpdateJournal.RecordAsync(
+                    journal, row.Id, row.Name, "", succeeded, succeeded ? null : row.FailureText, installed: true).ConfigureAwait(false);
+                return;
+            }
+            catch (IOException) when (attempt < 4)
+            {
+                await Task.Delay(150).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>From the map to the list, at one program.</summary>
+    private void ShowAppInList(AppItemViewModel app)
+    {
+        AppsBySize = true;
+        AppSearch = app.Name;
+        ShowStorage = false;
+    }
 
     private string _appSearch = "";
     private bool _appsActive;
@@ -924,8 +1462,12 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// walked the list being rebuilt underneath it. So the pool builds a plain list and this
     /// method, back on the UI thread, is the only thing that touches what is bound.</para>
     /// </summary>
-    private async Task ReloadAppsAsync()
+    /// <param name="announce">False during startup, which says "Reading your PC" for all of it.</param>
+    private async Task ReloadAppsAsync(bool announce = true)
     {
+        await using var reading = announce
+            ? _activity.Begin(Strings.Get("apps.activity.reading"), page: AppsTab, holdsRefresh: false)
+            : default(ActivityTracker.Scope?);
         var read = await Task.Run(
             () => Win32Apps.InstalledApps.List()
                 .Select(app => (App: app, Icon: AppItemViewModel.ReadIcon(app), Location: Win32Apps.AppFolder.Locate(app)))
@@ -940,6 +1482,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         _measureWanted = true;
         if (_appsActive)
             MeasureApps();
+
+        _storageWanted = true;
+        if (ShowStorage)
+            LoadStorage();
     }
 
     /// <summary>
@@ -962,6 +1508,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         var folders = rows.Select(a => a.Location!.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         foreach (var row in rows)
             row.BeginMeasuring();
+
+        // Shown in the panel with a count, because on a full disk this is minutes of work.
+        var measuring = _activity.Begin(Strings.Get("apps.activity.measuring"), page: AppsTab, holdsRefresh: false);
+        var measured = 0;
 
         AppsMeasured = Task.Factory.StartNew(() =>
         {
@@ -996,10 +1546,14 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
                 // the UI thread by Raise already, and only the list itself has to be touched there.
                 row.SetMeasured(size);
                 Raise(nameof(AppsSummary));
+
+                var count = ++measured;
+                OnUi(() => measuring.Report(count, rows.Count, Strings.Format("apps.activity.measuring.step", count, rows.Count, row.Name)));
             }
 
             OnUi(() =>
             {
+                _ = measuring.DisposeAsync();
                 // Re-sorted once at the end rather than as each number lands, so the list does
                 // not reshuffle under somebody reading it.
                 if (!cancel.IsCancellationRequested && _appsBySize)
@@ -1146,10 +1700,13 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// </summary>
     private async Task ReloadCleanupAsync()
     {
-        if (_backend is null)
+        // One at a time. A scan is started by opening the tab as well as by the button, and on a
+        // full Temp folder the second used to begin on top of the first and slow both down.
+        if (_backend is null || IsScanningCleanup)
             return;
 
         IsScanningCleanup = true;
+        await using var activity = _activity.Begin(Strings.Get("clean.activity.scan"), page: CleanupTab, holdsRefresh: false);
         try
         {
             var findings = await _backend.ScanCleanupAsync(_shutdown.Token).ConfigureAwait(true);
@@ -1188,7 +1745,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     }
 
     /// <summary>Empties one place and says what it got.</summary>
-    private async Task CleanAsync(CleanupItemViewModel item)
+    private async Task CleanAsync(CleanupItemViewModel item, (int Index, int Total)? batch = null)
     {
         if (_backend is null)
             return;
@@ -1211,11 +1768,28 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
         item.State = CleanupRowState.Working;
 
-        var activity = _activity.Begin(Strings.Format("clean.activity", item.Name));
+        var activity = _activity.Begin(
+            batch is { } of ? Strings.Format("clean.activity.of", item.Name, of.Index, of.Total) : Strings.Format("clean.activity", item.Name),
+            page: CleanupTab);
+        if (batch is { } counted)
+            activity.Report(counted.Index - 1, counted.Total, null);
+
+        // Each file as it goes, a few times a second: the line under the headline is then what
+        // is being deleted, not a promise that something is.
+        var lastShown = DateTime.MinValue;
         try
         {
             var result = await _backend
-                .CleanAsync(item.Id, null, _shutdown.Token)
+                .CleanAsync(item.Id, file =>
+                {
+                    if ((DateTime.UtcNow - lastShown).TotalMilliseconds >= 120)
+                    {
+                        lastShown = DateTime.UtcNow;
+                        OnUi(() => activity.Step(Strings.Format("clean.activity.file", file)));
+                    }
+
+                    return Task.CompletedTask;
+                }, _shutdown.Token)
                 .ConfigureAwait(true);
 
             item.Describe(result);
@@ -1250,10 +1824,11 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// </summary>
     private async Task CleanEverythingAsync()
     {
-        foreach (var item in Cleanup.Where(c => c.CanClean).ToList())
+        var items = Cleanup.Where(c => c.CanClean).ToList();
+        for (var i = 0; i < items.Count; i++)
         {
             _shutdown.Token.ThrowIfCancellationRequested();
-            await CleanAsync(item).ConfigureAwait(true);
+            await CleanAsync(items[i], (i + 1, items.Count)).ConfigureAwait(true);
         }
 
         // The rows this could not take are marked rather than passed over in silence. "Clean
@@ -1469,6 +2044,25 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         "startup.summary", StartupItems.Count(i => i.IsEnabled), StartupItems.Count);
 
     /// <summary>
+    /// What starts with the PC first, then what does not, each by name. The question the page is
+    /// opened with is "what is running", and the answer should not be scattered through the list.
+    /// </summary>
+    public static IEnumerable<T> StartupOrder<T>(IEnumerable<T> items, Func<T, StartupEntry> entry) => items
+        .OrderByDescending(i => entry(i).IsEnabled)
+        .ThenBy(i => entry(i).Name, StringComparer.CurrentCultureIgnoreCase)
+        .ThenBy(i => entry(i).Id, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Moves a row that has just been switched to where it now belongs, leaving the rest alone.</summary>
+    private void PlaceStartupItem(StartupItemViewModel item)
+    {
+        var from = StartupItems.IndexOf(item);
+        var to = StartupOrder(StartupItems, i => i.Entry).ToList().IndexOf(item);
+
+        if (from >= 0 && from != to)
+            StartupItems.Move(from, to);
+    }
+
+    /// <summary>
     /// Rebuilds the startup list, doing the reading and the icons off the UI thread.
     ///
     /// It used to be synchronous on the grounds that five registry keys are not worth an await.
@@ -1481,24 +2075,95 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     {
         var machineScope = _canApplyMachineScope;
 
-        var read = await Task.Run(
-            () => Win32Startup.List().ToWire()
-                .Select(entry => (Entry: entry, Icon: StartupItemViewModel.ReadIcon(entry.ExecutablePath)))
-                .ToList(),
+        // A window built for a test reads what the old list read and nothing that starts a
+        // process: the parsers have tests of their own, and hundreds of windows each asking Task
+        // Scheduler and the event log took the suite from twenty seconds to two minutes.
+        var live = _injectedBackend is null;
+        var (read, boot) = await Task.Run(
+            () =>
+            {
+                var running = live ? RunningPrograms.Snapshot() : RunningSnapshot.Empty;
+                var rows = Win32Startup.List(tasksAndServices: live)
+                    .Select(item => (
+                        Entry: item.ToWire(),
+                        Icon: StartupItemViewModel.ReadIcon(item.ExecutablePath),
+                        Running: running.Find(ProgramOf(item))))
+                    .ToList();
+                return (rows, live ? BootTimes.Read() : new BootTimeline([], null));
+            },
             _shutdown.Token).ConfigureAwait(true);
 
         StartupError = null;
         StartupItems.Clear();
 
-        foreach (var (entry, icon) in read)
+        foreach (var (entry, icon, running) in StartupOrder(read, r => r.Entry))
         {
-            StartupItems.Add(new StartupItemViewModel(entry, ToggleStartupAsync, icon)
+            var row = new StartupItemViewModel(entry, ToggleStartupAsync, icon)
             {
                 MachineScopeAvailable = machineScope,
-            });
+            };
+            row.SetRuntime(running, boot.Last?.SignInUtc);
+            StartupItems.Add(row);
         }
 
+        _bootTimeline = boot;
+        ApplyStartupFilter();
+        StartupBoot.Update(boot, StartupItems);
         Raise(nameof(StartupSummary));
+    }
+
+    private BootTimeline _bootTimeline = new([], null);
+
+    /// <summary>The program an entry starts: a shortcut's target, otherwise the resolved command.</summary>
+    private static string? ProgramOf(StartupItem item)
+        => item.Source is StartupSource.UserStartupFolder or StartupSource.MachineStartupFolder
+            ? ShortcutTarget.Read(item.Command)
+            : item.ExecutablePath;
+
+    /// <summary>The card above the list: how the last start of Windows went.</summary>
+    public BootSummaryViewModel StartupBoot { get; } = new();
+
+    /// <summary>Which kind of entry the list shows.</summary>
+    public StartupKind StartupFilter
+    {
+        get;
+        set
+        {
+            if (SetField(ref field, value))
+                ApplyStartupFilter();
+        }
+    } = StartupKind.All;
+
+    public AsyncCommand StartupFilterCommand => field ??= new AsyncCommand(p =>
+    {
+        if (p is string name && Enum.TryParse<StartupKind>(name, out var kind))
+            StartupFilter = kind;
+        return Task.CompletedTask;
+    });
+
+    public bool StartupFilterAll => StartupFilter == StartupKind.All;
+    public bool StartupFilterPrograms => StartupFilter == StartupKind.Program;
+    public bool StartupFilterTasks => StartupFilter == StartupKind.Task;
+    public bool StartupFilterServices => StartupFilter == StartupKind.Service;
+
+    public string StartupFilterAllText => Strings.Format("startup.filter.all", StartupItems.Count);
+    public string StartupFilterProgramsText => Strings.Format("startup.filter.programs", StartupItems.Count(i => i.Kind == StartupKind.Program));
+    public string StartupFilterTasksText => Strings.Format("startup.filter.tasks", StartupItems.Count(i => i.Kind == StartupKind.Task));
+    public string StartupFilterServicesText => Strings.Format("startup.filter.services", StartupItems.Count(i => i.Kind == StartupKind.Service));
+
+    private void ApplyStartupFilter()
+    {
+        foreach (var item in StartupItems)
+            item.IsShown = StartupFilter == StartupKind.All || item.Kind == StartupFilter;
+
+        Raise(nameof(StartupFilterAll));
+        Raise(nameof(StartupFilterPrograms));
+        Raise(nameof(StartupFilterTasks));
+        Raise(nameof(StartupFilterServices));
+        Raise(nameof(StartupFilterAllText));
+        Raise(nameof(StartupFilterProgramsText));
+        Raise(nameof(StartupFilterTasksText));
+        Raise(nameof(StartupFilterServicesText));
     }
 
     /// <summary>
@@ -1545,13 +2210,21 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
         // Re-read whether or not the write reported success: a refusal and a success that did
         // not stick look identical from here, and both have to leave the row telling the truth.
-        var live = Win32Startup.List()
-            .FirstOrDefault(i => string.Equals(i.Id, item.Id, StringComparison.OrdinalIgnoreCase));
+        // Off the UI thread: the list now includes scheduled tasks, which is a process to ask.
+        var everything = _injectedBackend is null;
+        var now = await Task.Run(() => Win32Startup.List(everything)
+            .FirstOrDefault(i => string.Equals(i.Id, item.Id, StringComparison.OrdinalIgnoreCase))).ConfigureAwait(true);
 
-        if (live is not null)
-            item.Update(live.ToWire());
+        if (now is not null)
+        {
+            item.Update(now.ToWire());
+            PlaceStartupItem(item);
+            StartupBoot.Update(_bootTimeline, StartupItems);
+        }
         else
+        {
             StartupItems.Remove(item);
+        }
 
         Raise(nameof(StartupSummary));
 
@@ -1674,7 +2347,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             // thread and the part that costs microseconds.
             var catalog = ReloadAsync();
             var startup = ReloadStartupAsync();
-            var apps = ReloadAppsAsync();
+            var apps = ReloadAppsAsync(announce: false);
 
             // Only the catalog is waited for, because the catalog is the tab in front of the
             // reader. The other two fill tabs nobody is looking at yet; holding the window's
@@ -1813,10 +2486,12 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         var existing = _allTweaks.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
         var rebuilt = new List<TweakItemViewModel>(statuses.Count);
 
+        var changed = false;
         foreach (var status in statuses)
         {
             if (existing.TryGetValue(status.Tweak.Id, out var item))
             {
+                changed |= !TweakItemViewModel.SameState(item.Status, status);
                 item.Status = status;
                 rebuilt.Add(item);
             }
@@ -1837,6 +2512,14 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         SyncCategories();
         SyncUpdateTweaks();
         ApplyFilter();
+
+        // The profile cards count the same tweaks, so they follow a change whoever made it, the
+        // background refresh included. Only on a change: an open card rebuilds its list for this.
+        if (changed)
+        {
+            foreach (var card in Profiles.Where(p => !p.IsApplying))
+                card.Invalidate();
+        }
 
         // Driver changes are not in the catalog, so the status read above cannot see them. They
         // are counted from the journal, and only when the journal is being read anyway: the
@@ -2010,7 +2693,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
                 UpdateTweaks.Insert(i, wanted[i]);
         }
 
-        Raise(nameof(UpdateSummary));
+        foreach (var group in UpdateGroups)
+            group.Sync(UpdateTweaks);
+
+        RaiseUpdateSettings();
     }
 
     private void SyncCategories()
@@ -2619,7 +3305,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
                 },
                 _shutdown.Token);
 
-            Report(ChangeSummary.ForMany(results, Strings.Format("activity.preset.named", card.Name)));
+            // Without the refusals the card had listed beforehand: repeating them here read as
+            // something having gone wrong.
+            var told = results.Where(r => !card.WasExpected(r)).ToList();
+            Report(ChangeSummary.ForMany(told, Strings.Format("activity.preset.named", card.Name)));
 
             await ReloadAsync();
         }
@@ -2630,6 +3319,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         finally
         {
             card.EndRun();
+
+            // The refresh above passes over a card that is mid-run, which this one still was, so
+            // without this it went on showing the counts from before it was applied.
+            card.Invalidate();
             IsBusy = false;
             await activity.DisposeAsync();
         }
@@ -2676,6 +3369,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     {
         Strings.LanguageChanged -= OnLanguageChanged;
         _shutdown.Cancel();
+        Storage.Stop();
 
         // The live loop observes the same token, so cancelling is enough to end it. It is not
         // waited on: it can be parked inside a backend read, and blocking the shutdown path on

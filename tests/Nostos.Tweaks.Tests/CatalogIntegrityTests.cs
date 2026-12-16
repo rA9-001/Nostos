@@ -260,6 +260,30 @@ public sealed class CatalogIntegrityTests
             $"docs/tweaks/{id}.md does not declare **Group:** {TweakCategories.NameOfGroup(group)}.");
     }
 
+    /// <summary>
+    /// The catalog turns protections on, never off. Tools like this one commonly disable
+    /// Defender, SmartScreen, account control or mitigations "for performance"; this one does
+    /// not, and a tweak that touched those keys would have to argue with this test first.
+    /// </summary>
+    [Fact]
+    public void No_tweak_switches_a_protection_off()
+    {
+        string[] forbidden =
+        [
+            "DisableAntiSpyware", "DisableRealtimeMonitoring", "EnableLUA", "ConsentPromptBehaviorAdmin",
+            "FeatureSettingsOverride", "HypervisorEnforcedCodeIntegrity", "EnableVirtualizationBasedSecurity",
+            "DisableNXShowUI", "MoveImages",
+        ];
+
+        foreach (var value in RegistryTweakCatalog.LoadEmbedded().SelectMany(d => d.AllReachableValues.Select(v => (d.Id, Value: v))))
+        {
+            Assert.DoesNotContain(forbidden, f => value.Value.Name.Equals(f, StringComparison.OrdinalIgnoreCase)
+                                                  || value.Value.Key.Contains(f, StringComparison.OrdinalIgnoreCase));
+            if (value.Value.Name is "EnableSmartScreen" or "PUAProtection" or "RunAsPPL")
+                Assert.NotEqual("0", value.Value.Value);
+        }
+    }
+
     [Fact]
     public void Category_ids_are_lowercase_slugs_and_unique()
     {

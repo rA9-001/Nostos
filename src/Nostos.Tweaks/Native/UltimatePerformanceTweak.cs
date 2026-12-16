@@ -38,13 +38,21 @@ public sealed class UltimatePerformanceTweak : ITweak
                 "regression. Pass allowOnBattery=true if you want it anyway."));
         }
 
+        if (PowerSchemes.CopiesOf(PowerSchemes.UltimatePerformance).Count == 0
+            && !PowerSchemes.HasTemplate(PowerSchemes.UltimatePerformance))
+        {
+            return Task.FromResult(Applicability.No(
+                "notapplicable.ultimatemissing",
+                "this Windows does not include the Ultimate Performance power plan"));
+        }
+
         return Task.FromResult(Applicability.Applicable);
     }
 
     public Task<TweakState> ReadAsync(TweakContext context, CancellationToken ct = default)
     {
         var active = PowerSchemes.GetActive();
-        var isApplied = active == PowerSchemes.UltimatePerformance;
+        var isApplied = IsUltimate(active);
         return Task.FromResult(new TweakState(
             isApplied, $"active scheme = {PowerSchemes.GetFriendlyName(active)} ({active})"));
     }
@@ -56,9 +64,10 @@ public sealed class UltimatePerformanceTweak : ITweak
         {
             ["priorScheme"] = active.ToString(),
             ["priorSchemeName"] = PowerSchemes.GetFriendlyName(active),
-            // Records whether the scheme already existed, so revert only deletes a scheme we
-            // ourselves unhid and never one the user made.
-            ["schemeExistedBefore"] = PowerSchemes.Exists(PowerSchemes.UltimatePerformance),
+            // The copies that were already there, so revert only deletes the one this made and
+            // never one the user did.
+            ["copiesBefore"] = new JsonArray(
+                [.. PowerSchemes.CopiesOf(PowerSchemes.UltimatePerformance).Select(g => JsonValue.Create(g.ToString()))]),
         }));
     }
 
@@ -86,17 +95,22 @@ public sealed class UltimatePerformanceTweak : ITweak
 
         PowerSchemes.SetActive(prior);
 
-        if (snapshot.Data["schemeExistedBefore"]?.GetValue<bool>() == false)
+        // A snapshot from before this was recorded has no list, and then nothing is deleted: an
+        // extra entry in the power menu is untidy, deleting somebody's own plan is not.
+        if (snapshot.Data["copiesBefore"] is JsonArray before)
         {
-            try
+            var kept = before.Select(n => Guid.Parse(n!.GetValue<string>())).ToHashSet();
+            foreach (var made in PowerSchemes.CopiesOf(PowerSchemes.UltimatePerformance).Where(g => !kept.Contains(g)))
             {
-                PowerSchemes.Delete(PowerSchemes.UltimatePerformance);
-            }
-            catch (Exception e)
-            {
-                // Not fatal: the machine is already back on the user's scheme. Leaving an extra
-                // entry in the power menu is untidy, not harmful.
-                context.Log.Warn($"{Metadata.Id}: could not remove the unhidden scheme: {e.Message}");
+                try
+                {
+                    PowerSchemes.Delete(made);
+                }
+                catch (Exception e)
+                {
+                    // Not fatal: the machine is already back on the user's scheme.
+                    context.Log.Warn($"{Metadata.Id}: could not remove the unhidden scheme: {e.Message}");
+                }
             }
         }
 
@@ -104,5 +118,8 @@ public sealed class UltimatePerformanceTweak : ITweak
     }
 
     public Task<bool> VerifyAsync(TweakContext context, CancellationToken ct = default)
-        => Task.FromResult(PowerSchemes.GetActive() == PowerSchemes.UltimatePerformance);
+        => Task.FromResult(IsUltimate(PowerSchemes.GetActive()));
+
+    private static bool IsUltimate(Guid scheme)
+        => PowerSchemes.CopiesOf(PowerSchemes.UltimatePerformance).Contains(scheme);
 }

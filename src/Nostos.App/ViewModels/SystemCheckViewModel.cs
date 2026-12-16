@@ -12,6 +12,34 @@ public interface ISystemFactsSource
     Task<SystemFacts> ReadAsync(CancellationToken cancel);
 }
 
+/// <summary>
+/// A source that can also take a measurement the page does not take on its own, because it costs
+/// time or data. The result is part of every read after it.
+/// </summary>
+public interface ITestingFactsSource : ISystemFactsSource
+{
+    Task RunTestAsync(string test, IProgress<string> progress, CancellationToken cancel);
+}
+
+/// <summary>
+/// The Network page's facts: measured afresh on every read, which takes about three seconds, and
+/// the last speed test carried along, since that one runs only on request.
+/// </summary>
+public sealed class LiveNetworkFacts : ITestingFactsSource
+{
+    private Core.SystemCheck.SpeedTestResult? _speed;
+
+    public Task<SystemFacts> ReadAsync(CancellationToken cancel)
+        => Task.Run(() => new SystemFacts(Network: Win32.Network.NetworkProbe.Read(_speed)), cancel);
+
+    public async Task RunTestAsync(string test, IProgress<string> progress, CancellationToken cancel)
+    {
+        var steps = new Progress<Win32.Network.SpeedTest.Step>(step =>
+            progress.Report(Strings.Get($"network.test.{step.ToString().ToLowerInvariant()}")));
+        _speed = await Win32.Network.SpeedTest.RunAsync(steps, cancel).ConfigureAwait(false);
+    }
+}
+
 public sealed class LiveSystemFacts : ISystemFactsSource
 {
     public static readonly LiveSystemFacts Instance = new();
@@ -58,6 +86,18 @@ public sealed class ShellCheckLauncher : ICheckLauncher
 }
 
 /// <summary>
+/// What one page of checks is about: its texts, by string-table prefix, and its rules. System
+/// check and Security are the same page over different rules.
+/// </summary>
+public sealed record CheckPage(string Prefix, Func<SystemFacts, DateOnly, IReadOnlyList<CheckResult>> Evaluate)
+{
+    public static readonly CheckPage System = new("check", SystemChecks.Evaluate);
+    public static readonly CheckPage Security = new("security", SecurityChecks.Evaluate);
+    public static readonly CheckPage Privacy = new("privacy", PrivacyChecks.Evaluate);
+    public static readonly CheckPage Network = new("network", NetworkChecks.Evaluate);
+}
+
+/// <summary>
 /// The System check tab: facts about this PC that cost more than any tweak, each with what it
 /// means and what to do.
 ///
@@ -70,7 +110,9 @@ public sealed class SystemCheckViewModel : ObservableObject
     private readonly ISystemFactsSource _source;
     private readonly ICheckLauncher _launcher;
     private readonly Action<string> _showTweak;
+    private readonly Func<string, Task>? _applyTweak;
     private readonly Func<DateTime> _now;
+    private readonly CheckPage _page;
     private IReadOnlyList<CheckResult> _results = [];
     private DateTime? _checkedAt;
     private bool _checkedOnce;
@@ -79,20 +121,20 @@ public sealed class SystemCheckViewModel : ObservableObject
         Action<string> showTweak,
         ISystemFactsSource? source = null,
         ICheckLauncher? launcher = null,
-        Func<DateTime>? now = null)
+        Func<DateTime>? now = null,
+        CheckPage? page = null,
+        Func<string, Task>? applyTweak = null)
     {
+        _applyTweak = applyTweak;
+        _page = page ?? CheckPage.System;
         _showTweak = showTweak;
         _source = source ?? LiveSystemFacts.Instance;
         _launcher = launcher ?? ShellCheckLauncher.Instance;
         _now = now ?? (() => DateTime.Now);
 
         CheckCommand = new AsyncCommand(CheckAsync, () => !IsChecking);
-        RunActionCommand = new AsyncCommand(p =>
-        {
-            if (p is CheckRowViewModel row)
-                RunAction(row);
-            return Task.CompletedTask;
-        });
+        RunActionCommand = new AsyncCommand(p => p is CheckRowViewModel row ? RunActionAsync(row) : Task.CompletedTask);
+        TurnAllOffCommand = new AsyncCommand(TurnAllOffAsync);
         ToggleCommand = new AsyncCommand(p =>
         {
             if (p is CheckRowViewModel row)
@@ -103,8 +145,19 @@ public sealed class SystemCheckViewModel : ObservableObject
 
     public ObservableCollection<CheckRowViewModel> Rows { get; } = [];
 
+    public string Heading => Strings.Get($"{_page.Prefix}.heading");
+
+    public string Blurb => Strings.Get($"{_page.Prefix}.blurb");
+
     public AsyncCommand CheckCommand { get; }
     public AsyncCommand RunActionCommand { get; }
+
+    /// <summary>The window's activity panel, where what this page is doing shows from anywhere.</summary>
+    public ActivityTracker Activity { get; set; } = new();
+
+    /// <summary>The page this is, which the activity panel offers to go back to.</summary>
+    public int Page { get; set; } = MainWindowViewModel.SystemCheckTab;
+
     public AsyncCommand ToggleCommand { get; }
 
     /// <summary>The last read, for a test to wait on.</summary>
@@ -116,10 +169,27 @@ public sealed class SystemCheckViewModel : ObservableObject
         get;
         set
         {
-            if (SetField(ref field, value) && value && !_checkedOnce)
-                Checked = CheckAsync();
+            if (SetField(ref field, value) && value)
+                _ = EnsureCheckedAsync();
         }
     }
+
+    /// <summary>Reads the machine unless that has been done: for the welcome page, which shows the outcome.</summary>
+    public Task EnsureCheckedAsync()
+    {
+        if (!_checkedOnce)
+            Checked = CheckAsync();
+
+        return Checked;
+    }
+
+    /// <summary>The drive Windows is on, from the last read.</summary>
+    public DriveFacts? SystemDrive { get; private set; }
+
+    /// <summary>What the page is doing while it works: its own sentence, or a test's step.</summary>
+    public string CheckingText => _testStep ?? Strings.GetOr($"{_page.Prefix}.checking", Strings.Get("check.checking"));
+
+    private string? _testStep;
 
     public bool IsChecking
     {
@@ -128,6 +198,8 @@ public sealed class SystemCheckViewModel : ObservableObject
         {
             if (SetField(ref field, value))
             {
+                Raise(nameof(CheckingText));
+                Raise(nameof(HasTurnOff));
                 Raise(nameof(ShowResults));
                 Raise(nameof(CheckLabel));
                 CheckCommand.RaiseCanExecuteChanged();
@@ -172,13 +244,15 @@ public sealed class SystemCheckViewModel : ObservableObject
         _checkedOnce = true;
         IsChecking = true;
         Error = null;
+        await using var activity = Activity.Begin(Strings.Format("check.activity", Heading), page: Page, holdsRefresh: false);
 
         try
         {
             var facts = await _source.ReadAsync(CancellationToken.None).ConfigureAwait(true);
             var now = _now();
-            _results = SystemChecks.Evaluate(facts, DateOnly.FromDateTime(now));
+            _results = _page.Evaluate(facts, DateOnly.FromDateTime(now));
             _checkedAt = now;
+            SystemDrive = facts.Drives?.FirstOrDefault(d => d.IsSystem);
             Rebuild();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -209,15 +283,107 @@ public sealed class SystemCheckViewModel : ObservableObject
         }
     }
 
-    private void RunAction(CheckRowViewModel row)
+    private async Task RunActionAsync(CheckRowViewModel row)
     {
         if (row.Result.Action is not { } action)
             return;
 
-        if (action.Kind == CheckActionKind.ShowTweak)
+        if (IsTurnOff(action) && _applyTweak is not null)
+        {
+            // Applied as the tweak it is, so it is journalled and History can undo it; then the
+            // page is read again, so the row says what the machine says now.
+            await _applyTweak(action.Target).ConfigureAwait(true);
+            await CheckAsync().ConfigureAwait(true);
+        }
+        else if (action.Kind == CheckActionKind.RunTest)
+        {
+            await RunTestAsync(action.Target).ConfigureAwait(true);
+        }
+        else if (action.Kind == CheckActionKind.ShowTweak)
+        {
             _showTweak(action.Target);
+        }
         else
+        {
             _launcher.Open(action);
+        }
+    }
+
+    /// <summary>
+    /// A measurement that costs time or data, run on request: the Network page's speed test. Then
+    /// the page is read again with its result.
+    /// </summary>
+    private async Task RunTestAsync(string test)
+    {
+        if (_source is not ITestingFactsSource source || IsChecking)
+            return;
+
+        IsChecking = true;
+        Error = null;
+        var testing = true;
+
+        // Progress posts to the window's thread, so a step can arrive after the test is over;
+        // one that does is dropped, or it would stay on the page as if the test were running.
+        var progress = new Progress<string>(step =>
+        {
+            if (!testing)
+                return;
+            _testStep = step;
+            Raise(nameof(CheckingText));
+        });
+
+        try
+        {
+            await using (Activity.Begin(Strings.Get($"{_page.Prefix}.test.activity"), page: Page, holdsRefresh: false))
+                await source.RunTestAsync(test, progress, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Error = Strings.Format($"{_page.Prefix}.test.failed", e.Message);
+        }
+        finally
+        {
+            testing = false;
+            _testStep = null;
+            IsChecking = false;
+        }
+
+        if (Error is null)
+            await CheckAsync().ConfigureAwait(true);
+        else
+            RaiseAll();
+    }
+
+    /// <summary>A button that applies the tweak it names: "Turn off" on Privacy, "Fix" on Network.</summary>
+    private static bool IsTurnOff(CheckAction action)
+        => action is { Kind: CheckActionKind.ShowTweak, LabelKey: "check.action.turnoff" or "check.action.fix" };
+
+    // ------------------------------------------------------------------ turn everything off
+
+    public AsyncCommand TurnAllOffCommand { get; }
+
+    private IEnumerable<string> TurnOffTweaks => _applyTweak is null
+        ? []
+        : _results.Where(r => r.Action is { } a && IsTurnOff(a)).Select(r => r.Action!.Target).Distinct();
+
+    public int TurnOffCount => TurnOffTweaks.Count();
+
+    public bool HasTurnOff => ShowResults && TurnOffCount > 0;
+
+    public string TurnOffAllText => Strings.Format(
+        Strings.GetOr($"{_page.Prefix}.fixall", "").Length > 0 ? $"{_page.Prefix}.fixall" : "check.turnoffall",
+        TurnOffCount);
+
+    /// <summary>Every setting on the page that shares something, off in one go: one tweak at a time, each journalled.</summary>
+    private async Task TurnAllOffAsync()
+    {
+        if (_applyTweak is null)
+            return;
+
+        foreach (var tweak in TurnOffTweaks.ToList())
+            await _applyTweak(tweak).ConfigureAwait(true);
+
+        await CheckAsync().ConfigureAwait(true);
     }
 
     private void RaiseAll()
@@ -230,6 +396,10 @@ public sealed class SystemCheckViewModel : ObservableObject
         Raise(nameof(ProblemCount));
         Raise(nameof(ConsiderCount));
         Raise(nameof(GoodCount));
+        Raise(nameof(TurnOffCount));
+        Raise(nameof(HasTurnOff));
+        Raise(nameof(TurnOffAllText));
+        Raise(nameof(CheckingText));
     }
 
     /// <summary>A language change: every sentence is re-read from the results already held.</summary>
@@ -238,6 +408,8 @@ public sealed class SystemCheckViewModel : ObservableObject
         foreach (var row in Rows)
             row.RefreshText();
 
+        Raise(nameof(Heading));
+        Raise(nameof(Blurb));
         RaiseAll();
     }
 }
@@ -261,13 +433,16 @@ public sealed class CheckRowViewModel(CheckResult result) : ObservableObject
 
     public string Title => Strings.Get(Result.TitleKey);
 
-    public string Finding => Strings.Format(Result.FindingKey, [.. Result.Args]);
+    public string Finding => Strings.Format(Result.FindingKey, Args);
+
+    /// <summary>The arguments, with any "@key" turned into its words in the current language.</summary>
+    private object[] Args => [.. Result.Args.Select(a => a is string { Length: > 1 } s && s[0] == '@' ? Strings.Get(s[1..]) : a)];
 
     public string Why => Strings.Get(Result.WhyKey);
 
     /// <summary>What to do, for outcomes that have something to do. Empty otherwise.</summary>
     public string Fix => Strings.GetOr(Result.FixKey, "") is { Length: > 0 } fix
-        ? Strings.Format(Result.FixKey, [.. Result.Args])
+        ? Strings.Format(Result.FixKey, Args)
         : "";
 
     public bool HasFix => Fix.Length > 0;

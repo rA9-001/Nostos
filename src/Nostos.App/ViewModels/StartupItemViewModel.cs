@@ -11,6 +11,15 @@ namespace Nostos.App.ViewModels;
 /// <summary>
 /// One row of the startup list: a program, whether it runs at sign-in, and its icon.
 /// </summary>
+/// <summary>What starts: a program, a scheduled task or another program's service.</summary>
+public enum StartupKind
+{
+    All,
+    Program,
+    Task,
+    Service,
+}
+
 public sealed class StartupItemViewModel : ObservableObject
 {
     private readonly Func<StartupItemViewModel, bool, Task> _toggle;
@@ -43,6 +52,9 @@ public sealed class StartupItemViewModel : ObservableObject
     public static IconPixels? ReadIcon(string? path) => FileIcons.TryRead(path);
 
     public string Id => _entry.Id;
+
+    /// <summary>What the machine last said about it, for putting the list in order.</summary>
+    public StartupEntry Entry => _entry;
 
     /// <summary>
     /// The publisher's own name for the program where the registry has one worth showing.
@@ -182,13 +194,104 @@ public sealed class StartupItemViewModel : ObservableObject
         Raise(nameof(ToggleHint));
         Raise(nameof(Path));
         Raise(nameof(Location));
+        Raise(nameof(RuntimeText));
+        Raise(nameof(HasRuntime));
+        Raise(nameof(Detail));
+        Raise(nameof(RowTip));
     }
 
     public void RefreshText()
     {
         Raise(nameof(ScopeText));
         Raise(nameof(ToggleHint));
+        Raise(nameof(RuntimeText));
+        Raise(nameof(KindText));
+        Raise(nameof(KindScopeText));
+        Raise(nameof(Detail));
+        Raise(nameof(RowTip));
     }
+
+    // ---------------------------------------------------------------- what it costs
+
+    /// <summary>A started-later program was opened by someone, not by Windows; its start says nothing about the boot.</summary>
+    private static readonly TimeSpan AtSignIn = TimeSpan.FromMinutes(5);
+
+    private DateTime? _signInUtc;
+
+    /// <summary>What this entry is running as now, when it is.</summary>
+    public RunningProgram? Running { get; private set; }
+
+    /// <summary>Seconds from sign-in to this program starting, when it started at sign-in; negative when before it.</summary>
+    public double? SecondsAfterSignIn
+        => Running?.StartUtc is { } start && _signInUtc is { } signIn && start - signIn < AtSignIn
+            ? (start - signIn).TotalSeconds
+            : null;
+
+    public void SetRuntime(RunningProgram? running, DateTime? signInUtc)
+    {
+        Running = running;
+        _signInUtc = signInUtc;
+        Raise(nameof(Running));
+        Raise(nameof(RuntimeText));
+        Raise(nameof(HasRuntime));
+        Raise(nameof(Detail));
+    }
+
+    /// <summary>
+    /// When it started and what it uses now, for an entry that is switched on. Nothing for one
+    /// that is off: a program somebody opened by hand is not a startup cost.
+    /// </summary>
+    public string? RuntimeText
+    {
+        get
+        {
+            if (!IsEnabled)
+                return null;
+            if (Running is not { } running)
+                return Strings.Get("startup.runtime.notrunning");
+
+            var memory = Memory(running.MemoryBytes);
+            return SecondsAfterSignIn switch
+            {
+                < 0 => Strings.Format("startup.runtime.beforesignin", memory),
+                { } s => Strings.Format("startup.runtime.after", BootSummaryViewModel.Seconds(s), memory),
+                _ => Strings.Format("startup.runtime.memory", memory),
+            };
+        }
+    }
+
+    public bool HasRuntime => RuntimeText is not null;
+
+    public static string Memory(long bytes)
+        => bytes >= 1L << 30
+            ? string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{bytes / (double)(1L << 30):0.0} GB")
+            : string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{Math.Max(1, bytes >> 20)} MB");
+
+    /// <summary>Program, scheduled task or service, for the filter above the list.</summary>
+    public StartupKind Kind => _entry.Source switch
+    {
+        nameof(StartupSource.TaskAtSignIn) or nameof(StartupSource.TaskAtStart) => StartupKind.Task,
+        nameof(StartupSource.Service) => StartupKind.Service,
+        _ => StartupKind.Program,
+    };
+
+    public string KindText => Strings.Get($"startup.kind.{Kind.ToString().ToLowerInvariant()}");
+
+    /// <summary>"Service · All users": what it is and who it applies to, in one quiet line.</summary>
+    public string KindScopeText => $"{KindText} · {ScopeText}";
+
+    /// <summary>The line under the name: what it costs when it is on, where it starts from when it is off.</summary>
+    public string Detail => RuntimeText ?? Path;
+
+    /// <summary>What a click does, then the full path and where Windows keeps the entry.</summary>
+    public string RowTip => $"{ToggleHint}\n\n{_entry.Command}\n{Location}";
+
+    /// <summary>Whether the filter above the list lets it through.</summary>
+    public bool IsShown
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
 
     /// <summary>
     /// Turns the pixels the Win32 layer read into something Avalonia can draw.

@@ -1,6 +1,6 @@
 # memory.paging-executive
 
-**Group:** Gaming · **Improves:** Performance · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** yes
+**Group:** Performance & Gaming · **Improves:** Performance · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** yes
 
 > Raises the FPS and evens out frametimes, by giving the game CPU, GPU or memory that Windows was spending on something else.
 ## What it changes

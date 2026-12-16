@@ -43,7 +43,9 @@ public sealed class ProfileTweakViewModel : ObservableObject
         string riskText,
         string riskBrushKey,
         bool isApplied,
-        bool isMissing)
+        bool isMissing,
+        string? unavailable = null,
+        bool needsAdmin = false)
     {
         Id = id;
         Title = title;
@@ -52,7 +54,22 @@ public sealed class ProfileTweakViewModel : ObservableObject
         RiskBrushKey = riskBrushKey;
         IsApplied = isApplied;
         IsMissing = isMissing;
+        UnavailableReason = unavailable ?? "";
+        NeedsAdmin = needsAdmin;
     }
+
+    /// <summary>Why this cannot be applied on this PC, whoever asks. Empty when it can.</summary>
+    public string UnavailableReason { get; }
+
+    public bool IsUnavailable => IsMissing || UnavailableReason.Length > 0;
+
+    public bool HasReason => UnavailableReason.Length > 0;
+
+    /// <summary>True when it could be applied, only not by this copy without administrator rights.</summary>
+    public bool NeedsAdmin { get; }
+
+    /// <summary>True when pressing Apply would do something about this row.</summary>
+    public bool WillApply => !IsApplied && !IsUnavailable && !NeedsAdmin;
 
     /// <summary>The tweak id, which is what a progress report names.</summary>
     public string Id { get; }
@@ -103,7 +120,7 @@ public sealed class ProfileTweakViewModel : ObservableObject
         RowRunState.Done => "✓",
         RowRunState.Skipped => "–",
         RowRunState.Failed => "✕",
-        _ => IsApplied ? "✓" : "○",
+        _ => IsUnavailable ? "–" : IsApplied ? "✓" : "○",
     };
 
     public string StateBrushKey => _runState switch
@@ -111,7 +128,7 @@ public sealed class ProfileTweakViewModel : ObservableObject
         RowRunState.Done => "RiskSafe",
         RowRunState.Skipped => "Muted",
         RowRunState.Failed => "DangerText",
-        _ => IsApplied ? "RiskSafe" : "TextFaint",
+        _ => IsUnavailable ? "Muted" : IsApplied ? "RiskSafe" : "TextFaint",
     };
 
     /// <summary>
@@ -127,7 +144,7 @@ public sealed class ProfileTweakViewModel : ObservableObject
     public double RowOpacity => _runState switch
     {
         RowRunState.Running => 1.0,
-        RowRunState.Idle => IsApplied ? 0.5 : 1.0,
+        RowRunState.Idle => IsApplied || IsUnavailable ? 0.5 : 1.0,
         _ => 0.75,
     };
 }
@@ -144,7 +161,7 @@ public sealed record ProfileCategoryGroup(
     string Name,
     IReadOnlyList<ProfileTweakViewModel> Tweaks)
 {
-    public string CountText => $"{Tweaks.Count(t => t.IsApplied)}/{Tweaks.Count}";
+    public string CountText => $"{Tweaks.Count(t => t.IsApplied)}/{Tweaks.Count(t => !t.HasReason)}";
 }
 
 /// <summary>
@@ -253,7 +270,9 @@ public sealed class ProfileViewModel : ObservableObject
                 // What the machine currently reports, not what the profile intends. A row the
                 // reader has already applied by hand should not be sold to them a second time.
                 isApplied: tweak.ShowsAsApplied,
-                isMissing: false);
+                isMissing: false,
+                unavailable: tweak.IsApplicable ? null : tweak.NotApplicableReason ?? Strings.Get("tweaks.na.header"),
+                needsAdmin: tweak.NeedsAdmin);
         }),
     ];
 
@@ -283,9 +302,40 @@ public sealed class ProfileViewModel : ObservableObject
             var rows = Tweaks;
             return rows.Count == 0
                 ? ""
-                : Strings.Format("profiles.applied", rows.Count(t => t.IsApplied), rows.Count);
+                : Strings.Format("profiles.applied", rows.Count(t => t.IsApplied), rows.Count(t => !t.IsUnavailable || t.IsMissing));
         }
     }
+
+    /// <summary>
+    /// What this PC cannot take, counted before Apply is pressed.
+    ///
+    /// These used to look like work left to do: "71 of 76 applied" with an Apply button, and
+    /// pressing it changed nothing, every time, for reasons the window had known all along.
+    /// </summary>
+    public int UnavailableCount => Tweaks.Count(t => t.HasReason);
+
+    public bool HasUnavailable => UnavailableCount > 0;
+
+    public string UnavailableText => Strings.Format("profiles.unavailable", UnavailableCount);
+
+    private int WillApplyCount => Tweaks.Count(t => t.WillApply);
+
+    /// <summary>
+    /// The button says how many tweaks it would change. With nothing left it can still be pressed:
+    /// a profile somebody wrote can ask for an option the catalog's own reading does not look at.
+    /// </summary>
+    public string ApplyLabel => !CanExpand || (WillApplyCount == 0 && NeedsAdminCount > 0)
+        ? Strings.Get("profiles.apply")
+        : WillApplyCount == 0
+            ? Strings.Get("profiles.apply.again")
+            : Strings.Format("profiles.apply.count", WillApplyCount);
+
+    /// <summary>False when every tweak left would be refused, which is not worth a click to find out.</summary>
+    public bool CanApply => !CanExpand || WillApplyCount > 0 || (NeedsAdminCount == 0 && Tweaks.Any(t => !t.IsUnavailable));
+
+    /// <summary>Whether a result is only the refusal the card had already announced.</summary>
+    public bool WasExpected(ChangeResult result) => result.Outcome == Outcome.Skipped
+        && Tweaks.Any(t => t.HasReason && string.Equals(t.Id, result.TweakId, StringComparison.OrdinalIgnoreCase));
 
     public bool HasAppliedText => Summary.TweakIds is { Count: > 0 };
 
@@ -299,7 +349,7 @@ public sealed class ProfileViewModel : ObservableObject
     /// two different answers, offered as a guess, after the fact.
     /// </summary>
     public int NeedsAdminCount =>
-        (Summary.TweakIds ?? []).Count(id => _lookup(id) is { NeedsAdmin: true });
+        Tweaks.Count(t => t is { NeedsAdmin: true, IsApplied: false, IsUnavailable: false });
 
     public bool HasAdminNote => NeedsAdminCount > 0;
 
@@ -321,6 +371,7 @@ public sealed class ProfileViewModel : ObservableObject
                 Raise(nameof(ProgressText));
                 Raise(nameof(ProgressFraction));
                 Raise(nameof(HasCountedProgress));
+                Raise(nameof(IsAwaitingCount));
             }
         }
     }
@@ -342,6 +393,12 @@ public sealed class ProfileViewModel : ObservableObject
     /// "0 of 42" for the whole run and then jump, which is worse than admitting to not knowing.
     /// </summary>
     public bool HasCountedProgress => _total > 0;
+
+    /// <summary>
+    /// True while this card is being applied and no count has arrived: the only time its bar
+    /// should sweep. A sweeping bar costs a redraw per frame even on a card that is not running.
+    /// </summary>
+    public bool IsAwaitingCount => IsApplying && !HasCountedProgress;
 
     /// <summary>
     /// Opens the card and clears every row back to Idle, ready to be worked through.
@@ -392,6 +449,7 @@ public sealed class ProfileViewModel : ObservableObject
         Raise(nameof(ProgressText));
         Raise(nameof(ProgressFraction));
         Raise(nameof(HasCountedProgress));
+        Raise(nameof(IsAwaitingCount));
     }
 
     /// <summary>
@@ -417,6 +475,10 @@ public sealed class ProfileViewModel : ObservableObject
         Raise(nameof(Tweaks));
         Raise(nameof(Groups));
         Raise(nameof(AppliedText));
+        Raise(nameof(HasUnavailable));
+        Raise(nameof(UnavailableText));
+        Raise(nameof(ApplyLabel));
+        Raise(nameof(CanApply));
         Raise(nameof(NeedsAdminCount));
         Raise(nameof(HasAdminNote));
         Raise(nameof(AdminNote));

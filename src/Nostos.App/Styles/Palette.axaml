@@ -201,6 +201,8 @@
   <!-- The mark beside the wordmark: a rounded chevron pair, read as "forward". -->
   <!-- A folder outline, for the install folder on an Apps row. 24x24 like the others. -->
   <StreamGeometry x:Key="FolderIcon">F0 M2,5 L2,19.5 A1.5,1.5 0 0 0 3.5,21 L20.5,21 A1.5,1.5 0 0 0 22,19.5 L22,8 A1.5,1.5 0 0 0 20.5,6.5 L11.5,6.5 L9.5,3.5 L3.5,3.5 A1.5,1.5 0 0 0 2,5 Z M4,5.5 L8.6,5.5 L10.6,8.5 L20,8.5 L20,19 L4,19 Z</StreamGeometry>
+  <!-- A sheet with a folded corner, for a file beside FolderIcon. -->
+  <StreamGeometry x:Key="FileIcon">F0 M5,2 L14,2 L19,7 L19,22 L5,22 Z M7,4 L7,20 L17,20 L17,8.5 L12.5,8.5 L12.5,4 Z</StreamGeometry>
   <StreamGeometry x:Key="MarkIcon">F1 M5.5,3.5 L12.5,12 L5.5,20.5 L9.2,20.5 L16.2,12 L9.2,3.5 Z</StreamGeometry>
 
   <!-- ============================================================== window buttons ==

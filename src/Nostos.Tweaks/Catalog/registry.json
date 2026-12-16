@@ -987,6 +987,79 @@
     ]
   },
   {
+    "id": "privacy.tailored-experiences-off",
+    "title": "Stop Microsoft using your diagnostic data for ads and tips",
+    "summary": "Tailored experiences: Microsoft uses the diagnostic data it already collects to pick the tips, offers and recommendations it shows you. Off, the data is still sent at whatever level is set, but no longer used to target you.",
+    "category": "telemetry",
+    "scope": "User",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["privacy"],
+    "values": [
+      { "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "name": "TailoredExperiencesWithDiagnosticDataEnabled", "kind": "DWord", "value": "0" }
+    ]
+  },
+  {
+    "id": "privacy.online-speech-off",
+    "title": "Turn off online speech recognition",
+    "summary": "Online speech recognition sends what you say to Microsoft's cloud to turn it into text, for dictation and voice typing. Off, Windows uses only the recogniser on this PC.",
+    "category": "telemetry",
+    "scope": "User",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["privacy"],
+    "values": [
+      { "hive": "HKCU", "key": "Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy", "name": "HasAccepted", "kind": "DWord", "value": "0" }
+    ]
+  },
+  {
+    "id": "privacy.typing-data-off",
+    "title": "Stop Windows learning from what you type and write",
+    "summary": "Inking and typing personalisation: Windows builds a dictionary from what you type and handwrite, and can send it to Microsoft. Off, it stops collecting and clears the list it built.",
+    "category": "telemetry",
+    "scope": "User",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["privacy"],
+    "values": [
+      { "hive": "HKCU", "key": "Software\\Microsoft\\InputPersonalization", "name": "RestrictImplicitInkCollection", "kind": "DWord", "value": "1" },
+      { "hive": "HKCU", "key": "Software\\Microsoft\\InputPersonalization", "name": "RestrictImplicitTextCollection", "kind": "DWord", "value": "1" },
+      { "hive": "HKCU", "key": "Software\\Microsoft\\InputPersonalization\\TrainedDataStore", "name": "HarvestContacts", "kind": "DWord", "value": "0" },
+      { "hive": "HKCU", "key": "Software\\Microsoft\\Personalization\\Settings", "name": "AcceptedPrivacyPolicy", "kind": "DWord", "value": "0" }
+    ]
+  },
+  {
+    "id": "privacy.website-language-off",
+    "title": "Stop websites reading your list of languages",
+    "summary": "Windows tells websites which languages you have installed so they can pick one. The list is unusual enough to help identify you across sites; off, they see only the browser's own setting.",
+    "category": "telemetry",
+    "scope": "User",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["privacy"],
+    "values": [
+      { "hive": "HKCU", "key": "Control Panel\\International\\User Profile", "name": "HttpAcceptLanguageOptOut", "kind": "DWord", "value": "1" }
+    ]
+  },
+  {
+    "id": "privacy.feedback-requests-off",
+    "title": "Stop Windows asking for feedback",
+    "summary": "Windows now and then pops up asking how it is doing, and sends the answer with diagnostic data. Off, it never asks; you can still send feedback yourself from the Feedback Hub.",
+    "category": "telemetry",
+    "scope": "User",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["privacy"],
+    "values": [
+      { "hive": "HKCU", "key": "Software\\Microsoft\\Siuf\\Rules", "name": "NumberOfSIUFInPeriod", "kind": "DWord", "value": "0" }
+    ]
+  },
+  {
     "id": "update.notify-before-download",
     "title": "Make Windows Update ask before downloading",
     "summary": "Stops Windows starting a multi-gigabyte download while you are in a match. You get a notification instead, and you choose when it runs.",
@@ -1129,6 +1202,42 @@
   },
 
   {
+    "id": "update.delay-feature-updates",
+    "title": "Wait a year before the big Windows upgrade",
+    "summary": "The yearly upgrade is several gigabytes, a long restart and some settings reset. This takes each one a year after it comes out, when its early problems are fixed. Monthly security updates are not affected.",
+    "category": "interruptions",
+    "scope": "Machine",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Measured",
+    "proOnly": true,
+    "minBuild": 19041,
+    "tags": ["windows-update", "feature-update", "wufb"],
+    "values": [
+      { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "DeferFeatureUpdates", "kind": "DWord", "value": "1" },
+      { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "DeferFeatureUpdatesPeriodInDays", "kind": "DWord", "value": "365" }
+    ]
+  },
+
+  {
+    "id": "update.delay-monthly-updates",
+    "title": "Wait four days before each monthly update",
+    "summary": "A broken monthly update is usually noticed and pulled within days. Waiting four means somebody else finds out first. Security fixes are in the same update, so they arrive four days later too.",
+    "category": "interruptions",
+    "scope": "Machine",
+    "lifetime": "Persistent",
+    "risk": "Moderate",
+    "evidence": "Measured",
+    "proOnly": true,
+    "minBuild": 19041,
+    "tags": ["windows-update", "quality-update", "wufb"],
+    "values": [
+      { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "DeferQualityUpdates", "kind": "DWord", "value": "1" },
+      { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "DeferQualityUpdatesPeriodInDays", "kind": "DWord", "value": "4" }
+    ]
+  },
+
+  {
     "id": "update.store-auto-download-off",
     "title": "Stop the Microsoft Store updating apps on its own",
     "summary": "The Store is a second downloader with its own schedule, and Windows Update's settings do not touch it. It will happily pull a few gigabytes down mid-match.",
@@ -1141,6 +1250,131 @@
     "tags": ["store", "bandwidth", "windows-update"],
     "values": [
       { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\WindowsStore", "name": "AutoDownload", "kind": "DWord", "value": "2" }
+    ]
+  },
+
+  {
+    "id": "security.smartscreen-on",
+    "title": "Keep SmartScreen on for downloaded programs",
+    "summary": "Checks a program downloaded from the internet against Microsoft's reputation list before it runs, and warns about ones it does not know. Pinned by policy, so nothing can switch it off quietly.",
+    "category": "security",
+    "scope": "Machine",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["security"],
+    "values": [
+      { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "name": "EnableSmartScreen", "kind": "DWord", "value": "1" },
+      { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "name": "ShellSmartScreenLevel", "kind": "String", "value": "Warn" }
+    ]
+  },
+
+  {
+    "id": "security.pua-protection",
+    "title": "Block potentially unwanted programs",
+    "summary": "Tells Microsoft Defender to block adware, bundled toolbars and fake optimizers as well as viruses. Does nothing while another antivirus is in charge.",
+    "category": "security",
+    "scope": "Machine",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["security"],
+    "values": [
+      { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows Defender", "name": "PUAProtection", "kind": "DWord", "value": "1" }
+    ]
+  },
+
+  {
+    "id": "security.autorun-off",
+    "title": "Stop USB sticks and discs starting programs",
+    "summary": "Turns AutoRun and AutoPlay off for every kind of drive, so plugging something in never starts anything on it or asks to.",
+    "category": "security",
+    "scope": "Machine",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["security"],
+    "values": [
+      { "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "name": "NoDriveTypeAutoRun", "kind": "DWord", "value": "255" },
+      { "hive": "HKLM", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "name": "NoAutorun", "kind": "DWord", "value": "1" }
+    ]
+  },
+
+  {
+    "id": "security.llmnr-off",
+    "title": "Turn off LLMNR name lookups",
+    "summary": "When a name is not found, Windows asks every device on the local network who it belongs to, and believes the first answer. Attackers on public Wi-Fi answer it to collect sign-in hashes.",
+    "category": "security",
+    "scope": "Machine",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["security"],
+    "values": [
+      { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient", "name": "EnableMulticast", "kind": "DWord", "value": "0" }
+    ]
+  },
+
+  {
+    "id": "security.file-extensions-shown",
+    "title": "Show file extensions in Explorer",
+    "summary": "Windows hides the ending of known file types, so \"invoice.pdf.exe\" is shown as \"invoice.pdf\". Showing it makes the oldest trick in the book visible.",
+    "category": "security",
+    "scope": "User",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "requiresElevation": false,
+    "tags": ["security"],
+    "values": [
+      { "hive": "HKCU", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "HideFileExt", "kind": "DWord", "value": "0" }
+    ]
+  },
+
+  {
+    "id": "security.remote-assistance-off",
+    "title": "Turn off Remote Assistance",
+    "summary": "An old way for somebody else to view or control this PC by invitation. Replaced by Quick Assist, which this does not touch.",
+    "category": "security",
+    "scope": "Machine",
+    "lifetime": "Persistent",
+    "risk": "Safe",
+    "evidence": "Plausible",
+    "tags": ["security"],
+    "values": [
+      { "hive": "HKLM", "key": "SYSTEM\\CurrentControlSet\\Control\\Remote Assistance", "name": "fAllowToGetHelp", "kind": "DWord", "value": "0" }
+    ]
+  },
+
+  {
+    "id": "security.remote-desktop-off",
+    "title": "Turn off Remote Desktop",
+    "summary": "Stops this PC accepting Remote Desktop connections. Off on a normal PC already; worth making sure of, because an open Remote Desktop is among the most attacked things on the internet.",
+    "category": "security",
+    "scope": "Machine",
+    "lifetime": "Persistent",
+    "risk": "Moderate",
+    "evidence": "Plausible",
+    "tags": ["security"],
+    "values": [
+      { "hive": "HKLM", "key": "SYSTEM\\CurrentControlSet\\Control\\Terminal Server", "name": "fDenyTSConnections", "kind": "DWord", "value": "1" }
+    ]
+  },
+
+  {
+    "id": "security.lsa-protection",
+    "title": "Protect sign-in secrets from other programs",
+    "summary": "Runs the part of Windows that holds your sign-in secrets as a protected process, so malware with administrator rights cannot simply read them out of memory. Needs a restart.",
+    "category": "security",
+    "scope": "Machine",
+    "lifetime": "Persistent",
+    "risk": "Moderate",
+    "evidence": "Plausible",
+    "requiresReboot": true,
+    "minBuild": 22621,
+    "tags": ["security"],
+    "values": [
+      { "hive": "HKLM", "key": "SYSTEM\\CurrentControlSet\\Control\\Lsa", "name": "RunAsPPL", "kind": "DWord", "value": "2" }
     ]
   }
 ]

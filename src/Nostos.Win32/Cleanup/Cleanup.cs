@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.IO.Enumeration;
 using Nostos.Win32.Services;
 
 namespace Nostos.Win32.Cleanup;
@@ -95,28 +97,91 @@ public static class Cleanup
         long bytes = 0;
         var files = 0;
         var held = 0;
-        var cutoff = target.MinimumAge is { } age ? DateTime.UtcNow - age : (DateTime?)null;
+        var cutoff = target.MinimumAge is { } age ? DateTimeOffset.UtcNow - age : (DateTimeOffset?)null;
 
-        foreach (var file in Files(target))
+        // Not the walk that deletes. That one asks Windows about every file three or four times
+        // over, which is right before removing something and far too slow for adding up: a Temp
+        // folder with several hundred thousand files in it kept a core busy for minutes. A folder's
+        // listing already carries each file's size, date and attributes, so one question per folder
+        // answers everything, and a level of folders can be asked about at the same time.
+        var level = new List<string> { target.Path };
+        while (level.Count > 0)
         {
-            try
-            {
-                if (cutoff is { } before && file.LastWriteTimeUtc > before)
-                {
-                    held++;
-                    continue;
-                }
+            var below = new ConcurrentBag<string>();
 
-                bytes += file.Length;
-                files++;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            Parallel.ForEach(level, Together, directory =>
             {
-                held++;
-            }
+                var here = Listing(directory, target.Pattern, cutoff, below);
+                Interlocked.Add(ref bytes, here.Bytes);
+                Interlocked.Add(ref files, here.Files);
+                Interlocked.Add(ref held, here.Held);
+            });
+
+            level = [.. below];
         }
 
         return new CleanupFinding(target, bytes, files, held, blocked);
+    }
+
+    private static readonly ParallelOptions Together = new()
+    {
+        MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 8),
+    };
+
+    private static readonly EnumerationOptions OneFolder = new()
+    {
+        RecurseSubdirectories = false,
+        IgnoreInaccessible = true,
+        ReturnSpecialDirectories = false,
+
+        // Links are passed over here exactly as they are when deleting, files and folders both.
+        AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+
+    /// <summary>Adds up one folder's matching files, and collects the folders inside it.</summary>
+    private static (long Bytes, int Files, int Held) Listing(
+        string directory, string pattern, DateTimeOffset? cutoff, ConcurrentBag<string> below)
+    {
+        long bytes = 0;
+        var files = 0;
+        var held = 0;
+
+        try
+        {
+            var entries = new FileSystemEnumerable<(string? Folder, long Length, bool Held)>(
+                directory,
+                (ref FileSystemEntry entry) => entry.IsDirectory
+                    ? (entry.ToFullPath(), 0, false)
+                    : (null, entry.Length, cutoff is { } before && entry.LastWriteTimeUtc > before),
+                OneFolder)
+            {
+                ShouldIncludePredicate = (ref FileSystemEntry entry)
+                    => entry.IsDirectory || FileSystemName.MatchesSimpleExpression(pattern, entry.FileName),
+            };
+
+            foreach (var entry in entries)
+            {
+                if (entry.Folder is not null)
+                {
+                    below.Add(entry.Folder);
+                }
+                else if (entry.Held)
+                {
+                    held++;
+                }
+                else
+                {
+                    bytes += entry.Length;
+                    files++;
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Gone since its parent was read, or not ours. What was found still counts.
+        }
+
+        return (bytes, files, held);
     }
 
     /// <summary>

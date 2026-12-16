@@ -83,25 +83,30 @@ public static partial class InstalledGames
     private static readonly string[] SteamTools =
     [
         "Steamworks Common Redistributables", "Steam Linux Runtime", "Proton", "SteamVR", "Steam Audio",
-        "Steam Controller Configs", "Spacewar",
+        "Steam Controller Configs", "Spacewar", "Lossless Scaling",
     ];
 
-    private static IEnumerable<InstalledGame> Steam()
+    /// <summary>The <c>steamapps</c> folder of every Steam library that has one.</summary>
+    private static IEnumerable<string> SteamApps()
     {
         if (Storage.SteamFolder() is not { } steam)
-            yield break;
+            return [];
 
         var folders = new List<string> { steam };
         var list = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
         if (File.Exists(list))
             folders.AddRange(Storage.ParseLibraryFolders(File.ReadAllText(list)));
 
-        foreach (var library in folders.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            var apps = Path.Combine(library, "steamapps");
-            if (!Directory.Exists(apps))
-                continue;
+        return folders
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(library => Path.Combine(library, "steamapps"))
+            .Where(Directory.Exists);
+    }
 
+    private static IEnumerable<InstalledGame> Steam()
+    {
+        foreach (var apps in SteamApps())
+        {
             foreach (var manifest in Directory.EnumerateFiles(apps, "appmanifest_*.acf"))
             {
                 string text;
@@ -124,7 +129,7 @@ public static partial class InstalledGames
     public static InstalledGame? SteamGame(IReadOnlyDictionary<string, string> fields, string steamapps)
     {
         if (!fields.TryGetValue("appid", out var id) || !fields.TryGetValue("name", out var name)
-            || !fields.TryGetValue("installdir", out var dir) || id == "228980"
+            || !fields.TryGetValue("installdir", out var dir) || id is "228980"
             || SteamTools.Any(t => name.StartsWith(t, StringComparison.OrdinalIgnoreCase)))
         {
             return null;

@@ -38,13 +38,14 @@ body:
     attributes:
       label: Which category would it claim
       description: >
-        Gaming categories have to have a mechanism that reaches the game. Windows categories do
+        Performance & Gaming categories have to have a mechanism that reaches the game. Windows categories do
         not claim to. `nos categories` prints what each one promises.
       options:
-        - Performance (Gaming)
-        - Input Lag & Aim (Gaming)
-        - Ping (Gaming)
-        - Crashes & Freezes (Gaming)
+        - Performance (Performance & Gaming)
+        - Input Lag & Aim (Performance & Gaming)
+        - Ping (Performance & Gaming)
+        - Crashes & Freezes (Performance & Gaming)
+        - Security (Security)
         - Interruptions (Windows)
         - Background & Cleanup (Windows)
         - Not sure

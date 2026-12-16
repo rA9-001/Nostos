@@ -41,6 +41,23 @@ public static class RecycleBin
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int SHFileOperationW(ref ShFileOpStruct operation);
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int SHEmptyRecycleBinW(IntPtr window, string? root, uint flags);
+
+    /// <summary>
+    /// Empties the Recycle Bin of one drive, for the signed-in user, without Explorer's own
+    /// confirmation: the window asks first, in its own words. True when it is empty afterwards,
+    /// which includes when it already was.
+    /// </summary>
+    public static bool Empty(string root)
+    {
+        const uint noConfirmation = 0x1, noProgress = 0x2, noSound = 0x4;
+        var result = SHEmptyRecycleBinW(IntPtr.Zero, root, noConfirmation | noProgress | noSound);
+
+        // E_UNEXPECTED is what an already empty bin answers.
+        return result is 0 or unchecked((int)0x8000FFFF);
+    }
+
     private const uint FoDelete = 0x0003;
 
     private const ushort FofSilent = 0x0004;

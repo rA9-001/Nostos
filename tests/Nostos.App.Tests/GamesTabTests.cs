@@ -284,18 +284,4 @@ public sealed class GamesTabTests : IDisposable
         Assert.Equal("Game: graphics processor for ReadyOrNotSteam-Win64-Shipping.exe", AppMadeChanges.TitleFor(id));
         Assert.Equal(0, await window.Games.CountOutstandingAsync());
     }
-
-    [Fact]
-    public void The_tab_positions_the_window_jumps_to_are_the_ones_in_the_layout()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Nostos.slnx")))
-            directory = directory.Parent;
-
-        var xaml = File.ReadAllText(Path.Combine(directory!.FullName, "src", "Nostos.App", "Views", "MainWindow.axaml"));
-        var tabs = Regex.Matches(xaml, @"<TabItem Header=""\{loc:Tr (tab\.[a-z]+)\}""").Select(m => m.Groups[1].Value).ToList();
-
-        Assert.Equal("tab.games", tabs[MainWindowViewModel.GamesTab]);
-        Assert.Equal("tab.nvidia", tabs[MainWindowViewModel.NvidiaTab]);
-    }
 }

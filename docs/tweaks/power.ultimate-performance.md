@@ -1,13 +1,15 @@
 # power.ultimate-performance
 
-**Group:** Gaming · **Improves:** Performance · **Risk:** Moderate · **Evidence:** Measured · **Scope:** Machine · **Reboot:** no
+**Group:** Performance & Gaming · **Improves:** Performance · **Risk:** Moderate · **Evidence:** Measured · **Scope:** Machine · **Reboot:** no
 
 > Raises the framerate and evens out frametimes, by giving the game CPU, GPU or memory that Windows was spending on something else.
 
 ## What it changes
 
 Activates the **Ultimate Performance** power scheme
-(`e9a42b02-d5df-448d-aa00-03f14749eb61`), unhiding it first if the machine has never used it.
+(`e9a42b02-d5df-448d-aa00-03f14749eb61`). Windows ships it as a hidden template, and making it
+selectable creates a copy with an id of its own. If the machine already has a copy, made by Nostos,
+by `powercfg` or by another tool, that one is used; otherwise one is created.
 
 ## Mechanism
 

@@ -12,8 +12,9 @@
 `TargetReleaseVersionInfo` (REG_SZ) -> the version you chose, e.g. `25H2`
 
 This is the Windows Update for Business policy *Select the target Feature Update version*. It is
-the current, documented mechanism for holding a machine on one release, and it replaces the
-older `DeferFeatureUpdatesPeriodInDays` approach that other tools still write.
+the documented mechanism for holding a machine on one release. To take each release a year late
+instead, with no date to remember, see
+[update.delay-feature-updates](update.delay-feature-updates.md).
 
 ## Mechanism
 

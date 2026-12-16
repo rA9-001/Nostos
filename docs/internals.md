@@ -204,6 +204,7 @@ nos revert --all                # undo everything this tool has ever done here
 nos journal                     # the full change log
 nos doctor                      # environment report, for bug reports
 nos check                       # what this PC does that costs more than any tweak
+nos security                    # how well this PC is protected
 nos games                       # installed games, their program, their per-game settings
 ```
 
@@ -337,7 +338,7 @@ src/Nostos.Service/  LocalSystem service: ACL'd pipe, reconciler.
 src/Nostos.Cli/      `nos`.
 src/Nostos.App/      Avalonia desktop app. Bootstraps itself on launch; talks to the service or the engine.
 tools/                        Maintainer tooling. Release signing. Never shipped.
-tests/                        1,367 tests, including catalog integrity rules enforced in CI.
+tests/                        1,628 tests, including catalog integrity rules enforced in CI.
 docs/tweaks/                  One page per tweak. Required.
 profiles/                     The three shipped profiles: Basic, Intermediate, Expert.
 ```
@@ -370,13 +371,14 @@ change your machine is short enough to read in full.
 - [ ] Service control tweaks, NIC properties
 - [x] Per-game settings: GPU preference, windowed and fullscreen optimizations, NVIDIA profile
 - [x] NVIDIA driver profile inspector, with profile creation, all journaled and revertible
+- [x] Security: a check of the PC's protections, and a category of revertible hardening
 - [x] System check: refresh rate, memory channels and speed, GPU slot and more, read without WMI
 - [ ] Signed releases via [SignPath Foundation](https://signpath.org/) — see
       [docs/distribution.md](docs/distribution.md)
 
 ## A word on expectations
 
-Some of what circulates as gaming optimization is real, some is measurable but tiny, and some is
+Some of what circulates as Windows optimization is real, some is measurable but tiny, and some is
 pure folklore that has been copied between forum posts for fifteen years. This project's job is
 to tell you which is which, apply what you choose, and be able to undo all of it.
 

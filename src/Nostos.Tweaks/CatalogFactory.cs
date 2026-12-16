@@ -41,6 +41,15 @@ public static class CatalogFactory
         tweaks.Add(new ImagePriorityTweak());
         tweaks.Add(new TcpLatencyTweak());
 
+        // The Network page's fixes. Windows' own TCP defaults, put back with netsh, which keeps
+        // no history -- so each one journals the value it replaced. And a DNS provider per
+        // adapter, through the same call Settings makes.
+        tweaks.Add(TcpGlobalTweak.AutoTuning());
+        tweaks.Add(TcpGlobalTweak.Rss());
+        tweaks.Add(TcpGlobalTweak.Congestion());
+        tweaks.Add(new LegacyTcpCleanupTweak());
+        tweaks.AddRange(DnsProviderTweak.All());
+
         return tweaks;
     }
 

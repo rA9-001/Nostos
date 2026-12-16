@@ -61,6 +61,8 @@ The tweaks on this page sit in **three different categories**, on purpose:
 | `update.active-hours` | Interruptions |
 | `update.no-restart-notifications` | Interruptions |
 | `update.pin-windows-version` | Interruptions |
+| `update.delay-feature-updates` | Interruptions |
+| `update.delay-monthly-updates` | Interruptions |
 | `update.no-auto-restart` | Interruptions |
 | `update.notify-before-download` | Interruptions |
 | `update.delivery-optimization-off` | Ping |
@@ -91,14 +93,48 @@ A row here is **the same view model object** the Tweaks tab shows — not a copy
 models over one tweak is how a page ends up reading ON while the page beside it reads OFF, with
 nothing on screen to say which is right.
 
-Clicking a row switches it, the way a Startup row switches a program: apply if it is off,
-**revert if it is on**. Revert rather than "apply the opposite", because these have captured
-prior values, and putting the captured value back is the only undo that restores what was
-actually there rather than what this program believes the default to be.
+A switch applies the tweak if it is off and **reverts it if it is on**. Revert rather than "apply
+the opposite", because these have captured prior values, and putting the captured value back is the
+only undo that restores what was actually there rather than what this program believes the default
+to be.
 
-Risk and evidence chips stay on every row. These are real tweaks with real trade-offs, and a
-friendlier-looking page is the wrong place to stop saying so — `update.pin-windows-version` is
-rated Moderate and looks it.
+## Three cards
+
+Most people want to answer one question, not ten. So the page opens with three cards, and picking
+one sets everything:
+
+| Card | What it does |
+|---|---|
+| **Windows default** | Undoes everything on this page, the advanced settings included. |
+| **No surprises** (recommended) | Updates as usual, with no restart while somebody is signed in and no uploading to other PCs. |
+| **Security updates only** | The same, plus: monthly updates four days late, the yearly upgrade a year late, no drivers through Windows Update. Needs Windows Pro, because Home ignores the delays. |
+
+"Security updates only" is as close to the name as Windows allows: the security fixes come in one
+monthly update together with the ordinary ones, so that update is kept and the rest held back.
+
+The card that matches the PC is marked. Settings that are in no card are left alone, except by
+Windows default, and the page says how many are on. There is no card for turning updates off, for
+the reasons [below](#what-this-page-will-not-do).
+
+Going back restores the values Nostos recorded. A setting that something else turned on has no
+recorded value, so it stays on, and the app says so.
+
+## The single settings, in three groups
+
+Folded away under **Choose each setting yourself**.
+
+The page is read by people who have never heard of Delivery Optimization, so it has its own
+wording: a name and one sentence per row. What it costs, what it is set to and the risk and
+evidence ratings are behind **Details**, and **More options** opens the same tweak on the Tweaks
+page.
+
+| Group | What is in it |
+|---|---|
+| **Recommended** | What suits almost every PC: the same two the Basic profile turns on. |
+| **Optional** | Safe, and worth it only to somebody the thing bothers. |
+| **Advanced** | Folded away. Can leave a PC without updates or drivers it needed, or does nothing on most PCs. |
+
+A tweak nobody has placed goes under Advanced, and a test holds everything not rated Safe there.
 
 ## What this page will not do
 
@@ -123,8 +159,8 @@ stop the parts that interrupt you.**
 
 ## Editions
 
-Two of these are Windows Update for Business policies, which **Windows Home ignores outright**:
-`update.pin-windows-version` and `update.store-auto-download-off`. They are marked `proOnly` in
+Four of these are policies that **Windows Home ignores outright**: `update.pin-windows-version`,
+`update.delay-feature-updates`, `update.delay-monthly-updates` and `update.store-auto-download-off`. They are marked `proOnly` in
 the catalog and report themselves not applicable on Home rather than writing a value that would
 sit in the registry doing nothing. `nos doctor` prints the edition.
 

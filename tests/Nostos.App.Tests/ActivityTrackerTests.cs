@@ -190,4 +190,52 @@ public sealed class ActivityTrackerTests
 
         Assert.False(tracker.IsRunning);
     }
+
+    [Fact]
+    public async Task Work_says_how_far_it_has_got_and_where_it_is()
+    {
+        var (tracker, clock) = Build();
+
+        var scope = tracker.Begin("Updating 3 programs", page: 9);
+        await clock.AdvanceAsync();
+        Assert.Null(tracker.Fraction);
+
+        scope.Report(1, 3, "2 of 3: Git");
+
+        Assert.Equal(1 / 3d, tracker.Fraction!.Value, 3);
+        Assert.Equal("2 of 3: Git", tracker.Step);
+        Assert.Equal(9, tracker.Page);
+
+        await EndAsync(scope, clock);
+        Assert.False(tracker.IsVisible);
+    }
+
+    [Fact]
+    public async Task With_two_things_running_the_latest_is_shown_and_the_other_counted()
+    {
+        var (tracker, clock) = Build();
+
+        var first = tracker.Begin("Reading drive C:");
+        await clock.AdvanceAsync();
+        var second = tracker.Begin("Updating programs");
+
+        Assert.Equal("Updating programs", tracker.Caption);
+        Assert.Equal(1, tracker.Others);
+
+        await second.DisposeAsync();
+        Assert.Equal("Reading drive C:", tracker.Caption);
+        Assert.Equal(0, tracker.Others);
+
+        await EndAsync(first, clock);
+    }
+
+    [Fact]
+    public void Long_work_on_a_page_of_its_own_does_not_hold_the_background_refresh_up()
+    {
+        var (tracker, _) = Build();
+
+        _ = tracker.Begin("Reading drive C:", holdsRefresh: false);
+
+        Assert.False(tracker.IsRunning);
+    }
 }

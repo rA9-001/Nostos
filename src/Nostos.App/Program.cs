@@ -20,6 +20,14 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // A copy started as administrator to update programs for the window, and nothing else.
+        // Before anything else, because it opens no window and touches none of the app's data.
+        if (args.Length >= 2 && args[0] == Nostos.Win32.Apps.WingetBatch.Argument)
+        {
+            Nostos.Win32.Apps.WingetBatch.RunAsync(args[1], args[2..]).GetAwaiter().GetResult();
+            return;
+        }
+
         // Portable mode has to be decided before anything touches AppPaths, which is why it is
         // the first thing that happens. A folder containing "portable.txt" keeps its journal,
         // profiles and logs beside the executable instead of in %ProgramData%, so the whole

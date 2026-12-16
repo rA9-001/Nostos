@@ -29,6 +29,9 @@ public enum CheckActionKind
 
     /// <summary>Shows the matching row on the Tweaks tab, where it can be changed and undone.</summary>
     ShowTweak,
+
+    /// <summary>Runs a measurement the page does not take on its own, because it costs time or data: the speed test.</summary>
+    RunTest,
 }
 
 /// <param name="LabelKey">String-table key for the button.</param>
@@ -42,7 +45,8 @@ public sealed record CheckAction(CheckActionKind Kind, string Target, string Lab
 /// </summary>
 /// <param name="Id">The check, "memory.speed". Titles and explanations are keyed by it.</param>
 /// <param name="Outcome">Which of the check's sentences applies, "below".</param>
-/// <param name="Args">Fills that sentence: numbers, names, already in their final form.</param>
+/// <param name="Args">Fills that sentence: numbers, names, already in their final form. A string
+/// starting with "@" is a string-table key, for a word that has to be translated.</param>
 public sealed record CheckResult(
     string Id,
     CheckStatus Status,
@@ -90,12 +94,13 @@ public static partial class SystemChecks
         "gpu.driver",
         "power.plan",
         "windows.pagefile",
+        "storage.health",
+        "battery.health",
         "storage.free",
         "storage.games",
         "windows.gamemode",
         "windows.recording",
         "windows.hags",
-        "windows.memoryintegrity",
     ];
 
     public static IReadOnlyList<CheckResult> Evaluate(SystemFacts facts, DateOnly today)
@@ -111,12 +116,13 @@ public static partial class SystemChecks
         results.AddRange(Driver(facts.Gpus, today));
         results.Add(Power(facts.Power));
         results.Add(PagingFile(facts.Memory));
+        results.AddRange(DriveHealthChecks(facts.DriveHealth));
+        results.AddRange(BatteryChecks(facts.Batteries));
         results.Add(FreeSpace(facts.Drives));
         results.AddRange(Libraries(facts.Libraries, facts.Drives));
         results.Add(GameMode(facts.Windows));
         results.Add(Recording(facts.Windows));
         results.Add(Scheduling(facts.Windows));
-        results.Add(MemoryIntegrity(facts.Windows));
 
         return results
             .Select((result, index) => (result, index))
@@ -127,6 +133,94 @@ public static partial class SystemChecks
     }
 
     private static CheckResult Unknown(string id) => new(id, CheckStatus.Unknown, Unreadable, []);
+
+    // ------------------------------------------------------------------ drive and battery health
+
+    private static readonly CheckAction DisksSettings =
+        new(CheckActionKind.OpenSettings, "ms-settings:disksandvolumes", "check.action.disks");
+
+    /// <summary>
+    /// Each drive's own report on itself. A drive warns before it fails far more often than it
+    /// fails without warning, and nobody reads the warning: Windows keeps it in a place only
+    /// CrystalDiskInfo-style tools look. This is that look.
+    ///
+    /// Args, in order: the drive's label, life used, temperature, its letters (stable, so an open
+    /// row stays open across a re-check), hours powered on, and the count the outcome is about.
+    /// </summary>
+    public static IEnumerable<CheckResult> DriveHealthChecks(IReadOnlyList<DriveHealth>? drives)
+    {
+        const string id = "storage.health";
+        if (drives is null)
+        {
+            yield return Unknown(id);
+            yield break;
+        }
+
+        foreach (var d in drives)
+        {
+            var label = d.Letters.Length > 0 ? $"{d.Name} ({d.Letters})" : d.Name;
+            if (!d.Readable)
+            {
+                yield return new CheckResult(id, CheckStatus.Unknown, "nodata", [label, "", "", d.Letters, 0L, 0L]);
+                continue;
+            }
+
+            var life = d.LifeUsedPercent is { } used ? $"{used}%" : "–";
+            var temperature = d.TemperatureC is { } t ? $"{t} °C" : "–";
+            var hours = d.PowerOnHours ?? 0;
+            object[] Args(long count) => [label, life, temperature, d.Letters, hours, count];
+            var hot = d.IsSsd == false ? 55 : 70;
+
+            if (d.FailurePredicted == true || d.CriticalWarning is > 0)
+                yield return new CheckResult(id, CheckStatus.Problem, "failing", Args(0), DisksSettings);
+            else if (d.Pending is > 0 || (d.MediaErrors is > 0 && !d.IsNvme))
+                yield return new CheckResult(id, CheckStatus.Problem, "badsectors", Args((d.Pending ?? 0) + (d.MediaErrors ?? 0)), DisksSettings);
+            else if (d.AvailableSparePercent is { } spare && d.SpareThresholdPercent is { } threshold and > 0 && spare < threshold)
+                yield return new CheckResult(id, CheckStatus.Problem, "spare", Args(spare), DisksSettings);
+            else if (d.LifeUsedPercent is >= 100)
+                yield return new CheckResult(id, CheckStatus.Problem, "wornout", Args(d.LifeUsedPercent.Value), DisksSettings);
+            else if (d.LifeUsedPercent is >= 80)
+                yield return new CheckResult(id, CheckStatus.Consider, "worn", Args(d.LifeUsedPercent.Value), DisksSettings);
+            else if (d.Reallocated is > 0)
+                yield return new CheckResult(id, CheckStatus.Consider, "reallocated", Args(d.Reallocated.Value), DisksSettings);
+            else if (d.IsNvme && d.MediaErrors is > 0)
+                yield return new CheckResult(id, CheckStatus.Consider, "errors", Args(d.MediaErrors.Value));
+            else if (d.TemperatureC is { } c && c >= hot)
+                yield return new CheckResult(id, CheckStatus.Consider, "hot", Args(c));
+            else
+                yield return new CheckResult(id, CheckStatus.Good, d.LifeUsedPercent is null ? "okdisk" : "ok", Args(0));
+        }
+    }
+
+    /// <summary>
+    /// A laptop battery against itself when new. Below about 80% the running time people notice
+    /// has gone; below half it is the reason the laptop dies in a meeting. Nothing for a desktop.
+    ///
+    /// Args: label, percent of new, Wh now, Wh new (stable), charge cycles.
+    /// </summary>
+    public static IEnumerable<CheckResult> BatteryChecks(IReadOnlyList<BatteryHealth>? batteries)
+    {
+        const string id = "battery.health";
+        foreach (var b in batteries ?? [])
+        {
+            if (b.DesignMilliwattHours <= 0 || b.FullChargeMilliwattHours <= 0)
+            {
+                yield return Unknown(id);
+                continue;
+            }
+
+            var percent = (int)Math.Round(100.0 * Math.Min(b.FullChargeMilliwattHours, b.DesignMilliwattHours) / b.DesignMilliwattHours);
+            object[] args = [b.Name is { Length: > 0 } name ? name : "Battery", percent,
+                Math.Round(b.FullChargeMilliwattHours / 1000.0, 1), Math.Round(b.DesignMilliwattHours / 1000.0, 1), b.CycleCount ?? 0];
+
+            yield return percent switch
+            {
+                < 50 => new CheckResult(id, CheckStatus.Problem, "poor", args),
+                < 80 => new CheckResult(id, CheckStatus.Consider, "worn", args),
+                _ => new CheckResult(id, CheckStatus.Good, "ok", args),
+            };
+        }
+    }
 
     // ------------------------------------------------------------------ display
 
@@ -620,23 +714,6 @@ public static partial class SystemChecks
     }
 
     /// <summary>
-    /// Memory Integrity, Windows' hypervisor-protected code integrity. A real security feature
-    /// with a real cost in some games. Never presented as a problem, and never switched by this
-    /// program: the page says what it costs and where the switch is, and the reader decides.
-    /// </summary>
-    private static CheckResult MemoryIntegrity(WindowsFacts? windows)
-    {
-        const string id = "windows.memoryintegrity";
-        return windows?.MemoryIntegrityOn switch
-        {
-            null => Unknown(id),
-            true => new CheckResult(id, CheckStatus.Consider, "on", [],
-                new CheckAction(CheckActionKind.OpenSettings, "windowsdefender://coreisolation", "check.action.coreisolation")),
-            false => new CheckResult(id, CheckStatus.Good, "off", []),
-        };
-    }
-
-    /// <summary>
     /// Every target an action may open. A result carries its target as data, and only these are
     /// ever started: the page cannot be talked into launching anything else.
     /// </summary>
@@ -646,7 +723,15 @@ public static partial class SystemChecks
         "ms-settings:display-advancedgraphics",
         "ms-settings:powersleep",
         "ms-settings:storagesense",
+        "ms-settings:disksandvolumes",
+        "ms-settings:privacy-webcam",
+        "ms-settings:privacy-microphone",
+        "ms-settings:privacy-location",
+        "ms-settings:privacy",
         "windowsdefender://coreisolation",
+        "windowsdefender://network",
+        "windowsdefender://threat",
+        "UserAccountControlSettings.exe",
         "SystemPropertiesPerformance.exe",
     };
 }

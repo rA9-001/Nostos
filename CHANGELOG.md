@@ -3,6 +3,83 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## Unreleased
+
+Nostos is no longer only about games: it is a Windows utility, with gaming as one part of it.
+
+### Added
+- **A Storage view on the Apps page.** A bar per drive showing what fills it -- programs, Windows,
+  your files, program data, other, free -- and a table of the largest programs, folders and files,
+  where every folder can be opened to see what is in it, and the Recycle Bin can be emptied. See
+  [docs/uninstaller.md](docs/uninstaller.md#the-storage-view).
+- **A Security page, and `nos security`.** Reads the antivirus, firewall, account control, drive
+  encryption, Secure Boot, TPM, Memory Integrity, sign-in protection and remote access, and says
+  what to do about anything that is off. Nostos never turns a protection off, and a test now
+  holds the catalog to that. See [docs/security.md](docs/security.md).
+- **Program updates on the Apps page**: checks with winget which programs have a newer version,
+  and updates the ones you tick, or all of them, silently and one at a time. Each update is in
+  History. See [docs/app-updates.md](docs/app-updates.md).
+- **Privacy page**: which apps used the camera, microphone and location in the last 30 days (and
+  whether one is using it right now), and the Windows settings that share what you do, each with
+  a Turn off button and Turn all off. Five new privacy tweaks: tailored experiences, online
+  speech recognition, typing and inking data, the language list for websites, feedback requests.
+- **Network page**: measures the connection (ping and jitter to the router and to the internet,
+  packet loss, the DNS servers raced against Cloudflare, Google and Quad9, the largest packet
+  that gets through) and, on request, a speed test that measures bufferbloat: how much the ping
+  rises while the line is full. Windows' TCP settings are then checked against what was measured,
+  and **Optimize** applies only the fixes the measurements call for. Seven new tweaks put back
+  what old tuning tools changed (receive window auto-tuning, CUBIC congestion control,
+  receive-side scaling, XP-era registry values) or switch to a DNS provider that measured clearly
+  faster. See [docs/network.md](docs/network.md).
+- **Drive and battery health** in the System check: each drive's own report (failing, unreadable
+  sectors, wear, temperature, hours), read without administrator rights, and each laptop
+  battery's capacity against new.
+- **Startup and boot time**: the Startup page now shows how long the last start of Windows took
+  (firmware, Windows until sign-in, and what started after), and for each entry when it started
+  and how much memory it holds. It also lists scheduled tasks that run at sign-in or start-up and
+  other software's services that start with Windows, each switchable and nothing deleted.
+- **Windows apps on the Apps page**: Microsoft's own apps in four groups, from safe to remove to
+  needed for Game Pass, each removable for your account and back from the Store in one click.
+- **Installing programs from the Apps page**, each with its own logo: common programs in categories and a search of all
+  of winget, installed for every user where they offer it so Nostos can update them later.
+- **A welcome page**, which the app now opens on: what the system and security checks found, free
+  space and startup apps at a glance, and shortcuts to the usual things.
+- **Two update delays**, used by the new *Security updates only* choice: the yearly Windows upgrade a
+  year late, and the monthly updates four days late. Windows Pro only, as Home ignores both.
+- **Eight hardening tweaks and a Security profile**: SmartScreen and unwanted-program blocking,
+  AutoRun, LLMNR, file extensions, Remote Assistance, Remote Desktop and LSA protection.
+
+### Changed
+- **The app is much lighter.** Sitting idle it kept between one and four processor cores' worth of
+  work going; it now uses a few percent of one. Hidden loading rings and progress bars no longer
+  keep redrawing the window, and the Cleanup page no longer starts a second scan on top of the first.
+- **Everything that takes a while shows at the top of the window**, whichever page started it:
+  what it is doing, how far it has got with a filling bar and a percentage where that is known,
+  which item it is on, and a button back to its page. Other pages stay usable meanwhile.
+- **Going back to a page is immediate**: a page is built once and kept, instead of being rebuilt on
+  every visit, and it no longer fades in.
+- **Faster scans.** Cleanup asks Windows about a folder at a time instead of about every file (97
+  seconds down to 5 on a Temp folder with 500,000 files), and the Storage view reads a drive in
+  about half the time.
+- **How Windows Update behaves is a choice of three cards**: *Windows default*, *No surprises*
+  (recommended) and *Security updates only*. The single settings are still there below, folded away,
+  in plain words and with what each one costs behind *Details*.
+- **The Startup page lists what is switched on first**, then what is off, each by name.
+- **The pages are in a sidebar, in groups** -- Overview, Optimize, Protect, Gaming, Windows --
+  instead of one row of eleven tabs.
+- The *Gaming* half of the catalog is now *Performance & Gaming*, with *Security* beside it.
+- Memory Integrity moved from the System check, where having it on was something to reconsider,
+  to the Security page, where having it on is right.
+- The System check is the second page, and no longer empty until it is clicked twice.
+- **A profile says beforehand what it cannot do on this PC**, with the reason on each row, counts only
+  what is possible, and has the number it will change on its button.
+- The background service is called *Nostos Windows Utility*.
+
+### Fixed
+- The Ultimate Performance power plan failed to apply where the PC had it under an id of its own,
+  which is what Windows gives every copy of it. The existing copy is now found and used.
+- A profile card went on showing the counts from before it was applied.
+
 ## 0.5.0 - 2026-12-12
 
 ### Added

@@ -115,13 +115,11 @@
                text beside it. -->
           <Panel DockPanel.Dock="Left" Width="22" Height="22" Margin="0,0,14,0"
                  VerticalAlignment="Center">
-            <Ellipse Classes="spinner" Width="22" Height="22"
-                     Opacity="{Binding IsWorking, Converter={StaticResource OpacityWhenTrue}}">
-              <Ellipse.Transitions>
-                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.18" /></Transitions>
-              </Ellipse.Transitions>
-            </Ellipse>
-            <Ellipse Classes="pulse" Width="9" Height="9"
+            <!-- Collapsed, never faded out. An animation on a transparent control still runs,
+                 and each of its frames redraws the window: hidden by opacity, this ring alone
+                 kept a third of a processor core busy for as long as the window was open. -->
+            <views:BusyRing Width="22" Height="22" IsVisible="{Binding IsWorking}" />
+            <Ellipse Classes="live" Width="9" Height="9"
                      HorizontalAlignment="Center" VerticalAlignment="Center"
                      Opacity="{Binding IsWorking, Converter={StaticResource OpacityWhenFalse}}">
               <Ellipse.Transitions>
@@ -135,17 +133,27 @@
             <TextBlock Classes="faint" Text="{Binding LastUpdatedText}" />
           </Border>
 
+          <!-- How far, in numbers, and the way back to the page doing it. -->
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="14,0,0,0">
+            <TextBlock FontSize="{DynamicResource FontLead}" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{DynamicResource AccentBright}"
+                       IsVisible="{Binding HasActivityPercent}" Text="{Binding ActivityPercentText}" />
+            <Button Classes="compact" IsVisible="{Binding CanGoToActivity}" Content="{loc:Tr activity.show}"
+                    Command="{Binding GoToActivityCommand}" />
+          </StackPanel>
+
           <StackPanel Spacing="3">
             <TextBlock Text="{Binding ActivityTitle}" FontWeight="SemiBold" FontSize="{DynamicResource FontLead}"
                        TextTrimming="CharacterEllipsis"
                        Foreground="{Binding StatusIsError, Converter={x:Static views:BoolBrushes.ErrorNormal}}" />
             <TextBlock Text="{Binding ActivityDetail}" Classes="muted" FontSize="{DynamicResource FontSecondary}"
-                       TextTrimming="CharacterEllipsis" />
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ActivityDetail}" />
 
             <!-- Always present at a fixed height, so its arrival never resizes anything. It
                  only animates while it is being looked at. -->
-            <ProgressBar Height="3" Margin="0,5,0,0"
-                         IsIndeterminate="{Binding IsWorking}"
+            <ProgressBar Height="4" Margin="0,5,0,0" Minimum="0" Maximum="1"
+                         Value="{Binding ActivityFraction}"
+                         IsIndeterminate="{Binding ActivityIndeterminate}"
                          Opacity="{Binding IsWorking, Converter={StaticResource OpacityWhenTrue}}">
               <ProgressBar.Transitions>
                 <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.18" /></Transitions>
@@ -199,19 +207,21 @@
       <!-- ================================================================= content -->
       <TabControl Grid.Row="3" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}">
 
-        <!-- First, because it is where somebody new should start: what this PC is doing wrong
-             that no tweak can fix. Its index is MainWindowViewModel.SystemCheckTab. -->
+        <!-- Grouped by what somebody came to do. Tag is the group's heading, drawn above the first
+             page of each group by the TabItem theme. A heading that was an item of its own could
+             be selected, and would shift the positions MainWindowViewModel.*Tab name. -->
+        <!-- No IsSelected binding on the first page. It is selected before bindings run, and one
+             from a view model that starts out false takes that away again. -->
+        <TabItem Header="{loc:Tr tab.welcome}" Tag="{loc:Tr nav.overview}">
+          <views:WelcomeView DataContext="{Binding Welcome}" />
+        </TabItem>
+
         <TabItem Header="{loc:Tr tab.check}" IsSelected="{Binding SystemCheck.IsActive, Mode=TwoWay}">
-          <views:SystemCheckView Classes="page" DataContext="{Binding SystemCheck}" />
+          <views:SystemCheckView DataContext="{Binding SystemCheck}" />
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.tweaks}">
-          <views:TweaksView Classes="page" />
-        </TabItem>
-
-        <!-- Per-game settings. Its index is MainWindowViewModel.GamesTab. -->
-        <TabItem Header="{loc:Tr tab.games}" IsSelected="{Binding Games.IsActive, Mode=TwoWay}">
-          <views:GamesView Classes="page" DataContext="{Binding Games}" />
+        <TabItem Header="{loc:Tr tab.tweaks}" Tag="{loc:Tr nav.optimize}">
+          <views:TweaksView />
         </TabItem>
 
         <TabItem Header="{loc:Tr tab.profiles}">
@@ -262,6 +272,13 @@
                                 <TextBlock Classes="chiptext" Text="{Binding AppliedText}"
                                            Foreground="{DynamicResource RiskSafe}" />
                               </Border>
+
+                              <!-- Said here, so nobody presses Apply to find it out. -->
+                              <Border Classes="chip" VerticalAlignment="Center"
+                                      IsVisible="{Binding HasUnavailable}">
+                                <TextBlock Classes="chiptext" Text="{Binding UnavailableText}"
+                                           Foreground="{DynamicResource Muted}" />
+                              </Border>
                             </StackPanel>
                             <TextBlock Text="{Binding Description}" TextWrapping="Wrap"
                                        Classes="muted" LineHeight="22" />
@@ -279,7 +296,7 @@
 
                         <!-- Not the accent fill: three profiles are three equal choices, and a
                              screen with three primary buttons has none. -->
-                        <Button Grid.Column="1" Content="{loc:Tr profiles.apply}"
+                        <Button Grid.Column="1" Content="{Binding ApplyLabel}" IsEnabled="{Binding CanApply}"
                                 VerticalAlignment="Center" Margin="20,0,0,0"
                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ApplyProfileCommand}"
                                 CommandParameter="{Binding}" />
@@ -297,7 +314,7 @@
                       <StackPanel Margin="0,14,0,0" Spacing="6" IsVisible="{Binding IsApplying}">
                         <ProgressBar Height="3" Minimum="0" Maximum="1"
                                      Value="{Binding ProgressFraction}"
-                                     IsIndeterminate="{Binding !HasCountedProgress}" />
+                                     IsIndeterminate="{Binding IsAwaitingCount}" />
                         <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}"
                                    Text="{Binding ProgressText}"
                                    IsVisible="{Binding HasCountedProgress}" />
@@ -360,14 +377,17 @@
                                                        Text="{Binding StateGlyph}"
                                                        Foreground="{Binding StateBrushKey,
                                                                             Converter={StaticResource BrushFromKey}}" />
-                                            <Ellipse Classes="spinner" IsVisible="{Binding IsRunning}"
+                                            <views:BusyRing IsVisible="{Binding IsRunning}"
                                                      HorizontalAlignment="Center"
                                                      VerticalAlignment="Center" />
                                           </Panel>
 
-                                          <TextBlock Grid.Column="2" Text="{Binding Title}"
-                                                     TextTrimming="CharacterEllipsis"
-                                                     VerticalAlignment="Center" />
+                                          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted" TextWrapping="Wrap"
+                                                       Text="{Binding UnavailableReason}"
+                                                       IsVisible="{Binding HasReason}" />
+                                          </StackPanel>
 
                                           <Border Grid.Column="3" Classes="chip"
                                                   VerticalAlignment="Center" Margin="10,0,0,0"
@@ -397,36 +417,45 @@
         </TabItem>
 
         <TabItem Header="{loc:Tr tab.startup}">
-          <views:StartupView Classes="page" />
+          <views:StartupView />
         </TabItem>
 
-        <!-- The driver's per-game profiles. Its own view model, and nothing is read until the
-             tab is first selected: listing eight thousand profiles is not free, and a machine
-             without an NVIDIA card should never try. -->
+        <TabItem Header="{loc:Tr tab.network}" IsSelected="{Binding Network.IsActive, Mode=TwoWay}">
+          <views:SystemCheckView DataContext="{Binding Network}" />
+        </TabItem>
+
+        <TabItem Header="{loc:Tr tab.security}" Tag="{loc:Tr nav.security}" IsSelected="{Binding Security.IsActive, Mode=TwoWay}">
+          <views:SystemCheckView DataContext="{Binding Security}" />
+        </TabItem>
+
+        <TabItem Header="{loc:Tr tab.privacy}" IsSelected="{Binding Privacy.IsActive, Mode=TwoWay}">
+          <views:SystemCheckView DataContext="{Binding Privacy}" />
+        </TabItem>
+
+        <TabItem Header="{loc:Tr tab.games}" Tag="{loc:Tr nav.gaming}" IsSelected="{Binding Games.IsActive, Mode=TwoWay}">
+          <views:GamesView DataContext="{Binding Games}" />
+        </TabItem>
+
         <TabItem Header="{loc:Tr tab.nvidia}" IsSelected="{Binding Nvidia.IsActive, Mode=TwoWay}">
-          <views:NvidiaView Classes="page" DataContext="{Binding Nvidia}" />
+          <views:NvidiaView DataContext="{Binding Nvidia}" />
         </TabItem>
 
-        <!-- After Startup, because both are pages about what Windows does on its own rather
-             than pages of catalog. Its rows are the same view models the Tweaks tab holds, so
-             switching one here shows there too. -->
-        <TabItem Header="{loc:Tr tab.updates}">
-          <views:UpdatesView Classes="page" />
+        <TabItem Header="{loc:Tr tab.updates}" Tag="{loc:Tr nav.system}">
+          <views:UpdatesView />
         </TabItem>
 
-        <!-- After the Windows pages, because this one is about the programs you chose to put
-             on the machine rather than about what Windows does on its own. -->
         <TabItem Header="{loc:Tr tab.apps}" IsSelected="{Binding AppsActive, Mode=TwoWay}">
-          <views:AppsView Classes="page" />
+          <views:AppsView />
         </TabItem>
 
         <TabItem Header="{loc:Tr tab.cleanup}">
-          <views:CleanupView Classes="page" />
+          <views:CleanupView />
         </TabItem>
 
         <TabItem Header="{loc:Tr tab.history}">
-          <views:HistoryView Classes="page" />
+          <views:HistoryView />
         </TabItem>
+
       </TabControl>
 
     </Grid>
@@ -462,7 +491,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
-          <ProgressBar IsIndeterminate="True" Height="3" />
+          <ProgressBar IsIndeterminate="{Binding IsSettingUp}" Height="3" />
         </StackPanel>
       </Border>
     </Border>

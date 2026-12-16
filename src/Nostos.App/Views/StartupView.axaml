@@ -30,7 +30,7 @@
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{DynamicResource CornerCard}" />
-      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="Padding" Value="14,12" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="FontWeight" Value="Normal" />
@@ -62,9 +62,9 @@
     <!-- Both halves of the switch are always in the tree and one of them is transparent, so a
          flipped row crossfades instead of blinking. -->
     <Style Selector="Border.switch">
-      <Setter Property="Width" Value="46" />
-      <Setter Property="Height" Value="24" />
-      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Width" Value="58" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="CornerRadius" Value="16" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Transitions">
         <Transitions>
@@ -90,133 +90,134 @@
     </Style>
   </UserControl.Styles>
 
+  <!-- One scrolling page rather than a fixed header over a short list: the explanation and the
+       boot card are read once, the list is what is used, so the list gets the whole height as soon
+       as the page is scrolled. -->
   <Border Classes="panel" Padding="10,14,10,10">
-    <DockPanel>
+    <ScrollViewer>
+      <StackPanel Margin="4,0,10,4" Spacing="12">
 
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,2,14,16">
-        <StackPanel Grid.Column="0" Spacing="4" MaxWidth="900" HorizontalAlignment="Left">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Classes="title" VerticalAlignment="Center"
-                       Text="{loc:Tr startup.heading}" />
-            <Border Classes="chip" VerticalAlignment="Center">
-              <TextBlock Classes="chiptext" Text="{Binding StartupSummary}"
-                         Foreground="{DynamicResource Muted}" />
-            </Border>
+        <Grid ColumnDefinitions="*,Auto" Margin="10,2,4,0">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="title" VerticalAlignment="Center" Text="{loc:Tr startup.heading}" />
+              <Border Classes="chip" VerticalAlignment="Center">
+                <TextBlock Classes="chiptext" Text="{Binding StartupSummary}" Foreground="{DynamicResource Muted}" />
+              </Border>
+            </StackPanel>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{loc:Tr startup.blurb}"
+                       ToolTip.Tip="{loc:Tr startup.blurb.more}" />
           </StackPanel>
-          <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="22"
-                     Text="{loc:Tr startup.blurb}" />
+          <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Top"
+                  Command="{Binding RefreshStartupCommand}" Content="{loc:Tr startup.refresh}" />
+        </Grid>
 
-          <!-- Says outright what the rows do. The affordance should carry this on its own and
-               mostly now does, but one line costs nothing, and this is a list where a misread
-               costs somebody their audio driver at the next boot. -->
-          <TextBlock Classes="faint" TextWrapping="Wrap" Margin="0,2,0,0"
-                     Text="{loc:Tr startup.hint}" />
+        <!-- How the last start went, in one row: the PC's firmware, Windows up to sign-in, what
+             started after it, and what is usual. What each figure means is on its tooltip. -->
+        <Border Classes="card" Padding="18,12" IsVisible="{Binding StartupBoot.HasBoot}">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="section" VerticalAlignment="Center" Text="{loc:Tr boot.heading}" />
+              <TextBlock Grid.Column="1" Classes="faint" FontSize="{DynamicResource FontDetail}"
+                         VerticalAlignment="Center" Text="{Binding StartupBoot.LastStartText}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="1" Background="Transparent" IsVisible="{Binding StartupBoot.HasFirmware}"
+                          ToolTip.Tip="{loc:Tr boot.firmware.note}">
+                <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr boot.firmware}" />
+                <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Text="{Binding StartupBoot.FirmwareText}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="1" Background="Transparent" IsVisible="{Binding StartupBoot.HasSignIn}"
+                          ToolTip.Tip="{loc:Tr boot.signin.note}">
+                <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr boot.signin}" />
+                <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Text="{Binding StartupBoot.SignInText}" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="1" Background="Transparent" ToolTip.Tip="{Binding StartupBoot.ProgramsDetail}">
+                <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr boot.programs}" />
+                <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Text="{Binding StartupBoot.ProgramsShort}" />
+              </StackPanel>
+              <StackPanel Grid.Column="3" Spacing="1" Background="Transparent" IsVisible="{Binding StartupBoot.HasAverage}"
+                          ToolTip.Tip="{Binding StartupBoot.AverageText}">
+                <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr boot.usual}" />
+                <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Text="{Binding StartupBoot.AverageValue}" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap"
+                       IsVisible="{Binding StartupBoot.WasFastStartup}" Text="{loc:Tr boot.faststartup}" />
+          </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="4,0">
+          <Button Classes="modetab" Classes.selected="{Binding StartupFilterAll}" Content="{Binding StartupFilterAllText}"
+                  Command="{Binding StartupFilterCommand}" CommandParameter="All" />
+          <Button Classes="modetab" Classes.selected="{Binding StartupFilterPrograms}" Content="{Binding StartupFilterProgramsText}"
+                  Command="{Binding StartupFilterCommand}" CommandParameter="Program" />
+          <Button Classes="modetab" Classes.selected="{Binding StartupFilterTasks}" Content="{Binding StartupFilterTasksText}"
+                  Command="{Binding StartupFilterCommand}" CommandParameter="Task" />
+          <Button Classes="modetab" Classes.selected="{Binding StartupFilterServices}" Content="{Binding StartupFilterServicesText}"
+                  Command="{Binding StartupFilterCommand}" CommandParameter="Service" />
         </StackPanel>
 
-        <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Top" Margin="20,0,0,0"
-                Command="{Binding RefreshStartupCommand}"
-                Content="{loc:Tr startup.refresh}" />
-      </Grid>
+        <!-- A refused write gets a banner rather than a red row: the reason is usually about the
+             machine ("the service is not installed") rather than about that one program. -->
+        <Border Classes="banner danger" Margin="0" IsVisible="{Binding HasStartupError}">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Grid.Column="0" Width="3" CornerRadius="2" Margin="0,1,15,1" Background="{DynamicResource DangerText}" />
+            <TextBlock Grid.Column="1" Classes="muted" TextWrapping="Wrap" Text="{Binding StartupError}" />
+          </Grid>
+        </Border>
 
-      <!-- A refused write gets a banner rather than a red row: the reason is usually about the
-           machine ("the service is not installed") rather than about that one program, and it
-           would read as though that program were broken. -->
-      <Border DockPanel.Dock="Top" Classes="banner danger" Margin="14,0,14,14"
-              IsVisible="{Binding HasStartupError}">
-        <Grid ColumnDefinitions="Auto,*">
-          <Border Grid.Column="0" Width="3" CornerRadius="2" Margin="0,1,15,1"
-                  Background="{DynamicResource DangerText}" />
-          <TextBlock Grid.Column="1" Classes="muted" TextWrapping="Wrap"
-                     Text="{Binding StartupError}" />
-        </Grid>
-      </Border>
+        <TextBlock Classes="muted" Margin="0,20,0,0" HorizontalAlignment="Center"
+                   Text="{loc:Tr startup.empty}" IsVisible="{Binding !StartupItems.Count}" />
 
-      <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="14,20,14,0"
-                 HorizontalAlignment="Center"
-                 Text="{loc:Tr startup.empty}"
-                 IsVisible="{Binding !StartupItems.Count}" />
-
-      <ScrollViewer>
-        <ItemsControl ItemsSource="{Binding StartupItems}" Margin="4,0,4,4">
+        <ItemsControl ItemsSource="{Binding StartupItems}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:StartupItemViewModel">
 
-              <Button Classes="startuprow" Margin="0,1"
+              <!-- The whole row is the switch. Two lines of text at most: the name, then what it
+                   costs (or where it starts from, when it is off); the full path and where Windows
+                   keeps it are on the tooltip, for whoever needs them. -->
+              <Button Classes="startuprow" Margin="0,2"
+                      IsVisible="{Binding IsShown}"
                       IsEnabled="{Binding IsInteractive}"
-                      ToolTip.Tip="{Binding ToggleHint}"
+                      ToolTip.Tip="{Binding RowTip}"
                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleStartupCommand}"
                       CommandParameter="{Binding}">
 
                 <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="14">
+                  <Border Grid.Column="0" Width="3" Height="36" CornerRadius="2" VerticalAlignment="Center"
+                          IsVisible="{Binding IsEnabled}" Background="{DynamicResource RiskSafe}" />
 
-                  <!-- A bar rather than another word. Reading down the left edge answers "what
-                       starts with my PC" in one movement, which is the question the tab exists
-                       for; everything else on the row is detail you only want once you have
-                       found the program you were looking for. -->
-                  <Border Grid.Column="0" Width="3" Height="34" CornerRadius="2"
-                          VerticalAlignment="Center"
-                          IsVisible="{Binding IsEnabled}"
-                          Background="{DynamicResource RiskSafe}" />
-
-                  <!-- The icon is the fastest way to recognise a program, and the reason this
-                       list reads better than a column of registry value names. A fixed 28px box
-                       whether or not there is an icon, so the names below stay in one column. -->
-                  <Border Grid.Column="1" Width="28" Height="28" VerticalAlignment="Center"
-                          Opacity="{Binding RowOpacity}"
-                          CornerRadius="{DynamicResource CornerControl}">
-                    <Image Source="{Binding Icon}" Width="24" Height="24"
-                           IsVisible="{Binding HasIcon}"
+                  <Border Grid.Column="1" Width="32" Height="32" VerticalAlignment="Center"
+                          Opacity="{Binding RowOpacity}" CornerRadius="{DynamicResource CornerControl}">
+                    <Image Source="{Binding Icon}" Width="28" Height="28" IsVisible="{Binding HasIcon}"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                   </Border>
 
-                  <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center"
-                              Opacity="{Binding RowOpacity}">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                  <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center" Opacity="{Binding RowOpacity}">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{DynamicResource FontLead}"
                                TextTrimming="CharacterEllipsis" />
-
-                    <!-- The path under the name, because a Run value's name is chosen by whoever
-                         wrote the installer: "RtkAudUService" and "Update.exe" mean nothing on
-                         their own, and where a thing came from is what identifies it. -->
-                    <TextBlock Classes="faint mono" FontSize="{DynamicResource FontDetail}"
-                               TextTrimming="CharacterEllipsis"
-                               Text="{Binding Path}" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextTrimming="CharacterEllipsis"
+                               Text="{Binding Detail}" />
                   </StackPanel>
 
-                  <!-- Where the entry lives and who it applies to. Muted, because it is the
-                       answer to a question most readers will not ask, and the one that
-                       explains why a row sometimes needs the service. -->
-                  <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center"
-                              HorizontalAlignment="Right" Opacity="{Binding RowOpacity}">
-                    <Border Classes="chip" HorizontalAlignment="Right">
-                      <TextBlock Classes="chiptext" Text="{Binding ScopeText}"
-                                 Foreground="{DynamicResource Muted}" />
-                    </Border>
-
-                    <!-- The switch stays, and says what would let it move. -->
-                    <Border Classes="chip" HorizontalAlignment="Right"
-                            Background="{DynamicResource WarningTint}"
+                  <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right"
+                              Opacity="{Binding RowOpacity}">
+                    <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" HorizontalAlignment="Right"
+                               Text="{Binding KindScopeText}" />
+                    <Border Classes="chip" HorizontalAlignment="Right" Background="{DynamicResource WarningTint}"
                             IsVisible="{Binding NeedsAdmin}">
-                      <TextBlock Classes="chiptext" Text="{loc:Tr admin.badge}"
-                                 Foreground="{DynamicResource Warning}" />
+                      <TextBlock Classes="chiptext" Text="{loc:Tr admin.badge}" Foreground="{DynamicResource Warning}" />
                     </Border>
-                    <TextBlock Classes="faint" FontSize="{DynamicResource FontLabel}" HorizontalAlignment="Right"
-                               Text="{Binding Location}" />
                   </StackPanel>
 
-                  <!-- A switch rather than a word. "On" and "Off" describe a state; a switch
-                       with its knob on one side describes a state *and* which way it moves,
-                       which is the part that was missing. -->
-                  <Panel Grid.Column="4" Width="46" Height="24" VerticalAlignment="Center">
-
+                  <Panel Grid.Column="4" Width="58" Height="32" VerticalAlignment="Center" Margin="6,0,2,0">
                     <Border Classes="switch off" Opacity="{Binding OffOpacity}">
-                      <Ellipse Width="16" Height="16" Margin="3,0"
-                               HorizontalAlignment="Left" VerticalAlignment="Center"
+                      <Ellipse Width="22" Height="22" Margin="4,0" HorizontalAlignment="Left" VerticalAlignment="Center"
                                Fill="{DynamicResource Muted}" />
                     </Border>
-
                     <Border Classes="switch on" Opacity="{Binding OnOpacity}">
-                      <Ellipse Width="16" Height="16" Margin="3,0"
-                               HorizontalAlignment="Right" VerticalAlignment="Center"
+                      <Ellipse Width="22" Height="22" Margin="4,0" HorizontalAlignment="Right" VerticalAlignment="Center"
                                Fill="{DynamicResource RiskSafe}" />
                     </Border>
                   </Panel>
@@ -225,7 +226,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </ScrollViewer>
-    </DockPanel>
+      </StackPanel>
+    </ScrollViewer>
   </Border>
 </UserControl>

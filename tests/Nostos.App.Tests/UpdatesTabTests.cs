@@ -1,5 +1,6 @@
 using Nostos.App.ViewModels;
 using Nostos.Core.Abstractions;
+using Nostos.Core.Engine;
 using Nostos.Core.Localization;
 using Nostos.Ipc;
 using Nostos.Tweaks;
@@ -169,6 +170,173 @@ public sealed class UpdatesTabTests : IDisposable
         Strings.Language = Language.German;
 
         Assert.Equal("0 von 1 aktiv", window.UpdateSummary);
+    }
+
+    private static async Task<(MainWindowViewModel Window, FakeBackend Backend)> WholePageAsync()
+    {
+        var backend = new FakeBackend();
+        foreach (var tweak in CatalogFactory.CreateAll().Where(t => t.Metadata.Tags.Contains("windows-update")))
+            backend.Statuses.Add(Update(tweak.Metadata.Id));
+
+        var window = new MainWindowViewModel(backend);
+        await window.InitialiseAsync();
+        return (window, backend);
+    }
+
+    [Fact]
+    public async Task Every_update_tweak_is_on_the_page_once_in_plain_words_and_both_languages()
+    {
+        var (window, _) = await WholePageAsync();
+        var rows = window.UpdateGroups.SelectMany(g => g.Rows).ToList();
+
+        Assert.Equal(window.UpdateTweaks.Select(t => t.Id).Order(), rows.Select(r => r.Tweak.Id).Order());
+
+        foreach (var language in new[] { Language.English, Language.German })
+        {
+            Strings.Language = language;
+            Assert.All(rows, row =>
+            {
+                Assert.True(row.HasCost, $"{row.Tweak.Id} does not say what it costs in {language}");
+                Assert.NotEqual(row.Tweak.Title, row.Title);
+                Assert.NotEqual(row.Tweak.Summary, row.Benefit);
+            });
+        }
+    }
+
+    [Fact]
+    public async Task Only_what_the_Basic_profile_turns_on_is_recommended_and_the_rest_that_can_harm_is_folded_away()
+    {
+        var (window, _) = await WholePageAsync();
+
+        Assert.Equal(
+            ["update.delivery-optimization-off", "update.no-auto-restart"],
+            window.UpdateGroups[0].Rows.Select(r => r.Tweak.Id).Order());
+        Assert.Equal([true, true, false], window.UpdateGroups.Select(g => g.IsOpen));
+        Assert.All(
+            CatalogFactory.CreateAll().Where(t => t.Metadata.Risk != Risk.Safe),
+            t => Assert.Equal(UpdateSettingLevel.Advanced, UpdateSettingViewModel.LevelOf(t.Metadata.Id)));
+    }
+
+    private static Task Use(MainWindowViewModel window, UpdateMode mode)
+        => window.UseUpdateModeCommand.ExecuteAsync(window.UpdateModes.Single(m => m.Mode == mode));
+
+    [Fact]
+    public async Task Picking_the_recommended_card_turns_on_those_and_nothing_else()
+    {
+        var (window, backend) = await WholePageAsync();
+        Assert.Equal(UpdateMode.Default, window.UpdateModes.Single(m => m.IsCurrent).Mode);
+
+        await Use(window, UpdateMode.Recommended);
+
+        Assert.Equal(["update.delivery-optimization-off", "update.no-auto-restart"], backend.Applied.Order());
+        Assert.Empty(backend.Reverted);
+    }
+
+    [Fact]
+    public async Task Security_updates_only_adds_the_delays_and_leaves_drivers_alone()
+    {
+        var (window, backend) = await WholePageAsync();
+
+        await Use(window, UpdateMode.SecurityOnly);
+
+        Assert.Equal(
+            ["stability.driver-search-off", "update.delay-feature-updates", "update.delay-monthly-updates",
+                "update.delivery-optimization-off", "update.no-auto-restart"],
+            backend.Applied.Order());
+    }
+
+    [Fact]
+    public async Task Going_back_to_recommended_undoes_the_delays_and_leaves_what_no_card_covers()
+    {
+        var backend = new FakeBackend();
+        backend.Statuses.AddRange([
+            Update("update.no-auto-restart", applied: true),
+            Update("update.delay-monthly-updates", applied: true),
+            Update("update.no-restart-notifications", applied: true)]);
+        var window = new MainWindowViewModel(backend);
+        await window.InitialiseAsync();
+
+        await Use(window, UpdateMode.Recommended);
+        Assert.Equal(["update.delay-monthly-updates"], backend.Reverted);
+
+        backend.Reverted.Clear();
+        await Use(window, UpdateMode.Default);
+        Assert.Equal(3, backend.Reverted.Count);
+    }
+
+    [Fact]
+    public async Task On_Home_the_card_says_it_needs_Pro_and_does_nothing()
+    {
+        // Windows Home ignores the delays, and without them the card would not do what it is called.
+        var backend = new FakeBackend();
+        backend.Statuses.AddRange([
+            Update("update.no-auto-restart"), Update("update.delay-feature-updates", applicable: false)]);
+        var window = new MainWindowViewModel(backend);
+        await window.InitialiseAsync();
+
+        var card = window.UpdateModes.Single(m => m.Mode == UpdateMode.SecurityOnly);
+        Assert.True(card.IsProMissing);
+        Assert.False(card.CanPick);
+
+        await Use(window, UpdateMode.SecurityOnly);
+        Assert.Empty(backend.Applied);
+    }
+
+    [Fact]
+    public async Task The_card_in_use_is_marked_and_what_it_does_not_cover_is_said()
+    {
+        var window = await WindowAsync(
+            Update("update.no-auto-restart", applied: true),
+            Update("stability.driver-search-off"),
+            Update("update.no-restart-notifications", applied: true));
+
+        Assert.Equal(UpdateMode.Recommended, window.UpdateModes.Single(m => m.IsCurrent).Mode);
+        Assert.Contains("1", window.UpdateModeNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_mix_of_its_own_marks_no_card_and_says_so()
+    {
+        var window = await WindowAsync(
+            Update("update.no-auto-restart"),
+            Update("update.delay-monthly-updates", applied: true));
+
+        Assert.DoesNotContain(window.UpdateModes, m => m.IsCurrent);
+        Assert.Equal(Strings.Get("updates.mode.custom"), window.UpdateModeNote);
+    }
+
+    private sealed class NothingRecorded : FakeBackend
+    {
+        public override Task<IReadOnlyList<ChangeResult>> RevertAsync(string tweakId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<ChangeResult>>(
+                [new ChangeResult(tweakId, Outcome.NothingToRevert, "nothing recorded", false)]);
+    }
+
+    [Fact]
+    public async Task What_Nostos_did_not_turn_on_stays_on_and_the_reader_is_told_why()
+    {
+        var backend = new NothingRecorded();
+        backend.Statuses.Add(Update("update.no-auto-restart", applied: true));
+        var window = new MainWindowViewModel(backend);
+        await window.InitialiseAsync();
+
+        await Use(window, UpdateMode.Default);
+
+        Assert.Equal(Strings.Get("updates.mode.kept.detail"), window.ActivityDetail);
+        Assert.Equal(UpdateMode.Recommended, window.UpdateModes.Single(m => m.IsCurrent).Mode);
+    }
+
+    [Fact]
+    public async Task Details_stay_open_across_a_background_refresh()
+    {
+        var (window, _) = await WholePageAsync();
+        var row = window.UpdateGroups[0].Rows[0];
+
+        await window.ToggleUpdateDetailsCommand.ExecuteAsync(row);
+        await window.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Same(row, window.UpdateGroups[0].Rows[0]);
+        Assert.True(row.IsOpen);
     }
 
     /// <summary>

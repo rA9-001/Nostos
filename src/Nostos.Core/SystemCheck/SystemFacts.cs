@@ -18,7 +18,46 @@ public sealed record SystemFacts(
     PowerFacts? Power = null,
     IReadOnlyList<DriveFacts>? Drives = null,
     IReadOnlyList<GameLibrary>? Libraries = null,
-    WindowsFacts? Windows = null);
+    WindowsFacts? Windows = null,
+    SecurityFacts? Security = null,
+    IReadOnlyList<DriveHealth>? DriveHealth = null,
+    IReadOnlyList<BatteryHealth>? Batteries = null,
+    PrivacyFacts? Privacy = null,
+    NetworkFacts? Network = null);
+
+/// <summary>
+/// What a drive says about its own health. Every figure is the drive's own report, read from
+/// its SMART data (SATA) or its health log (NVMe); null where this drive does not report it.
+/// </summary>
+/// <param name="Name">The model, as the drive gives it.</param>
+/// <param name="Letters">Its drive letters, "C: D:", or empty.</param>
+/// <param name="Readable">False when the drive answered neither health query: usually USB or RAID.</param>
+/// <param name="FailurePredicted">The drive's own SMART verdict that it is about to fail.</param>
+/// <param name="CriticalWarning">NVMe critical-warning bits; any set is the drive raising an alarm.</param>
+/// <param name="LifeUsedPercent">How much of its rated write endurance an SSD has used. Can pass 100.</param>
+/// <param name="MediaErrors">Data it could not read back: NVMe media errors, or SATA uncorrectable sectors.</param>
+/// <param name="Reallocated">Sectors a SATA drive has retired and replaced with spares.</param>
+/// <param name="Pending">Sectors a SATA drive could not read and is waiting to replace.</param>
+public sealed record DriveHealth(
+    string Name,
+    string Letters,
+    bool IsNvme,
+    bool? IsSsd,
+    bool IsUsb,
+    bool Readable,
+    bool? FailurePredicted = null,
+    int? CriticalWarning = null,
+    int? TemperatureC = null,
+    int? AvailableSparePercent = null,
+    int? SpareThresholdPercent = null,
+    int? LifeUsedPercent = null,
+    long? PowerOnHours = null,
+    long? MediaErrors = null,
+    long? Reallocated = null,
+    long? Pending = null);
+
+/// <summary>A laptop battery: what it holds now against what it held new.</summary>
+public sealed record BatteryHealth(string? Name, long DesignMilliwattHours, long FullChargeMilliwattHours, int? CycleCount);
 
 /// <summary>One installed memory module, from the firmware's SMBIOS table (type 17).</summary>
 /// <param name="SpeedMts">

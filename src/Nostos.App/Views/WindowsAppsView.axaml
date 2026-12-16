@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nostos.App.ViewModels"
+             xmlns:views="using:Nostos.App.Views"
+             xmlns:loc="using:Nostos.App.Localization"
+             x:Class="Nostos.App.Views.WindowsAppsView"
+             x:DataType="vm:WindowsAppsViewModel">
+
+  <!-- Microsoft's own apps, grouped by what removing them costs. Removed for this account only,
+       and back from the Store in one click. -->
+
+  <DockPanel Margin="4,0,4,4">
+    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+      <Border Classes="banner info" Margin="0" IsVisible="{Binding HasNotice}">
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Notice}" />
+      </Border>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Summary}" />
+        <Button Grid.Column="1" Classes="accent" IsVisible="{Binding HasRestorable}"
+                Content="{Binding RestoreEverythingText}" Command="{Binding RestoreAllCommand}" />
+      </Grid>
+      <TextBlock Classes="faint" TextWrapping="Wrap" Text="{loc:Tr winapps.blurb}" />
+    </StackPanel>
+
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,10,0">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="18" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:WindowsAppGroup">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="6,0">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                  <TextBlock FontSize="{DynamicResource FontLead}" FontWeight="SemiBold" Text="{Binding Heading}" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Note}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Button Classes="danger" IsVisible="{Binding HasRemoveAll}" Content="{Binding RemoveAllText}"
+                          Command="{Binding $parent[UserControl].((vm:WindowsAppsViewModel)DataContext).RemoveAllCommand}" CommandParameter="{Binding}" />
+                  <Button IsVisible="{Binding HasRestoreAll}" Content="{Binding RestoreAllText}"
+                          Command="{Binding $parent[UserControl].((vm:WindowsAppsViewModel)DataContext).RestoreAllCommand}" CommandParameter="{Binding}" />
+                </StackPanel>
+              </Grid>
+
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:WindowsAppRow">
+                    <Border Classes="card" Padding="14,9">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                        <Panel Width="32" Height="32" VerticalAlignment="Center">
+                          <Image Source="{Binding Icon}" Width="32" Height="32" IsVisible="{Binding HasIcon}"
+                                 RenderOptions.BitmapInterpolationMode="HighQuality" />
+                          <Border Width="28" Height="28" CornerRadius="7" Background="{DynamicResource AccentTint}"
+                                  IsVisible="{Binding !HasIcon}">
+                            <TextBlock Text="{Binding Monogram}" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource AccentBright}" />
+                          </Border>
+                        </Panel>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                          <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap" Text="{Binding Description}" />
+                          <TextBlock FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap" Foreground="{DynamicResource DangerText}"
+                                     IsVisible="{Binding HasProblem}" Text="{Binding Problem}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <views:BusyRing Width="16" Height="16" IsVisible="{Binding IsWorking}" />
+                          <TextBlock FontSize="{DynamicResource FontDetail}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                     Text="{Binding StatusText}"
+                                     Foreground="{Binding StatusBrushKey, Converter={StaticResource BrushFromKey}}" />
+                        </StackPanel>
+                        <Panel Grid.Column="3" MinWidth="130" VerticalAlignment="Center">
+                          <Button Classes="danger compact" HorizontalAlignment="Right" IsVisible="{Binding CanRemove}"
+                                  Content="{loc:Tr winapps.remove}"
+                                  Command="{Binding $parent[UserControl].((vm:WindowsAppsViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}" />
+                          <Button Classes="compact" HorizontalAlignment="Right" IsVisible="{Binding CanRestore}"
+                                  Content="{loc:Tr winapps.restore}"
+                                  Command="{Binding $parent[UserControl].((vm:WindowsAppsViewModel)DataContext).RestoreCommand}" CommandParameter="{Binding}" />
+                          <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" HorizontalAlignment="Right"
+                                     IsVisible="{Binding CannotRestore}" Text="{loc:Tr winapps.notinstore}" />
+                        </Panel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

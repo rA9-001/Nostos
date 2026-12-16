@@ -1,6 +1,6 @@
 # services.delivery-optimization
 
-**Group:** Gaming · **Improves:** Ping · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** no
+**Group:** Performance & Gaming · **Improves:** Ping · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** no
 
 > Cuts round-trip network latency, or stops Windows adding delay of its own to traffic the game is waiting on.
 

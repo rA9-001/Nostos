@@ -1,0 +1,250 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nostos.App.ViewModels"
+             xmlns:views="using:Nostos.App.Views"
+             xmlns:loc="using:Nostos.App.Localization"
+             x:Class="Nostos.App.Views.StorageView"
+             x:DataType="vm:StorageViewModel">
+
+  <!-- What the drives are filled with, then a table of the largest things on one of them:
+       programs, folders and files together, and any folder open to be looked into. The figures
+       under a drive's bar choose what the table shows. Nothing is told by colour alone: every
+       part and every row has its name and its size in words. -->
+
+  <UserControl.Styles>
+    <!-- A part of the drive, as a figure that can be pressed. -->
+    <Style Selector="Button.part">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource CornerControl}" />
+      <Setter Property="Padding" Value="11,8" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Button.part:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+    </Style>
+    <Style Selector="Button.part.selected">
+      <Setter Property="Background" Value="{DynamicResource SurfaceInset}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrong}" />
+    </Style>
+
+    <!-- A row: the whole of it opens the folder, so the pointer does not have to find a word. -->
+    <Style Selector="Button.line">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,9" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="RenderTransform" Value="scale(1)" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="Button.line.opens">
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.line:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+    </Style>
+    <Style Selector="Button.line:pressed">
+      <Setter Property="RenderTransform" Value="scale(1)" />
+    </Style>
+
+    <Style Selector="Button.small">
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontSize" Value="{DynamicResource FontDetail}" />
+    </Style>
+
+    <Style Selector="Button.step">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontSize" Value="{DynamicResource FontLead}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBright}" />
+    </Style>
+    <Style Selector="Button.step:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    </Style>
+    <Style Selector="ProgressBar.share">
+      <Setter Property="Height" Value="8" />
+      <Setter Property="MinHeight" Value="8" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceInset}" />
+    </Style>
+    <Style Selector="TextBlock.column">
+      <Setter Property="FontSize" Value="{DynamicResource FontDetail}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFaint}" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+    <StackPanel Margin="14,0,14,4">
+
+      <!-- ================================================================ the drives -->
+      <ItemsControl ItemsSource="{Binding Drives}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:DriveViewModel">
+            <Border Classes="card" Padding="20,16,14,12" Margin="0,0,0,12">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10" Margin="0,0,6,0">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="faint" VerticalAlignment="Center" Text="{Binding KindText}" />
+                  <TextBlock Grid.Column="2" Classes="muted" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding UsedText}" />
+                  <TextBlock Grid.Column="3" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding FreeText}" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Blocks}" Height="28" Margin="0,0,6,0" AutomationProperties.Name="{Binding Description}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><views:SharePanel /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DrivePart">
+                      <Border Background="{Binding Fill}" CornerRadius="4" Height="28" ToolTip.Tip="{Binding Tip}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl ItemsSource="{Binding Parts}" Margin="-11,0,0,0">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DrivePart">
+                      <Button Classes="part" Classes.selected="{Binding IsShown}" ToolTip.Tip="{Binding Explanation}"
+                              Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).FilterCommand}"
+                              CommandParameter="{Binding}">
+                        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="10">
+                          <Border Width="5" CornerRadius="3" Background="{Binding Fill}" />
+                          <StackPanel Grid.Column="1">
+                            <TextBlock FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}" Text="{Binding SizeText}" />
+                            <TextBlock Classes="muted" FontWeight="Normal" FontSize="{DynamicResource FontSecondary}" Text="{Binding Name}" />
+                          </StackPanel>
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <StackPanel Spacing="8" Margin="2,4,0,14" IsVisible="{Binding IsMeasuring}">
+        <TextBlock Classes="muted" FontSize="{DynamicResource FontSecondary}" Text="{Binding ProgressText}" />
+        <ProgressBar Height="4" Minimum="0" Maximum="1" Value="{Binding Progress}" />
+      </StackPanel>
+
+      <!-- ================================================================ the table -->
+      <StackPanel IsVisible="{Binding HasRows}">
+        <Grid ColumnDefinitions="*,Auto" Margin="2,6,14,12">
+          <ItemsControl ItemsSource="{Binding Steps}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StorageStep">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Classes="faint" Text="›" Margin="9,0" FontSize="{DynamicResource FontLead}" IsVisible="{Binding HasSeparator}" />
+                  <Button Classes="step" IsVisible="{Binding IsLink}" Content="{Binding Name}"
+                          Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).GoToCommand}"
+                          CommandParameter="{Binding}" />
+                  <TextBlock IsVisible="{Binding IsLast}" Text="{Binding Name}" FontWeight="SemiBold" FontSize="{DynamicResource FontLead}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Grid.Column="1" FontWeight="SemiBold" FontSize="{DynamicResource FontLead}" Text="{Binding TotalText}" />
+        </Grid>
+
+        <Border Classes="banner info" Margin="0,0,0,10" IsVisible="{Binding HasNotice}">
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Notice}" />
+        </Border>
+
+        <!-- Asked here rather than in a dialog, above the table it is about. -->
+        <Border Classes="banner warn" Margin="0,0,0,10" IsVisible="{Binding IsConfirmingEmpty}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+            <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding EmptyQuestion}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="danger" Command="{Binding ConfirmEmptyCommand}" Content="{loc:Tr storage.bin.confirm}" />
+              <Button Classes="ghost" Command="{Binding CancelEmptyCommand}" Content="{loc:Tr storage.bin.cancel}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Border Classes="card" Padding="6,8">
+          <StackPanel>
+            <Grid ColumnDefinitions="*,150,66,84,150" ColumnSpacing="14" Margin="14,2,14,8">
+              <TextBlock Classes="column" Text="{loc:Tr storage.column.name}" />
+              <TextBlock Grid.Column="2" Classes="column" HorizontalAlignment="Right" Text="{loc:Tr storage.column.share}" />
+              <TextBlock Grid.Column="3" Classes="column" HorizontalAlignment="Right" Text="{loc:Tr storage.column.size}" />
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:StorageRow">
+                  <Border BorderBrush="{DynamicResource StrokeSoft}" BorderThickness="0,1,0,0">
+                    <Button Classes="line" Classes.opens="{Binding CanOpen}" Margin="0,1"
+                            Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).OpenCommand}"
+                            CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="*,150,66,84,150" ColumnSpacing="14">
+
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="13">
+                          <Panel Width="26" Height="26" VerticalAlignment="Center">
+                            <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <Path Data="{DynamicResource FolderIcon}" IsVisible="{Binding IsFolder}" Fill="{Binding Fill}"
+                                  Stretch="Uniform" Width="20" Height="20" />
+                            <Path Data="{DynamicResource FileIcon}" IsVisible="{Binding IsFile}" Fill="{Binding Fill}"
+                                  Stretch="Uniform" Width="18" Height="20" />
+                          </Panel>
+                          <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" TextTrimming="CharacterEllipsis"
+                                       Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
+                          </StackPanel>
+                        </Grid>
+
+                        <!-- Its length against the largest row; its colour is the part it belongs to. -->
+                        <ProgressBar Grid.Column="1" Classes="share" Minimum="0" Maximum="1" Value="{Binding Fraction, Mode=OneTime}"
+                                     Foreground="{Binding Fill}" VerticalAlignment="Center" ToolTip.Tip="{Binding PartName}" />
+
+                        <TextBlock Grid.Column="2" Classes="muted" FontSize="{DynamicResource FontSecondary}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding ShareText}" />
+                        <TextBlock Grid.Column="3" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   Text="{Binding SizeText}" />
+
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <Button Classes="small danger" IsVisible="{Binding IsRecycleBin}" Content="{loc:Tr storage.bin.empty}"
+                                  Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).EmptyBinCommand}"
+                                  CommandParameter="{Binding}" />
+                          <Button Classes="small" IsVisible="{Binding IsProgram}" Content="{loc:Tr storage.manage}"
+                                  Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).ManageCommand}"
+                                  CommandParameter="{Binding}" />
+                          <Button Classes="small ghost" Padding="8,6" IsVisible="{Binding HasPath}"
+                                  ToolTip.Tip="{loc:Tr storage.reveal}" AutomationProperties.Name="{loc:Tr storage.reveal}"
+                                  Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).RevealCommand}"
+                                  CommandParameter="{Binding}">
+                            <Path Data="{DynamicResource FolderIcon}" Stretch="Uniform" Width="16" Height="16" Fill="{DynamicResource Muted}" />
+                          </Button>
+                          <TextBlock Width="12" Classes="muted" FontSize="{DynamicResource FontLead}" VerticalAlignment="Center"
+                                     Text="›" Opacity="{Binding CanOpen, Converter={StaticResource OpacityWhenTrue}}" />
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -6,7 +6,8 @@ speed on its box, a graphics card in the wrong slot. They are common because not
 ever mentions them.
 
 The System check reads them from the machine and says, for each one, what it found, why it
-matters and what to do. It is the first tab, because it is where somebody new should start.
+matters and what to do. The welcome page, which the app opens on, shows the outcome next to
+security, free space and startup apps, and leads here.
 
 **Reading changes nothing.** No setting is written and no privilege is needed. A finding whose
 fix is a setting this program already has ("Game Mode is off") links to that row on the Tweaks
@@ -42,7 +43,6 @@ many words rather than passed).
 | Game Mode | `HKCU\Software\Microsoft\GameBar` | | Off |
 | Background recording | Game DVR policy and per-user settings | | On |
 | Hardware-accelerated GPU scheduling | `HwSchMode` | | Off |
-| Memory Integrity | The kernel's code integrity flags | | On |
 
 ### The judgement calls, and why
 
@@ -79,15 +79,41 @@ called a fault. Lanes are not dropped at idle the same way.
 **Free space.** In gigabytes, not as a percentage: "keep 10% free" is advice from small drives,
 and 9% of a 1 TB drive is 90 GB.
 
-**Memory Integrity.** A real security feature with a real cost in some games. It is never called
-a problem, never switched by this program, and not offered as a tweak. The page says what it
-costs and where the switch is, and notes that some anti-cheat systems require it on.
-
 **Graphics driver.** A working older driver is not a fault; somebody may be on one on purpose.
 So an old driver is a suggestion, and only after a year.
 
+## Drive and battery health
+
+One row per drive, and one per battery on a laptop: what each says about itself.
+
+**Drives.** An NVMe drive's SMART / Health Information log page (NVMe log 02h), and a SATA
+drive's SMART attribute table, both asked of the drive with no access rights requested — which
+Windows allows any account, so no administrator prompt. The same figures CrystalDiskInfo shows:
+
+| Finding | From | Status |
+|---|---|---|
+| The drive says it is failing | SATA SMART predict-failure, or any NVMe critical-warning bit | Fix |
+| Sectors it could not read | SATA attributes 197 (pending) and 198 (uncorrectable) | Fix |
+| Spare blocks below its maker's threshold | NVMe available spare against its threshold | Fix |
+| Past its rated life | NVMe "percentage used" or an SSD's life attribute (231, 233, 177, 169, 202) at 100% | Fix |
+| Most of its rated life used | the same at 80% or more | Consider |
+| Damaged sectors replaced with spares | SATA attribute 5 | Consider |
+| Data integrity errors | NVMe media errors | Consider |
+| Running hot | 70 °C for an SSD, 55 °C for a hard disk | Consider |
+
+Otherwise it is healthy, and the row says how worn, how warm and how many hours it has run. A
+drive behind a USB adapter or RAID controller usually answers neither query, and says so.
+
+**Batteries.** The battery driver's own figures, asked through SetupAPI and
+`IOCTL_BATTERY_QUERY_INFORMATION` — the same numbers `powercfg /batteryreport` prints, without
+the administrator rights that command wants. What it holds now against what it held new: 80% or
+more is fine, below 80% is worth considering, below half needs fixing. A desktop has no row.
+
 ## What it does not check
 
+- **Security.** That has a page of its own: see [security.md](security.md).
+- **Privacy.** Also its own page: see [privacy.md](privacy.md).
+- **Network.** Its own page too, since it measures rather than reads: see [network.md](network.md).
 - **Resizable BAR.** There is no documented way to read whether it is on without the GPU vendor's
   own API or Direct3D 12, and a guess would be worse than nothing.
 - **Temperatures and throttling.** They need sensors read under load, which is a monitoring tool,
@@ -107,8 +133,6 @@ second, safe on any thread, and visible to ahead-of-time compilation:
   link keys from `pciprop.h` and the driver keys from `devpkey.h`.
 - SSD or hard disk: `IOCTL_STORAGE_QUERY_PROPERTY` with `StorageDeviceSeekPenaltyProperty`, asked
   of the volume with no access rights, which needs no privilege.
-- Memory Integrity: `NtQuerySystemInformation(SystemCodeIntegrityInformation)`, which says what
-  is running rather than what was asked for at the last boot.
 
 Each section is read on its own, and a section that fails is reported as Unknown without taking
 the others with it. The rules themselves are plain arithmetic over what was read

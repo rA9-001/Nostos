@@ -139,7 +139,7 @@
                      Text="{Binding LastCheckedText}" />
         </StackPanel>
 
-        <ProgressBar Height="3" IsIndeterminate="True"
+        <ProgressBar Height="3" IsIndeterminate="{Binding IsCheckingUpdates}"
                      IsVisible="{Binding IsCheckingUpdates}" />
 
         <Border Classes="inset" IsVisible="{Binding HasCheckResult}">
@@ -207,7 +207,7 @@
           </StackPanel>
         </StackPanel>
 
-        <ProgressBar Height="3" IsIndeterminate="True" IsVisible="{Binding IsRemoving}" />
+        <ProgressBar Height="3" IsIndeterminate="{Binding IsRemoving}" IsVisible="{Binding IsRemoving}" />
 
         <TextBlock Text="{Binding RemovalStatus}" TextWrapping="Wrap"
                    FontWeight="SemiBold" IsVisible="{Binding HasRemovalStatus}" />

@@ -52,7 +52,19 @@ public sealed class SystemChecksTests : IDisposable
         Power: Desktop,
         Drives: [Drive()],
         Libraries: [new GameLibrary("Steam", @"C:\Program Files (x86)\Steam", 4)],
-        Windows: Defaults);
+        Windows: Defaults,
+        DriveHealth: [Nvme()],
+        Batteries: [new BatteryHealth("Laptop battery", 57_000, 54_000, 120)]);
+
+    private static DriveHealth Nvme(int used = 3, int temperature = 38, int warning = 0, int spare = 100, long errors = 0)
+        => new("Samsung SSD 990 PRO 2TB", "C:", IsNvme: true, IsSsd: true, IsUsb: false, Readable: true,
+            CriticalWarning: warning, TemperatureC: temperature, AvailableSparePercent: spare, SpareThresholdPercent: 10,
+            LifeUsedPercent: used, PowerOnHours: 2460, MediaErrors: errors);
+
+    private static DriveHealth Sata(bool ssd = false, bool failing = false, long reallocated = 0, long pending = 0, int temperature = 34)
+        => new(ssd ? "Crucial MX500" : "TOSHIBA HDWD110", "D:", IsNvme: false, IsSsd: ssd, IsUsb: false, Readable: true,
+            FailurePredicted: failing, TemperatureC: temperature, PowerOnHours: 24017, MediaErrors: 0,
+            Reallocated: reallocated, Pending: pending);
 
     private static CheckResult Only(SystemFacts facts, string id)
         => Assert.Single(SystemChecks.Evaluate(facts, Today), r => r.Id == id);
@@ -74,7 +86,7 @@ public sealed class SystemChecksTests : IDisposable
         var facts = Healthy() with
         {
             Memory = Memory(Stick(configured: 2933, speed: 2933, part: "TEAMGROUP-UD4-3200"), Stick("B", configured: 2933, speed: 2933)),
-            Windows = Defaults with { MemoryIntegrityOn = true },
+            Windows = Defaults with { HardwareSchedulingOn = false },
         };
 
         var statuses = SystemChecks.Evaluate(facts, Today).Select(r => r.Status).ToList();
@@ -380,17 +392,6 @@ public sealed class SystemChecksTests : IDisposable
     }
 
     [Fact]
-    public void Memory_integrity_is_never_called_a_problem()
-    {
-        // A real protection. The page says what it costs and where the switch is; it does not
-        // call a security feature a fault.
-        var result = Only(Healthy() with { Windows = Defaults with { MemoryIntegrityOn = true } }, "windows.memoryintegrity");
-
-        Assert.Equal(CheckStatus.Consider, result.Status);
-        Assert.Equal(CheckActionKind.OpenSettings, result.Action?.Kind);
-    }
-
-    [Fact]
     public void A_section_that_could_not_be_read_says_so_rather_than_passing()
     {
         var results = SystemChecks.Evaluate(new SystemFacts(), Today);
@@ -433,6 +434,51 @@ public sealed class SystemChecksTests : IDisposable
             Memory = Memory(Stick(kind: 0x23, speed: 7500, configured: 7500)),
         };
         yield return Healthy() with { Gpus = [Card("Microsoft Basic Display Adapter")] };
+        yield return Healthy() with
+        {
+            DriveHealth =
+            [
+                Sata(), Sata(failing: true), Sata(pending: 8), Sata(reallocated: 12), Sata(temperature: 61),
+                Nvme(warning: 4), Nvme(spare: 5), Nvme(used: 104), Nvme(used: 85), Nvme(errors: 3), Nvme(temperature: 78),
+                new DriveHealth("USB SanDisk", "E:", false, null, IsUsb: true, Readable: false),
+            ],
+            Batteries = [new BatteryHealth(null, 50_000, 35_000, 600), new BatteryHealth("Old battery", 50_000, 20_000, null)],
+        };
+    }
+
+    // ------------------------------------------------------------------ drive and battery health
+
+    [Fact]
+    public void Each_drive_gets_its_own_row_and_the_worst_sign_decides_it()
+    {
+        var results = SystemChecks.DriveHealthChecks(
+            [Nvme(), Sata(failing: true, reallocated: 3), Nvme(used: 85, temperature: 80), Sata(temperature: 61)]).ToList();
+
+        Assert.Equal(["ok", "failing", "worn", "hot"], results.Select(r => r.Outcome));
+        Assert.Equal([CheckStatus.Good, CheckStatus.Problem, CheckStatus.Consider, CheckStatus.Consider], results.Select(r => r.Status));
+        Assert.Equal("Samsung SSD 990 PRO 2TB (C:)", results[0].Args[0]);
+    }
+
+    [Fact]
+    public void A_hard_disk_runs_hotter_than_an_ssd_is_allowed_to_before_it_is_mentioned()
+    {
+        Assert.Equal("hot", SystemChecks.DriveHealthChecks([Sata(temperature: 56)]).Single().Outcome);
+        Assert.Equal("ok", SystemChecks.DriveHealthChecks([Nvme(temperature: 56)]).Single().Outcome);
+    }
+
+    [Fact]
+    public void A_desktop_without_a_battery_has_no_battery_row()
+        => Assert.Empty(SystemChecks.BatteryChecks([]));
+
+    [Theory]
+    [InlineData(54_000, "ok", 95)]
+    [InlineData(35_000, "worn", 61)]
+    [InlineData(20_000, "poor", 35)]
+    public void A_battery_is_judged_against_itself_when_new(long full, string outcome, int percent)
+    {
+        var result = SystemChecks.BatteryChecks([new BatteryHealth("B", 57_000, full, null)]).Single();
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(percent, result.Args[1]);
     }
 
     private static List<CheckResult> AllOutcomes()

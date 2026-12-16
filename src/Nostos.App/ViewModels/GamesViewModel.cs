@@ -206,6 +206,9 @@ public sealed class GamesViewModel : ObservableObject
 
     // ------------------------------------------------------------------ reading
 
+    /// <summary>The window's activity panel, where what this page is doing shows from anywhere.</summary>
+    public ActivityTracker Activity { get; set; } = new();
+
     public async Task LoadAsync(bool force)
     {
         if (_loaded && !force)
@@ -213,6 +216,7 @@ public sealed class GamesViewModel : ObservableObject
 
         IsLoading = true;
         Error = null;
+        await using var activity = Activity.Begin(Strings.Get("games.activity"), page: MainWindowViewModel.GamesTab, holdsRefresh: false);
         try
         {
             var added = _choices.AddedGames.ToList();

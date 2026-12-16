@@ -44,7 +44,54 @@ public static class PowerSchemes
             throw new Win32Exception((int)rc, $"PowerSetActiveScheme({scheme}) failed.");
     }
 
-    public static bool Exists(Guid scheme) => TryGetFriendlyName(scheme, out _);
+    /// <summary>
+    /// Every scheme that can be activated.
+    ///
+    /// The only honest answer to "is it there". Windows gives out the name of a scheme it ships as
+    /// a template whether or not the machine has it, so asking for the name said yes to a scheme
+    /// that PowerSetActiveScheme then refused.
+    /// </summary>
+    public static IReadOnlyList<Guid> List()
+    {
+        const uint accessScheme = 16;
+        var schemes = new List<Guid>();
+
+        for (uint index = 0; ; index++)
+        {
+            var size = (uint)Marshal.SizeOf<Guid>();
+            if (NativeMethods.PowerEnumerate(IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, accessScheme, index, out var scheme, ref size) != ErrorSuccess)
+                return schemes;
+
+            schemes.Add(scheme);
+        }
+    }
+
+    public static bool Exists(Guid scheme) => List().Contains(scheme);
+
+    /// <summary>
+    /// The machine's copies of a scheme Windows ships hidden: the template itself where it is
+    /// there, and otherwise what `powercfg -duplicatescheme` made of it, which has a GUID of its own
+    /// and is known only by carrying the template's name.
+    /// </summary>
+    public static IReadOnlyList<Guid> CopiesOf(Guid template) => CopiesOf(
+        template,
+        TryGetFriendlyName(template, out var name) ? name : null,
+        [.. List().Select(scheme => (scheme, GetFriendlyName(scheme)))]);
+
+    /// <summary>The same over given schemes, for a test to hold without a machine that has them.</summary>
+    public static IReadOnlyList<Guid> CopiesOf(
+        Guid template, string? templateName, IReadOnlyList<(Guid Scheme, string Name)> schemes) =>
+    [
+        .. schemes
+            .Where(s => s.Scheme == template
+                        || (!string.IsNullOrEmpty(templateName)
+                            && string.Equals(s.Name, templateName, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(s => s.Scheme == template)
+            .Select(s => s.Scheme),
+    ];
+
+    /// <summary>Whether this Windows has the template to copy from. Some editions do not.</summary>
+    public static bool HasTemplate(Guid template) => TryGetFriendlyName(template, out _);
 
     public static string GetFriendlyName(Guid scheme)
         => TryGetFriendlyName(scheme, out var name) ? name : scheme.ToString();
@@ -80,14 +127,15 @@ public static class PowerSchemes
     }
 
     /// <summary>
-    /// Makes a hidden scheme selectable, equivalent to `powercfg -duplicatescheme`.
+    /// Makes a hidden scheme selectable, equivalent to `powercfg -duplicatescheme`, unless the
+    /// machine already has a copy: a new one on every apply would fill the power menu.
     /// Returns the GUID that actually ended up on the machine, which is not always the
     /// template GUID, so callers must journal the returned value rather than assume.
     /// </summary>
     public static Guid EnsureAvailable(Guid template)
     {
-        if (Exists(template))
-            return template;
+        if (CopiesOf(template) is [var existing, ..])
+            return existing;
 
         var destination = IntPtr.Zero;
         var rc = NativeMethods.PowerDuplicateScheme(IntPtr.Zero, template, ref destination);

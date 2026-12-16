@@ -189,6 +189,9 @@ public static class AppFolder
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
+    /// <summary>FILE_ATTRIBUTE_OFFLINE, RECALL_ON_OPEN and RECALL_ON_DATA_ACCESS (winnt.h).</summary>
+    internal const FileAttributes OnlineOnly = (FileAttributes)(0x1000 | 0x40000 | 0x400000);
+
     /// <summary>
     /// Adds up the files under a folder, the way Explorer's Properties does.
     ///
@@ -213,6 +216,7 @@ public static class AppFolder
             ReturnSpecialDirectories = false,
         };
 
+        var apart = skip is { Count: > 0 } ? new HashSet<string>(skip, StringComparer.OrdinalIgnoreCase) : null;
         long bytes = 0;
         var files = 0;
 
@@ -221,10 +225,12 @@ public static class AppFolder
             var walk = new FileSystemEnumerable<long>(folder,
                 (ref FileSystemEntry entry) => entry.Length, options)
             {
-                ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
+                // A file OneDrive keeps online has its full length in the folder and nothing on
+                // the disk, so counting it would invent space.
+                ShouldIncludePredicate = (ref FileSystemEntry entry)
+                    => !entry.IsDirectory && (entry.Attributes & OnlineOnly) == 0,
                 ShouldRecursePredicate = (ref FileSystemEntry entry)
-                    => skip is not { Count: > 0 }
-                       || !skip.Contains(entry.ToFullPath().TrimEnd('\\'), StringComparer.OrdinalIgnoreCase),
+                    => apart is null || !apart.Contains(entry.ToFullPath().TrimEnd('\\')),
             };
 
             foreach (var length in walk)

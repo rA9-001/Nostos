@@ -93,7 +93,7 @@ public sealed class MainWindowViewModelTests
 
         Assert.Equal(
             [
-                ("Gaming", "Performance", "perf.measured"),
+                ("Performance & Gaming", "Performance", "perf.measured"),
                 (null, null, "perf.plausible"),
                 (null, "Ping", "ping.one"),
                 ("Windows", "Unused Features", "unused.one"),
@@ -265,7 +265,7 @@ public sealed class MainWindowViewModelTests
             viewModel.Tweaks.Where(t => t.HasGroupHeader).Select(t => t.GroupHeader));
 
         Assert.Equal(
-            ["Gaming", "Windows"],
+            ["Performance & Gaming", "Windows"],
             viewModel.Tweaks.Where(t => t.HasSuperHeader).Select(t => t.SuperHeader));
     }
 

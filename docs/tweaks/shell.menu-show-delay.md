@@ -1,6 +1,6 @@
 # shell.menu-show-delay
 
-**Group:** Gaming · **Improves:** Input Lag & Aim · **Risk:** Safe · **Evidence:** Measured · **Scope:** User · **Reboot:** no
+**Group:** Performance & Gaming · **Improves:** Input Lag & Aim · **Risk:** Safe · **Evidence:** Measured · **Scope:** User · **Reboot:** no
 
 > Shortens or steadies the path from your mouse and keyboard to the screen, so the same movement always produces the same result.
 

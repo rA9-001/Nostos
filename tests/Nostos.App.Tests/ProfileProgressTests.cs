@@ -247,4 +247,59 @@ public sealed class ProfileProgressTests : IDisposable
 
         Assert.Equal("1 von 2", card.ProgressText);
     }
+
+    /// <summary>A backend where applying a profile turns its tweaks on, as the real one does.</summary>
+    private sealed class Applying : FakeBackend
+    {
+        public void TurnOn(string id)
+        {
+            var i = Statuses.FindIndex(s => s.Tweak.Id == id);
+            Statuses[i] = Statuses[i] with { IsApplied = true };
+        }
+
+        public override async Task<IReadOnlyList<ChangeResult>> ApplyProfileAsync(
+            string name, Func<BatchProgress, Task>? onProgress = null, CancellationToken ct = default)
+        {
+            foreach (var id in ProfileList.Single(p => p.Name == name).TweakIds!)
+                TurnOn(id);
+
+            return await base.ApplyProfileAsync(name, onProgress, ct);
+        }
+    }
+
+    private static Applying TwoTweaks()
+    {
+        var backend = new Applying();
+        backend.Statuses.Add(FakeBackend.Tweak("a.one", applied: true));
+        backend.Statuses.Add(FakeBackend.Tweak("a.two"));
+        backend.ProfileList.Add(new ProfileSummary("basic", "A profile.", 2, ["a.one", "a.two"]));
+        return backend;
+    }
+
+    [Fact]
+    public async Task The_card_counts_what_it_has_just_applied()
+    {
+        var window = await WindowAsync(TwoTweaks());
+        var card = window.Profiles[0];
+        Assert.Equal("1 of 2 already applied", card.AppliedText);
+        Assert.Equal("Apply 1", card.ApplyLabel);
+
+        await window.ApplyProfileCommand.ExecuteAsync(card);
+
+        Assert.Equal("2 of 2 already applied", card.AppliedText);
+        Assert.Equal("Apply again", card.ApplyLabel);
+    }
+
+    [Fact]
+    public async Task A_card_follows_a_tweak_switched_somewhere_else()
+    {
+        var backend = TwoTweaks();
+        var window = await WindowAsync(backend);
+        Assert.Equal("1 of 2 already applied", window.Profiles[0].AppliedText);
+
+        backend.TurnOn("a.two");
+        await window.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Equal("2 of 2 already applied", window.Profiles[0].AppliedText);
+    }
 }

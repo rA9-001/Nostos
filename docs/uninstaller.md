@@ -50,6 +50,43 @@ Clicking the folder opens it in Explorer.
 - **Search** matches the folder as well as the name and publisher, so `D:\Games` finds what is
   installed there.
 
+## The Storage view
+
+*Storage*, beside *List*, answers the other question: what is this drive full of?
+
+**A bar per drive**, split into parts. The figures under it are buttons, and choose what the table
+below shows:
+
+| Part | What is in it |
+| --- | --- |
+| Programs & games | The folders of the programs in the list |
+| Windows | The Windows folder, the paging file and the hibernation file |
+| Your files | Desktop, Documents, Downloads, Music, Pictures, Videos |
+| Program data | `AppData` and `ProgramData`, without any program installed inside them |
+| Other | Everything else, including what could not be read |
+
+**A table of the largest things**: programs, folders and files in one list, with the size, the share
+of the drive, and a bar against the largest row. A click on a folder or a program shows what is
+inside it, as far down as there is something to see, and the path above the table leads back up.
+*Show in Explorer* opens it there; *Manage* finds a program in the list, where it can be removed.
+Nothing is deleted from this view.
+
+### Where the numbers come from
+
+One scan of the drive, when Storage is first opened and again after *Refresh*. It reads names and
+sizes, never contents, and everything shown comes from it, so the parts and the rows cannot
+disagree. An SSD is read eight folders at a time and a hard disk one, which is the faster way for
+each.
+
+Every byte is in exactly one row. A program inside Documents is a program, not a document, and a
+game inside Steam's folder is the game, not Steam. The used space that could not be read -- restore
+points, other accounts, folders only an administrator may open -- is a row of its own, so the table
+always comes to what Windows says is used. Anything under 5 MB is gathered into one row per folder.
+
+Two things to know: *Windows* reads a few gigabytes high, because Windows stores some files once
+under two names and adding up folders counts both; and files OneDrive keeps online are left out,
+because they have a size and take no space.
+
 ## Icons
 
 Every row carries a picture. Five sources are tried in turn, each a weaker claim about what the

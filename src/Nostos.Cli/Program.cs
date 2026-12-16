@@ -27,7 +27,10 @@ try
 
     // Reads the machine and changes nothing: no engine, no journal, no service.
     if (command == "check")
-        return CheckCommands.Run(commandLine);
+        return CheckCommands.System(commandLine);
+
+    if (command == "security")
+        return CheckCommands.Security(commandLine);
 
     // Reads the launchers; changing a game's setting is an ordinary apply.
     if (command == "games")
@@ -86,7 +89,7 @@ static void PrintUsage()
 {
     Console.WriteLine($"""
 
-        {Ansi.Bold}nos{Ansi.Reset} - Windows gaming tweaks that can prove what they changed
+        {Ansi.Bold}nos{Ansi.Reset} - the Windows utility that can prove what it changed
 
         Every change is captured before it is made and can be undone with `nos revert`.
 
@@ -107,6 +110,8 @@ static void PrintUsage()
           doctor                  Report the environment and any pending state
           check [--details]       What this PC is doing that costs more than any tweak:
                                   refresh rate, memory channels and speed, GPU slot, ...
+          security [--details]    How well this PC is protected: antivirus, firewall,
+                                  encryption, Secure Boot, remote access, ...
           games                   Installed games, the program each runs as, and its
                                   per-game graphics settings (change one with apply)
           profile list | apply <path>
@@ -116,8 +121,8 @@ static void PrintUsage()
           --dry-run               Show what would change without touching anything
           --yes                   Do not prompt for risky changes
           --all                   revert: undo everything this program changed
-          --category <name>       list: performance, input-lag, ping, stability,
-                                  interruptions, background
+          --category <name>       list: performance, input-lag, ping, stability, security,
+                                  interruptions, telemetry, startup, unused, services, storage
           --risk <level>          list: maximum risk to show (safe, moderate, risky, experimental)
           --pid <n>               Target a running process (process-scoped tweaks)
           --process <name>        Target a running process by image name

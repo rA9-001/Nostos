@@ -46,7 +46,7 @@ Dates are formatted from the table too, not from a `CultureInfo`. The build sets
 
 ## Picking a category
 
-`category` is one of exactly six values, and it is a claim about the result, not a note about
+`category` is one of exactly eleven values, and it is a claim about the result, not a note about
 which part of Windows you edited. **Answer the group question first:**
 
 > Does this change have a mechanism that reaches the game?
@@ -56,22 +56,27 @@ the tweak belongs in the **Windows** half. That is not a demotion — it is most
 
 | Group | Id | Shown as | Pick it when the tweak… |
 | --- | --- | --- | --- |
-| Gaming | `performance` | Performance | frees CPU, GPU or memory the game can then use — the average goes up, the dips fill in, or both |
-| Gaming | `input-lag` | Input Lag & Aim | shortens or steadies mouse and keyboard → screen |
-| Gaming | `ping` | Ping | removes network delay, or delay Windows adds to network traffic |
-| Gaming | `stability` | Crashes & Freezes | fixes a fault you hit while playing: a hang, a black screen, flicker |
+| Performance & Gaming | `performance` | Performance | frees CPU, GPU or memory the game can then use — the average goes up, the dips fill in, or both |
+| Performance & Gaming | `input-lag` | Input Lag & Aim | shortens or steadies mouse and keyboard → screen |
+| Performance & Gaming | `ping` | Ping | removes network delay, or delay Windows adds to network traffic |
+| Performance & Gaming | `stability` | Crashes & Freezes | fixes a fault you hit while playing: a hang, a black screen, flicker |
 | Windows | `interruptions` | Interruptions | stops something appearing over what you are doing, or restarting the box |
-| Windows | `background` | Background & Cleanup | stops Windows running a service or feature you do not use |
+| Windows | `telemetry` | Telemetry & Privacy | stops Windows collecting or uploading what you do |
+| Windows | `startup` | Startup & Boot | shortens the time from sign-in to a ready machine |
+| Windows | `unused` | Unused Features | turns off a feature the reader can recognise and does not use |
+| Windows | `services` | Background Services | stops a service with no feature attached that anyone would recognise |
+| Windows | `storage` | Disk & Filesystem | removes bookkeeping the filesystem does for software that is gone |
+| Security | `security` | Security | closes a way in, or turns a protection on. Never turns one off; CI checks |
 
 An unrecognised value throws at construction, so a typo fails the build rather than quietly
-creating a seventh category.
+creating a twelfth category.
 
 The rule that decides the hard cases: **would a user who filtered to this category and applied
 everything in it feel misled?** If a tweak's honest benefit is "fewer popups", it goes in
 `interruptions` however tempting `performance` looks. If it fixes a driver hang and changes
 nothing about speed, it goes in `stability` — `gpu.tdr-delay` says so in its own summary.
 
-Nearly every `services.*` tweak belongs in `background`. The one exception is
+Nearly every `services.*` tweak belongs in `unused` or `services`. The one exception is
 `services.delivery-optimization`, in `ping`, because saturating your uplink is a direct and
 demonstrable cause of a ping spike. That is the bar for a service tweak to sit in the Gaming
 half; "it uses some RAM" is not it.
@@ -80,10 +85,10 @@ Three consequences worth knowing when you add one:
 
 - **Docs pages start with `**Group:**` and `**Improves:**`**, and CI checks both are there and
   match the catalog. Adding a tweak means deciding what you are claiming for it, in writing.
-- **Every category must contain at least one tweak**, and both groups must be non-empty. If you
+- **Every category must contain at least one tweak**, and every group must be non-empty. If you
   are the last one out of a category, that is a conversation to have in the pull request, not
   something to leave as an empty filter.
-- **The app and the CLI both list Gaming before Windows** and print a band between them, so a
+- **The app and the CLI both list Performance & Gaming, then Security, then Windows** and print a band between them, so a
   misfiled tweak is visible rather than buried.
 
 If a tweak genuinely helps two categories, pick the one you can defend with a mechanism and say

@@ -22,6 +22,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Logos of the programs on the Install page. Built in rather than fetched, so the page
+         draws them at once, offline, and without asking a dozen image hosts for anything.
+         Where each came from is in docs/app-icons.md. -->
+    <AvaloniaResource Include="Assets\**\*.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Shipped so a fresh install has working profiles without the user creating any. The
          bootstrapper writes these into the data folder only when it is empty. Embedded rather
          than copied next to the executable so that a single-file build still has them. -->

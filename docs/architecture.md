@@ -495,15 +495,16 @@ Neither has been started.
 
 ## Categories are claims, not folders
 
-A tweak's `category` names the thing a person would notice if it worked. There are ten, they
-live in `TweakCategories`, the set is closed, and each one sits in one of two **groups**:
+A tweak's `category` names the thing a person would notice if it worked. There are eleven, they
+live in `TweakCategories`, the set is closed, and each one sits in one of three **groups**:
 
 | Group | Id | Shown as | What filing a tweak here claims |
 | --- | --- | --- | --- |
-| Gaming | `performance` | Performance | Raises the FPS *and* evens out frametimes, by freeing CPU, GPU or memory Windows was spending elsewhere |
-| Gaming | `input-lag` | Input Lag & Aim | Shortens or steadies the path from mouse and keyboard to screen |
-| Gaming | `ping` | Ping | Cuts round-trip network latency, or stops Windows adding delay of its own |
-| Gaming | `stability` | Crashes & Freezes | Fixes a specific fault that shows up while playing, rather than making a working machine faster |
+| Performance & Gaming | `performance` | Performance | Raises the FPS *and* evens out frametimes, by freeing CPU, GPU or memory Windows was spending elsewhere |
+| Performance & Gaming | `input-lag` | Input Lag & Aim | Shortens or steadies the path from mouse and keyboard to screen |
+| Performance & Gaming | `ping` | Ping | Cuts round-trip network latency, or stops Windows adding delay of its own |
+| Performance & Gaming | `stability` | Crashes & Freezes | Fixes a specific fault that shows up while playing, rather than making a working machine faster |
+| Security | `security` | Security | Closes a way in that most people never use, or turns on a protection Windows leaves off. **Never turns one off.** |
 | Windows | `telemetry` | Telemetry & Privacy | Stops Windows collecting, identifying and uploading what you do. **Not about speed.** |
 | Windows | `startup` | Startup & Boot | Shortens the gap between signing in and a machine that is actually ready |
 | Windows | `interruptions` | Interruptions | Stops things appearing over what you are doing, stealing focus, or restarting the machine |

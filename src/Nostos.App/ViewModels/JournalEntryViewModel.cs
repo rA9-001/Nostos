@@ -73,10 +73,34 @@ public sealed class JournalEntryViewModel
     /// </summary>
     public bool IsWindowsUpdate => Core.Journal.WindowsUpdateJournal.Owns(Line.TweakId);
 
+    /// <summary>A program updated through winget. Not a captured change either.</summary>
+    public bool IsAppUpdate => Core.Journal.AppUpdateJournal.Owns(Line.TweakId);
+
     /// <summary>"KB5048685", or the update id for one without a KB number.</summary>
     private string WindowsUpdateLabel => Line.TweakId[Core.Journal.WindowsUpdateJournal.IdPrefix.Length..];
 
-    public string Headline => IsWindowsUpdate
+    private bool IsAppInstall => Line.Origin == Core.Journal.AppUpdateJournal.InstallOrigin;
+
+    private string? WindowsAppKey => Line.Origin switch
+    {
+        Core.Journal.AppUpdateJournal.RemovedOrigin => "removed",
+        Core.Journal.AppUpdateJournal.RestoredOrigin => "restored",
+        _ => null,
+    };
+
+    public string Headline => IsAppUpdate && WindowsAppKey is { } windowsApp
+        ? Strings.Format(
+            Line.Action == nameof(Core.Journal.JournalAction.ApplyCommitted)
+                ? $"journal.headline.winapp.{windowsApp}"
+                : $"journal.headline.winapp.{windowsApp}.failed",
+            Line.Detail ?? "")
+        : IsAppUpdate
+        ? Strings.Format(
+            Line.Action == nameof(Core.Journal.JournalAction.ApplyCommitted)
+                ? IsAppInstall ? "journal.headline.appinstalled" : "journal.headline.appupdated"
+                : IsAppInstall ? "journal.headline.appinstallfailed" : "journal.headline.appupdatefailed",
+            Line.Detail ?? Line.TweakId[Core.Journal.AppUpdateJournal.IdPrefix.Length..])
+        : IsWindowsUpdate
         ? Strings.Format(
             Line.Action == nameof(Core.Journal.JournalAction.ApplyCommitted)
                 ? "journal.headline.wuinstalled"
@@ -115,6 +139,20 @@ public sealed class JournalEntryViewModel
                 return Strings.Get(StartupEnabled
                     ? "journal.explain.startupon"
                     : "journal.explain.startupoff");
+            }
+
+            if (IsAppUpdate && WindowsAppKey is { } key)
+            {
+                return Line.Action == nameof(Core.Journal.JournalAction.ApplyCommitted)
+                    ? Strings.Get($"journal.explain.winapp.{key}")
+                    : Strings.Format("journal.explain.appupdatefailed", Line.Error ?? "");
+            }
+
+            if (IsAppUpdate)
+            {
+                return Line.Action == nameof(Core.Journal.JournalAction.ApplyCommitted)
+                    ? Strings.Get(IsAppInstall ? "journal.explain.appinstalled" : "journal.explain.appupdated")
+                    : Strings.Format("journal.explain.appupdatefailed", Line.Error ?? "");
             }
 
             if (IsWindowsUpdate)

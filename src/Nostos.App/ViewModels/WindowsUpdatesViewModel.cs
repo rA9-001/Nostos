@@ -113,6 +113,9 @@ public sealed class WindowsUpdatesViewModel : ObservableObject
     public AsyncCommand ShowUpdatesCommand { get; }
     public AsyncCommand ShowBehaviourCommand { get; }
 
+    /// <summary>The window's activity panel, where what this page is doing shows from anywhere.</summary>
+    public ActivityTracker Activity { get; set; } = new();
+
     /// <summary>Raised after an install run, so the window can show it in History.</summary>
     public event Func<Task>? InstallsMade;
 
@@ -302,6 +305,8 @@ public sealed class WindowsUpdatesViewModel : ObservableObject
         Error = null;
         Notice = null;
         IsChecking = true;
+        await using var activity = Activity.Begin(Strings.Get("wu.activity.checking"),
+            page: MainWindowViewModel.UpdatesTab, holdsRefresh: false);
         try
         {
             var found = await _source.SearchAsync().ConfigureAwait(true);
@@ -352,12 +357,15 @@ public sealed class WindowsUpdatesViewModel : ObservableObject
         IsInstalling = true;
         var installed = 0;
         var restart = false;
+        await using var activity = Activity.Begin(Strings.Format("wu.activity.installing", queue.Count),
+            page: MainWindowViewModel.UpdatesTab, holdsRefresh: false);
         try
         {
             for (var i = 0; i < queue.Count; i++)
             {
                 var row = queue[i];
                 ProgressText = Strings.Format("wu.progress", i + 1, queue.Count, row.Title);
+                activity.Report(i, queue.Count, ProgressText);
                 row.State = WindowsUpdateRowState.Installing;
 
                 WindowsUpdateInstallResult result;

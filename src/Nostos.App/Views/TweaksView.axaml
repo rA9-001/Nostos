@@ -142,7 +142,7 @@
                                    Foreground="{Binding ShowsAsApplied,
                                                         Converter={x:Static views:BoolBrushes.OnOff}}" />
                       </Border>
-                      <Ellipse Classes="spinner" IsVisible="{Binding IsBusy}"
+                      <views:BusyRing IsVisible="{Binding IsBusy}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Panel>
 
@@ -379,10 +379,12 @@
 
             <Button Classes="accent" Content="{loc:Tr tweaks.apply}" HorizontalAlignment="Stretch"
                     Command="{Binding ApplyCommand}"
+                    IsEnabled="{Binding SelectedTweak.IsApplicable, FallbackValue=False}"
                     CommandParameter="{Binding SelectedTweak}" />
             <Grid ColumnDefinitions="*,8,*">
               <Button Grid.Column="0" Content="{loc:Tr tweaks.dryrun}" HorizontalAlignment="Stretch"
                       Command="{Binding DryRunCommand}"
+                      IsEnabled="{Binding SelectedTweak.IsApplicable, FallbackValue=False}"
                       CommandParameter="{Binding SelectedTweak}" />
               <Button Grid.Column="2" Classes="danger" Content="{loc:Tr tweaks.revert}"
                       HorizontalAlignment="Stretch"

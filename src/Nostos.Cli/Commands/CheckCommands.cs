@@ -10,17 +10,24 @@ namespace Nostos.Cli.Commands;
 /// </summary>
 public static class CheckCommands
 {
-    public static int Run(CommandLine commandLine)
+    /// <summary><c>nos check</c>: what costs performance.</summary>
+    public static int System(CommandLine commandLine) => Run(commandLine, "check.heading", SystemChecks.Evaluate);
+
+    /// <summary><c>nos security</c>: how well the PC is protected.</summary>
+    public static int Security(CommandLine commandLine) => Run(commandLine, "security.heading", SecurityChecks.Evaluate);
+
+    private static int Run(
+        CommandLine commandLine, string heading, Func<SystemFacts, DateOnly, IReadOnlyList<CheckResult>> evaluate)
     {
         // The finding sentences use "·" and "›", which the console's legacy code page mangles.
-        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        Console.OutputEncoding = global::System.Text.Encoding.UTF8;
 
         var facts = SystemProbe.Read();
-        var results = SystemChecks.Evaluate(facts, DateOnly.FromDateTime(DateTime.Now));
+        var results = evaluate(facts, DateOnly.FromDateTime(DateTime.Now));
         var details = commandLine.Has("details");
 
         Console.WriteLine();
-        Console.WriteLine($"{Ansi.Bold}System check{Ansi.Reset}");
+        Console.WriteLine($"{Ansi.Bold}{Strings.Get(heading)}{Ansi.Reset}");
         Console.WriteLine();
 
         foreach (var result in results)

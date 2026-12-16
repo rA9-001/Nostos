@@ -34,7 +34,7 @@ public sealed class SystemRestoreSafetyGate : ISafetyGate
         if (!needsRestorePoint)
             return SafetyClearance.Allow;
 
-        var description = $"Before {batch.Count} gaming optimizer change(s)";
+        var description = $"Before {batch.Count} Nostos change(s)";
         var created = await TryCreateRestorePointAsync(description, ct).ConfigureAwait(false);
 
         if (created)

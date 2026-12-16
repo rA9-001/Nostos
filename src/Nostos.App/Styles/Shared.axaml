@@ -1,10 +1,11 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Nostos.App.Views">
 
   <!-- ======================================================================= shared ===
 
        The vocabulary the views are written in: a handful of classes for surfaces, text and
-       chips, plus the two motions this window uses.
+       chips, plus the motion this window uses.
 
        Every view in the app is built out of these rather than out of literal colours and
        radii. That is what keeps the look consistent for free: a panel is a panel because it
@@ -371,13 +372,13 @@
 
   <!-- ==================================================================== motion ===
 
-       Two loops and one entrance. Deliberately few: a window where several things move at
+       One loop, and one entrance for dialogs. Deliberately few: a window where several things move at
        once has no way to say that one of them matters.                                      -->
 
   <!-- Work in progress on a single row. A dashed ring on a continuous rotation, because
        Avalonia has no ring progress control and a straight indeterminate bar reads as "the
        whole window is busy", which is the wrong message for one row out of eighty four. -->
-  <Style Selector="Ellipse.spinner">
+  <Style Selector="views|BusyRing">
     <Setter Property="Width" Value="18" />
     <Setter Property="Height" Value="18" />
     <Setter Property="StrokeThickness" Value="2" />
@@ -385,6 +386,10 @@
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="Stroke" Value="{DynamicResource AccentBright}" />
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+  </Style>
+
+  <!-- Only while it can be seen. See BusyRing.cs for what it costs otherwise. -->
+  <Style Selector="views|BusyRing:spinning">
     <Style.Animations>
       <Animation Duration="0:0:0.9" IterationCount="INFINITE" Easing="LinearEasing">
         <KeyFrame Cue="0%">
@@ -397,38 +402,17 @@
     </Style.Animations>
   </Style>
 
-  <!-- The live indicator: a slow breath rather than a spin, so a healthy idle window is calm
-       and it is the absence of the pulse that draws the eye. -->
-  <Style Selector="Ellipse.pulse">
+  <!-- The live indicator. Still, on purpose: it used to breathe, and a window that is never
+       still is redrawn at the full refresh rate of the screen for as long as it is open. The
+       clock at the other end of the panel already says how fresh the readings are. -->
+  <Style Selector="Ellipse.live">
     <Setter Property="Width" Value="8" />
     <Setter Property="Height" Value="8" />
     <Setter Property="Fill" Value="{DynamicResource Success}" />
-    <Style.Animations>
-      <Animation Duration="0:0:2.4" IterationCount="INFINITE" Easing="SineEaseInOut">
-        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.3" /></KeyFrame>
-        <KeyFrame Cue="50%"><Setter Property="Opacity" Value="1.0" /></KeyFrame>
-        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.3" /></KeyFrame>
-      </Animation>
-    </Style.Animations>
   </Style>
 
-  <!-- A page arriving: up eight pixels and in, over a quarter second. Short enough that it
-       never delays a reader who knows where they are going. -->
-  <Style Selector=":is(UserControl).page">
-    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
-    <Style.Animations>
-      <Animation Duration="0:0:0.26" Easing="CubicEaseOut" FillMode="Forward">
-        <KeyFrame Cue="0%">
-          <Setter Property="Opacity" Value="0" />
-          <Setter Property="TranslateTransform.Y" Value="8" />
-        </KeyFrame>
-        <KeyFrame Cue="100%">
-          <Setter Property="Opacity" Value="1" />
-          <Setter Property="TranslateTransform.Y" Value="0" />
-        </KeyFrame>
-      </Animation>
-    </Style.Animations>
-  </Style>
+  <!-- A page has no entrance. It had one, a quarter second of fading up, and a quarter second
+       between clicking a page and being able to read it is what a slow program feels like. -->
 
   <!-- A modal arriving: the scrim fades, the dialog rises into it. -->
   <Style Selector="Border.scrim">

@@ -1,6 +1,6 @@
 # network.flow-control-off
 
-**Group:** Gaming · **Improves:** Ping · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** yes
+**Group:** Performance & Gaming · **Improves:** Ping · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** yes
 
 > Cuts round-trip network latency, or stops Windows adding delay of its own to traffic the game is waiting on.
 

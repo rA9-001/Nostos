@@ -1,6 +1,6 @@
 # input.usb-selective-suspend-off
 
-**Group:** Gaming · **Improves:** Input Lag & Aim · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** yes
+**Group:** Performance & Gaming · **Improves:** Input Lag & Aim · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** yes
 
 > Shortens or steadies the path from your mouse and keyboard to the screen, so the same movement always produces the same result.
 

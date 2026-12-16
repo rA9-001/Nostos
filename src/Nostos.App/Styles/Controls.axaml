@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:views="using:Nostos.App.Views">
 
   <!-- ================================================================= control themes ===
 
@@ -156,33 +157,35 @@
 
   <!-- ========================================================================= tabs ==
 
-       A segmented control: the three tabs share one recessed strip and the selected one is a
-       filled pill inside it. Fluent's underline puts the only mark of what is selected on a
-       two pixel line at the bottom of the word, which is the least visible part of it.       -->
+       A sidebar. This was a strip across the top, which was right for three tabs and had
+       stopped being readable at eleven: a row of equal words has no structure, and these pages
+       fall into groups. A page whose Tag is set opens a group and draws that text above itself;
+       the heading is part of the item rather than an item, so it cannot be selected.          -->
 
   <ControlTheme x:Key="{x:Type TabControl}" TargetType="TabControl">
     <Setter Property="Template">
       <ControlTemplate>
         <DockPanel>
-          <Border DockPanel.Dock="Top"
-                  HorizontalAlignment="Left"
-                  Margin="0,0,0,14"
-                  Padding="4"
+          <Border DockPanel.Dock="Left"
+                  Width="196"
+                  Margin="0,0,14,0"
+                  Padding="8"
                   Background="{DynamicResource SurfaceInset}"
                   BorderBrush="{DynamicResource StrokeSoft}"
                   BorderThickness="1"
-                  CornerRadius="{DynamicResource CornerCard}">
-            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                  CornerRadius="{DynamicResource CornerPanel}">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </ScrollViewer>
           </Border>
-          <ContentPresenter Name="PART_SelectedContentHost"
-                            Content="{TemplateBinding SelectedContent}"
-                            ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+          <!-- Not the stock presenter, which rebuilds a page on every visit. -->
+          <views:PageHost Page="{TemplateBinding SelectedContent}" />
         </DockPanel>
       </ControlTemplate>
     </Setter>
     <Setter Property="ItemsPanel">
       <ItemsPanelTemplate>
-        <StackPanel Orientation="Horizontal" Spacing="3" />
+        <StackPanel Spacing="2" />
       </ItemsPanelTemplate>
     </Setter>
   </ControlTheme>
@@ -192,9 +195,10 @@
     <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     <Setter Property="FontSize" Value="{DynamicResource FontBody}" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Padding" Value="20,9" />
+    <Setter Property="Padding" Value="12,6" />
     <Setter Property="CornerRadius" Value="9" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Transitions">
       <Transitions>
         <BrushTransition Property="Background" Duration="0:0:0.2" Easing="CubicEaseOut" />
@@ -203,17 +207,22 @@
     </Setter>
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="Root"
-                Background="{TemplateBinding Background}"
-                CornerRadius="{TemplateBinding CornerRadius}">
-          <ContentPresenter Name="PART_ContentPresenter"
-                            Content="{TemplateBinding Header}"
-                            ContentTemplate="{TemplateBinding HeaderTemplate}"
-                            Padding="{TemplateBinding Padding}"
-                            Foreground="{TemplateBinding Foreground}"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center" />
-        </Border>
+        <StackPanel>
+          <TextBlock Classes="section" Margin="12,9,0,3"
+                     Text="{TemplateBinding Tag}"
+                     IsVisible="{TemplateBinding Tag, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Border Name="Root"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{TemplateBinding CornerRadius}">
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Header}"
+                              ContentTemplate="{TemplateBinding HeaderTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              Foreground="{TemplateBinding Foreground}"
+                              HorizontalContentAlignment="Left"
+                              VerticalContentAlignment="Center" />
+          </Border>
+        </StackPanel>
       </ControlTemplate>
     </Setter>
 

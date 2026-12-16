@@ -1,0 +1,25 @@
+{
+  "name": "security",
+  "description": "Hardening that costs nothing you are likely to notice: SmartScreen and unwanted-program blocking on, programs on USB sticks kept from starting, LLMNR and Remote Assistance off, file extensions shown. Separate from the other three, so it goes with any of them. Remote Desktop and sign-in protection are left for you to decide on the Tweaks page.",
+  "order": 3,
+  "tweaks": [
+    {
+      "tweakId": "security.autorun-off"
+    },
+    {
+      "tweakId": "security.file-extensions-shown"
+    },
+    {
+      "tweakId": "security.llmnr-off"
+    },
+    {
+      "tweakId": "security.pua-protection"
+    },
+    {
+      "tweakId": "security.remote-assistance-off"
+    },
+    {
+      "tweakId": "security.smartscreen-on"
+    }
+  ]
+}

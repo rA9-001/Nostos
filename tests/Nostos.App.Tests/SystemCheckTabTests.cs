@@ -18,7 +18,7 @@ public sealed class SystemCheckTabTests : IDisposable
     private const long Gb = 1024L * 1024 * 1024;
     private const string Nvidia = @"PCI\VEN_10DE&DEV_2484&SUBSYS_146B10DE&REV_A1";
 
-    /// <summary>One thing to fix (memory below its rating), one to consider (Memory Integrity), the rest fine.</summary>
+    /// <summary>One thing to fix (memory below its rating), one to consider (GPU scheduling off), the rest fine.</summary>
     private static SystemFacts Machine(bool gameMode = true) => new(
         Memory: new MemoryFacts(
         [
@@ -30,7 +30,7 @@ public sealed class SystemCheckTabTests : IDisposable
         Power: new PowerFacts(new Guid("381b4222-f694-41f0-9685-ff5bb260df2e"), "Balanced", false, false),
         Drives: [new DriveFacts(@"C:\", false, 1000 * Gb, 300 * Gb, true)],
         Libraries: [],
-        Windows: new WindowsFacts(gameMode, false, true, true, 26200));
+        Windows: new WindowsFacts(gameMode, false, false, true, 26200));
 
     private sealed class FakeFacts(SystemFacts facts) : ISystemFactsSource
     {
@@ -92,7 +92,7 @@ public sealed class SystemCheckTabTests : IDisposable
 
         Assert.Equal(1, tab.ProblemCount);
         Assert.Equal(1, tab.ConsiderCount);
-        Assert.Equal("1 to fix · 1 to consider · 12 fine", tab.SummaryText);
+        Assert.Equal("1 to fix · 1 to consider · 11 fine", tab.SummaryText);
         Assert.Equal("Checked at " + new DateTime(2026, 12, 11, 18, 30, 0).ToString("t"), tab.LastCheckedText);
     }
 
@@ -132,16 +132,17 @@ public sealed class SystemCheckTabTests : IDisposable
     [Fact]
     public async Task A_settings_button_opens_that_page_and_a_tweak_button_goes_to_the_tweak()
     {
-        var (tab, source, launcher, tweaks) = Build(Machine(gameMode: false));
+        var full = Machine(gameMode: false) with { Drives = [new DriveFacts(@"C:\", false, 1000 * Gb, 10 * Gb, true)] };
+        var (tab, source, launcher, tweaks) = Build(full);
         await tab.CheckCommand.ExecuteAsync(null);
 
-        var integrity = tab.Rows.Single(r => r.Result.Id == "windows.memoryintegrity");
-        Assert.Equal("Open Core isolation", integrity.ActionLabel);
-        await tab.RunActionCommand.ExecuteAsync(integrity);
-        Assert.Equal("windowsdefender://coreisolation", Assert.Single(launcher.Opened).Target);
+        var space = tab.Rows.Single(r => r.Result.Id == "storage.free");
+        Assert.Equal("Open storage settings", space.ActionLabel);
+        await tab.RunActionCommand.ExecuteAsync(space);
+        Assert.Equal("ms-settings:storagesense", Assert.Single(launcher.Opened).Target);
 
         var gameMode = tab.Rows.Single(r => r.Result.Id == "windows.gamemode");
-        Assert.Equal("Show on the Tweaks tab", gameMode.ActionLabel);
+        Assert.Equal("Show on the Tweaks page", gameMode.ActionLabel);
         await tab.RunActionCommand.ExecuteAsync(gameMode);
         Assert.Equal(["shell.game-mode"], tweaks);
         Assert.Single(launcher.Opened);
@@ -206,6 +207,25 @@ public sealed class SystemCheckTabTests : IDisposable
         Assert.Equal("Nothing to fix. 14 checks, all fine.", tab.SummaryText);
     }
 
+    [Fact]
+    public async Task The_security_page_is_the_same_page_over_its_own_rules_and_texts()
+    {
+        var facts = Machine() with { Security = new SecurityFacts(AntivirusOk: false, FirewallOk: true) };
+        var launcher = new FakeLauncher();
+        var page = new SystemCheckViewModel(_ => { }, new FakeFacts(facts), launcher, page: CheckPage.Security);
+
+        await page.CheckCommand.ExecuteAsync(null);
+
+        Assert.Equal("Security", page.Heading);
+        Assert.Contains("never turns a protection off", page.Blurb, StringComparison.Ordinal);
+        Assert.All(page.Rows, r => Assert.StartsWith("security.", r.Result.Id, StringComparison.Ordinal));
+        Assert.Equal("Antivirus", page.Rows[0].Title);
+        Assert.True(page.Rows[0].IsOpen);
+
+        await page.RunActionCommand.ExecuteAsync(page.Rows[0]);
+        Assert.Equal("windowsdefender://threat", Assert.Single(launcher.Opened).Target);
+    }
+
     // ------------------------------------------------------------------ in the window
 
     [Fact]
@@ -217,7 +237,7 @@ public sealed class SystemCheckTabTests : IDisposable
         backend.Statuses.Add(FakeBackend.Tweak("shell.game-mode"));
         var window = new MainWindowViewModel(backend, systemFacts: new FakeFacts(Machine(gameMode: false)), checkLauncher: launcher);
         await window.InitialiseAsync();
-        Assert.Equal(MainWindowViewModel.SystemCheckTab, window.SelectedTab);
+        Assert.Equal(MainWindowViewModel.WelcomeTab, window.SelectedTab);
 
         await window.SystemCheck.CheckCommand.ExecuteAsync(null);
         var gameMode = window.SystemCheck.Rows.Single(r => r.Result.Id == "windows.gamemode");
@@ -231,26 +251,154 @@ public sealed class SystemCheckTabTests : IDisposable
     }
 
     [Fact]
-    public void Every_tweak_a_check_points_at_is_in_the_catalog()
+    public async Task The_welcome_page_says_what_the_checks_found_and_opens_the_page_it_is_about()
     {
-        var targets = new[] { "shell.game-mode", "gamedvr.user-capture-off", "graphics.hags" };
-        var catalog = Nostos.Tweaks.CatalogFactory.CreateAll().Select(t => t.Metadata.Id).ToHashSet();
+        var facts = new FakeFacts(Machine() with { Security = new SecurityFacts(AntivirusOk: true) });
+        var window = new MainWindowViewModel(new FakeBackend(), systemFacts: facts);
+        var card = window.Welcome.Cards[0];
+        Assert.Equal("Reading this PC…", card.Status);
 
-        Assert.All(targets, id => Assert.Contains(id, catalog));
+        await window.Welcome.LoadAsync();
+        await window.Welcome.LoadAsync();
+        Assert.Equal(2, facts.Reads);   // one each for the two pages, and not again
+
+        Assert.Equal("1 to fix", card.Status);
+        Assert.Equal("Memory speed", card.Detail);
+        Assert.Equal("Danger", card.BrushKey);
+        Assert.Equal("All good", window.Welcome.Cards[1].Status);
+        Assert.Equal("300 GB free", window.Welcome.Cards[2].Status);
+
+        await window.Welcome.OpenCommand.ExecuteAsync(card);
+        Assert.Equal(MainWindowViewModel.SystemCheckTab, window.SelectedTab);
+
+        Strings.Language = Language.German;
+        window.Welcome.RefreshText();
+        Assert.Equal("1 zu beheben", card.Status);
     }
 
     [Fact]
-    public void The_tab_positions_the_window_jumps_to_are_the_ones_in_the_layout()
+    public void Every_page_is_where_the_code_that_opens_it_thinks_it_is()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Nostos.slnx")))
             directory = directory.Parent;
-        Assert.NotNull(directory);
 
-        var xaml = File.ReadAllText(Path.Combine(directory!.FullName, "src", "Nostos.App", "Views", "MainWindow.axaml"));
-        var tabs = Regex.Matches(xaml, @"<TabItem Header=""\{loc:Tr (tab\.[a-z]+)\}""").Select(m => m.Groups[1].Value).ToList();
+        var markup = File.ReadAllText(Path.Combine(directory!.FullName, "src", "Nostos.App", "Views", "MainWindow.axaml"));
+        var tabs = Regex.Matches(markup, @"<TabItem Header=""\{loc:Tr tab\.(\w+)\}""([^>]*)>").ToList();
 
-        Assert.Equal("tab.check", tabs[MainWindowViewModel.SystemCheckTab]);
-        Assert.Equal("tab.tweaks", tabs[MainWindowViewModel.TweaksTab]);
+        Assert.Equal(
+            ["welcome", "check", "tweaks", "profiles", "startup", "network", "security", "privacy", "games", "nvidia", "updates", "apps", "cleanup", "history"],
+            tabs.Select(t => t.Groups[1].Value));
+        Assert.Equal("check", tabs[MainWindowViewModel.SystemCheckTab].Groups[1].Value);
+        Assert.Equal("tweaks", tabs[MainWindowViewModel.TweaksTab].Groups[1].Value);
+        Assert.Equal("profiles", tabs[MainWindowViewModel.ProfilesTab].Groups[1].Value);
+        Assert.Equal("startup", tabs[MainWindowViewModel.StartupTab].Groups[1].Value);
+        Assert.Equal("network", tabs[MainWindowViewModel.NetworkTab].Groups[1].Value);
+        Assert.Equal("security", tabs[MainWindowViewModel.SecurityTab].Groups[1].Value);
+        Assert.Equal("privacy", tabs[MainWindowViewModel.PrivacyTab].Groups[1].Value);
+        Assert.Equal("games", tabs[MainWindowViewModel.GamesTab].Groups[1].Value);
+        Assert.Equal("nvidia", tabs[MainWindowViewModel.NvidiaTab].Groups[1].Value);
+        Assert.Equal("updates", tabs[MainWindowViewModel.UpdatesTab].Groups[1].Value);
+        Assert.Equal("apps", tabs[MainWindowViewModel.AppsTab].Groups[1].Value);
+        Assert.Equal("cleanup", tabs[MainWindowViewModel.CleanupTab].Groups[1].Value);
+
+        // Bound, the first page was deselected at startup and came up empty.
+        Assert.DoesNotContain("IsSelected", tabs[0].Groups[2].Value, StringComparison.Ordinal);
+    }
+
+    /// <summary>The Network page's facts, with its speed test that only runs on request.</summary>
+    private sealed class FakeNetwork : ITestingFactsSource
+    {
+        private SpeedTestResult? _speed;
+
+        public int Reads { get; private set; }
+        public int Tests { get; private set; }
+
+        public TcpStackFacts Tcp { get; set; } = new("restricted", "ctcp", true, []);
+
+        public Task<SystemFacts> ReadAsync(CancellationToken cancel)
+        {
+            Reads++;
+            return Task.FromResult(new SystemFacts(Network: new NetworkFacts(
+                new NetworkConnection("Ethernet", "Realtek", LinkKind.Wired, 1000, 1500, null, "192.168.2.1", ["1.1.1.1"]),
+                new PingStats("192.168.2.1", 20, 20, 0.5, 0.1, 1), new PingStats("1.1.1.1", 20, 20, 11, 0.2, 12),
+                [new DnsTiming("cloudflare", "1.1.1.1", true, 11, 20, 20)], 1492, Tcp, _speed)));
+        }
+
+        public Task RunTestAsync(string test, IProgress<string> progress, CancellationToken cancel)
+        {
+            Tests++;
+            progress.Report("Downloading");
+            _speed = new SpeedTestResult(268, 43, 11, 12, 73);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task The_network_page_offers_its_fixes_as_one_optimize_button_and_applies_each_as_a_tweak()
+    {
+        var source = new FakeNetwork();
+        var applied = new List<string>();
+        var page = new SystemCheckViewModel(_ => { }, source, new FakeLauncher(), page: CheckPage.Network,
+            applyTweak: id =>
+            {
+                applied.Add(id);
+                source.Tcp = new TcpStackFacts("normal", "cubic", true, []);
+                return Task.CompletedTask;
+            });
+
+        page.IsActive = true;
+        await page.Checked;
+
+        Assert.Equal("Network", page.Heading);
+        Assert.True(page.HasTurnOff);
+        Assert.Equal("Optimize (2)", page.TurnOffAllText);
+        Assert.Equal("Fix", page.Rows.Single(r => r.Result.Id == "network.autotuning").ActionLabel);
+
+        await page.TurnAllOffCommand.ExecuteAsync(null);
+
+        Assert.Equal(["network.tcp-autotuning-normal", "network.congestion-cubic"], applied);
+        Assert.False(page.HasTurnOff);
+        Assert.Equal(2, source.Reads);
+    }
+
+    [Fact]
+    public async Task The_speed_test_runs_only_when_asked_and_its_result_joins_the_page()
+    {
+        var source = new FakeNetwork();
+        var page = new SystemCheckViewModel(_ => { }, source, new FakeLauncher(), page: CheckPage.Network);
+        page.IsActive = true;
+        await page.Checked;
+
+        var load = page.Rows.Single(r => r.Result.Id == "network.load");
+        Assert.Equal(0, source.Tests);
+        Assert.Equal("Run speed test", load.ActionLabel);
+
+        await page.RunActionCommand.ExecuteAsync(load);
+
+        Assert.Equal(1, source.Tests);
+        Assert.Equal(2, source.Reads);
+        var measured = page.Rows.Single(r => r.Result.Id == "network.load");
+        Assert.Equal("bloat", measured.Result.Outcome);
+        Assert.Contains("grade C", measured.Finding, StringComparison.Ordinal);
+        Assert.Equal("Measuring your connection…", page.CheckingText);
+    }
+
+    [Fact]
+    public void A_word_that_has_to_be_translated_is_passed_as_a_key_and_read_in_the_current_language()
+    {
+        var row = new CheckRowViewModel(new CheckResult("network.dns", CheckStatus.Good, "fast", ["@network.dns.router", "3", "Cloudflare", "11"]));
+        Assert.StartsWith("your router answers in 3 ms", row.Finding, StringComparison.Ordinal);
+        Strings.Language = Language.German;
+        Assert.StartsWith("dein Router antwortet in 3 ms", row.Finding, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_tweak_a_check_points_at_is_in_the_catalog()
+    {
+        var targets = new[] { "shell.game-mode", "gamedvr.user-capture-off", "graphics.hags", "security.lsa-protection", "security.remote-desktop-off" };
+        var catalog = Nostos.Tweaks.CatalogFactory.CreateAll().Select(t => t.Metadata.Id).ToHashSet();
+
+        Assert.All(targets, id => Assert.Contains(id, catalog));
     }
 }
