@@ -45,6 +45,19 @@ public static class AppPaths
 
     public static string LogsDirectory => Path.Combine(Root, "logs");
 
+    /// <summary>
+    /// What the background watcher has seen. Per user, because the watcher runs as the user and
+    /// measures that user's connection: under %LocalAppData%, or beside a portable copy.
+    /// </summary>
+    public static string WatchLogPath => Path.Combine(IsPortable ? Root : LocalStateRoot, "watch.json");
+
+    /// <summary>
+    /// Where the watcher is installed to, from inside the app, when the user asks for it: a
+    /// folder beside its log, so the watcher finds the log from where it runs and needs no
+    /// settings of its own. Per user, like the log, because it runs as the user.
+    /// </summary>
+    public static string WatchDirectory => Path.Combine(IsPortable ? Root : LocalStateRoot, "watch");
+
     public static string ProfilesDirectory => Path.Combine(Root, "profiles");
 
     /// <summary>The user's preferences for the app itself. See <c>Settings\AppSettings</c>.</summary>

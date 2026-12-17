@@ -64,6 +64,12 @@ public static class IpcCommands
     public const string StartupSet = "startup-set";
 
     /// <summary>
+    /// One network repair step that needs administrator rights: renewing the address, restarting
+    /// the network card, resetting Winsock. Additive: an older service answers "unknown command".
+    /// </summary>
+    public const string NetworkRepair = "network-repair";
+
+    /// <summary>
     /// Downloads and installs one Windows update, named by its update id. Additive: a service
     /// built before it answers "unknown command", which the app turns into a reason.
     /// </summary>

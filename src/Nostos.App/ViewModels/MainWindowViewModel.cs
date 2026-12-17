@@ -245,6 +245,19 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             Activity = _activity,
             Page = PrivacyTab,
         };
+        // The Watcher tab. Under a test, the facts the test gave, or none: a test never reads
+        // this PC's event log, installs the watcher, reads its file or repairs a connection.
+        Problems = new SystemCheckViewModel(ShowTweak,
+            systemFacts ?? (_injectedBackend is null
+                ? new LiveProblemFacts(Settings, RepairNetworkAsync, ApplyTweakByIdAsync)
+                : new EmptyFacts()),
+            checkLauncher, page: CheckPage.Problems, applyTweak: ApplyTweakByIdAsync, openPage: OpenPage,
+            watchNow: _injectedBackend is null ? () => Nostos.Core.Watch.WatchLog.Read(AppPaths.WatchLogPath).Now : null)
+        {
+            Activity = _activity,
+            Page = ProblemsTab,
+        };
+
         // Under a test, the facts the test gave, or none: never pings and DNS queries from a test run.
         Network = new SystemCheckViewModel(ShowTweak,
             systemFacts ?? (_injectedBackend is null ? new LiveNetworkFacts() : new EmptyFacts()),
@@ -398,6 +411,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         Security.RefreshText();
         Privacy.RefreshText();
         Network.RefreshText();
+        Problems.RefreshText();
         Games.RefreshText();
         Storage.RefreshText();
         AppUpdates.RefreshText();
@@ -487,6 +501,27 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// <summary>The Privacy page: who used the camera, microphone and location, and what Windows shares.</summary>
     public SystemCheckViewModel Privacy { get; }
 
+    /// <summary>The Problems page: what went wrong while nobody was looking, from the watcher and the event log.</summary>
+    public SystemCheckViewModel Problems { get; }
+
+    /// <summary>One repair step through whichever backend has the rights for it.</summary>
+    private Task<Nostos.Ipc.NetworkRepairResult> RepairNetworkAsync(string step, string? adapter)
+        => _backend is { } backend && !_detached
+            ? backend.RepairNetworkAsync(step, adapter, _shutdown.Token)
+            : Task.FromResult(new Nostos.Ipc.NetworkRepairResult(step, false, "not connected to the background service"));
+
+    /// <summary>A problem's button that sends the reader to the page that deals with it.</summary>
+    private void OpenPage(string page)
+        => SelectedTab = page switch
+        {
+            ProblemChecks.Pages.Cleanup => CleanupTab,
+            ProblemChecks.Pages.Check => SystemCheckTab,
+            ProblemChecks.Pages.Startup => StartupTab,
+            ProblemChecks.Pages.Updates => UpdatesTab,
+            ProblemChecks.Pages.Network => NetworkTab,
+            _ => SelectedTab,
+        };
+
     /// <summary>The Network page: the line measured, and Windows' TCP and DNS settings judged against it.</summary>
     public SystemCheckViewModel Network { get; }
 
@@ -511,19 +546,20 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     // Where each page is in the sidebar, for everything that sends the reader to one. A test holds
     // these to the order the pages have in MainWindow.axaml.
     public const int WelcomeTab = 0;
-    public const int SystemCheckTab = 1;
-    public const int TweaksTab = 2;
-    public const int ProfilesTab = 3;
-    public const int StartupTab = 4;
-    public const int NetworkTab = 5;
-    public const int SecurityTab = 6;
-    public const int PrivacyTab = 7;
-    public const int GamesTab = 8;
-    public const int NvidiaTab = 9;
-    public const int UpdatesTab = 10;
-    public const int AppsTab = 11;
-    public const int CleanupTab = 12;
-    public const int HistoryTab = 13;
+    public const int ProblemsTab = 1;
+    public const int SystemCheckTab = 2;
+    public const int TweaksTab = 3;
+    public const int ProfilesTab = 4;
+    public const int StartupTab = 5;
+    public const int NetworkTab = 6;
+    public const int SecurityTab = 7;
+    public const int PrivacyTab = 8;
+    public const int GamesTab = 9;
+    public const int NvidiaTab = 10;
+    public const int UpdatesTab = 11;
+    public const int AppsTab = 12;
+    public const int CleanupTab = 13;
+    public const int HistoryTab = 14;
 
     /// <summary>The Games tab. See <see cref="GamesViewModel"/>.</summary>
     public GamesViewModel Games { get; }
@@ -2377,6 +2413,13 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             // Skipped when a backend was injected, which means a test: a unit test has no
             // business making an HTTP request to GitHub, and until this condition was here
             // every test that loaded the window made one.
+            // The background watcher, when the user installed it: registered again (the app may
+            // have moved, or been updated) and started if it is not running. Never installed
+            // here: that is the user's choice, on the Watcher tab. Not under a test, which must
+            // never start a program.
+            if (_injectedBackend is null && Settings.WatchInBackground)
+                _ = Task.Run(WatchControl.Refresh, _shutdown.Token);
+
             if (_injectedBackend is null && Settings.Current.IsCheckDue(DateTimeOffset.UtcNow))
                 _ = Task.Run(LaunchUpdateCheckAsync, _shutdown.Token);
 

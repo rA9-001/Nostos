@@ -95,8 +95,10 @@ interrupted first run cannot leave a truncated DLL to be loaded next time. An in
 unpacks under `%LOCALAPPDATA%` rather than `%ProgramData%`: the directory is loaded from, and a
 machine-wide directory that ordinary users can write to is a DLL-planting invitation.
 
-The single-file build is the app only. There is no service in it, so it runs portable and never
-asks for elevation on startup. See `src/Nostos.App/Startup/NativeAssets.cs`.
+The single-file build is the app and the background watcher, which it carries inside itself and
+writes out only when the user installs it from the Watcher tab (the folder build carries it the
+same way). There is no service in it, so it runs portable and never asks for elevation on
+startup. See `src/Nostos.App/Startup/NativeAssets.cs`.
 
 **Publish verifiable provenance.** `actions/attest-build-provenance` is free and lets anyone run
 `gh attestation verify Nostos.exe --repo rA9-001/Nostos` to tie the binary to the

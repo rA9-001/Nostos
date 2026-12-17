@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nostos.App.ViewModels"
+             xmlns:loc="using:Nostos.App.Localization"
+             x:Class="Nostos.App.Views.WatchPanel"
+             x:DataType="vm:WatchPanelViewModel">
+
+  <!-- The top of the Watcher tab. Without the watcher: what it does and one button to install
+       it. With it: that it is running, its latest figures, and the last hour of pings. The list
+       of what went wrong follows under this panel. -->
+
+  <UserControl.Styles>
+    <Style Selector="Border.tile">
+      <Setter Property="Background" Value="{DynamicResource SurfaceInset}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource StrokeSoft}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource CornerCard}" />
+      <Setter Property="Padding" Value="16,12" />
+      <Setter Property="Margin" Value="0,0,8,8" />
+      <Setter Property="MinWidth" Value="190" />
+    </Style>
+    <Style Selector="Border.tile.warning">
+      <Setter Property="BorderBrush" Value="{DynamicResource WarningStroke}" />
+    </Style>
+    <Style Selector="Border.tile.bad">
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerStroke}" />
+      <Setter Property="Background" Value="{DynamicResource DangerTint}" />
+    </Style>
+    <Style Selector="Border.bar">
+      <Setter Property="Width" Value="7" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="CornerRadius" Value="2,2,0,0" />
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Border.bar.lost">
+      <Setter Property="Background" Value="{DynamicResource Danger}" />
+    </Style>
+    <Style Selector="TextBlock.point">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="LineHeight" Value="22" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="8">
+
+    <!-- Not installed: what it would do, what it costs, and the button. -->
+    <Border Classes="card" Padding="22,20" IsVisible="{Binding ShowInstall}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+        <StackPanel Spacing="10" MaxWidth="760" HorizontalAlignment="Left">
+          <TextBlock Text="{loc:Tr watch.install.title}" FontWeight="SemiBold" FontSize="{DynamicResource FontHeading}"
+                     TextWrapping="Wrap" />
+          <TextBlock Classes="muted point" Text="{loc:Tr watch.install.lead}" />
+          <StackPanel Spacing="4" Margin="0,2,0,0">
+            <TextBlock Classes="point" Text="{loc:Tr watch.install.point1}" />
+            <TextBlock Classes="point" Text="{loc:Tr watch.install.point2}" />
+            <TextBlock Classes="point" Text="{loc:Tr watch.install.point3}" />
+          </StackPanel>
+          <TextBlock Classes="faint point" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr watch.install.cost}" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="accent" Padding="24,11" FontSize="{DynamicResource FontLead}"
+                VerticalAlignment="Top" Command="{Binding InstallCommand}" Content="{loc:Tr watch.install.button}" />
+      </Grid>
+    </Border>
+
+    <!-- The one-file download carries no watcher. -->
+    <Border Classes="card" Padding="22,16" IsVisible="{Binding ShowUnavailable}">
+      <StackPanel Spacing="4">
+        <TextBlock Text="{loc:Tr watch.unavailable.title}" FontWeight="SemiBold" FontSize="{DynamicResource FontLead}" />
+        <TextBlock Classes="muted point" Text="{loc:Tr watch.unavailable.text}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Installed, but not running: start it again, or remove it. -->
+    <Border Classes="card checkrow consider" Padding="22,16" IsVisible="{Binding ShowStopped}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{loc:Tr watch.stopped.title}" FontWeight="SemiBold" FontSize="{DynamicResource FontLead}" />
+          <TextBlock Classes="muted point" Text="{loc:Tr watch.stopped.text}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Classes="accent" Command="{Binding InstallCommand}" Content="{loc:Tr watch.stopped.button}" />
+          <Button Classes="ghost" Command="{Binding RemoveCommand}" Content="{loc:Tr watch.remove}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Running: its figures, and the last hour of pings. -->
+    <Border Classes="card" Padding="20,14" IsVisible="{Binding ShowRunning}">
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+          <Ellipse Width="9" Height="9" Fill="{DynamicResource RiskSafe}" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding RunningText}" />
+          <Button Grid.Column="2" Classes="ghost" Command="{Binding RemoveCommand}" Content="{loc:Tr watch.remove}" />
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding Tiles}" IsVisible="{Binding HasTiles}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WatchTile">
+              <Border Classes="tile" Classes.bad="{Binding IsBad}" Classes.warning="{Binding IsWarning}">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="faint" FontSize="{DynamicResource FontLabel}" Text="{Binding Label}" />
+                  <TextBlock FontSize="{DynamicResource FontHeading}" FontWeight="SemiBold" Text="{Binding Value}" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap" MaxWidth="220"
+                             Text="{Binding Detail}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasBars}">
+          <TextBlock Classes="section" Text="{loc:Tr watch.bars.title}" />
+          <ItemsControl ItemsSource="{Binding Bars}" Height="56" HorizontalAlignment="Left">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="2" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PingBar">
+                <Panel Height="56" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                  <Border Classes="bar" Classes.lost="{Binding IsLost}" Height="{Binding Height}" />
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <TextBlock Classes="section" Margin="6,10,0,0" IsVisible="{Binding ShowListHeading}" Text="{Binding ListHeading}" />
+  </StackPanel>
+</UserControl>

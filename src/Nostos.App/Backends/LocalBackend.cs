@@ -245,6 +245,22 @@ public sealed class LocalBackend : ILocalBackend
     /// Installs a Windows update in this process, when it is elevated. Refused up front when it
     /// is not, rather than after a search that would end in Windows Update saying the same.
     /// </summary>
+    /// <summary>In this process, when it is elevated; refused up front when it is not.</summary>
+    public Task<NetworkRepairResult> RepairNetworkAsync(string step, string? adapter, CancellationToken ct = default)
+    {
+        if (!Enum.TryParse<Nostos.Win32.Network.RepairStep>(step, out var parsed))
+            return Task.FromResult(new NetworkRepairResult(step, false, "unknown repair"));
+
+        if (Nostos.Win32.Network.NetworkRepair.NeedsElevation(parsed) && !WindowsPrivilegeCheck.Instance.IsElevated)
+            return Task.FromResult(new NetworkRepairResult(step, false, "this repair needs administrator rights", NeedsAdministrator: true));
+
+        return Task.Run(() =>
+        {
+            var (ok, message) = Nostos.Win32.Network.NetworkRepair.Run(parsed, adapter);
+            return new NetworkRepairResult(step, ok, message);
+        }, ct);
+    }
+
     public async Task<WindowsUpdateInstallResult> InstallWindowsUpdateAsync(
         string updateId, CancellationToken ct = default)
     {

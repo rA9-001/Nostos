@@ -159,6 +159,12 @@ public sealed record StartupSetRequest(string Id, bool Enabled);
 /// <param name="Ok">False when the entry was not found or the write was refused.</param>
 public sealed record StartupSetResult(string Id, bool Ok, string Message);
 
+/// <param name="Step">The repair, by its name: RenewAddress, RestartAdapter, ResetWinsock.</param>
+/// <param name="Adapter">Windows' name for the network adapter it applies to.</param>
+public sealed record NetworkRepairRequest(string Step, string? Adapter);
+
+public sealed record NetworkRepairResult(string Step, bool Ok, string Message, bool NeedsAdministrator = false);
+
 public sealed record JournalRequest(int Tail = 30);
 
 public sealed record JournalLine(

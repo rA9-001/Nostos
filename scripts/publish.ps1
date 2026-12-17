@@ -96,6 +96,33 @@ try {
 
     if (Test-Path $Output) { Remove-Item $Output -Recurse -Force }
 
+    # The background watcher, published first on its own and then carried inside Nostos.exe,
+    # which writes it out only when the user installs it from the Watcher tab. One download,
+    # and no second program lying beside the app for somebody to double-click.
+    #
+    # Ahead of time, always: it runs all day, and that way it holds about 4 MB where a JIT build
+    # would hold thirty. A framework-dependent build is for machines without the C++ tools, so
+    # it goes without the watcher, and its Watcher tab says so.
+    $watcherArgs = @()
+    if (-not $FrameworkDependent) {
+        $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+        if (Test-Path (Join-Path $installer 'vswhere.exe')) { $env:PATH = "$installer;$env:PATH" }
+
+        $watchStage = Join-Path $root 'artifacts\.watcher'
+        if (Test-Path $watchStage) { Remove-Item $watchStage -Recurse -Force }
+        Write-Host 'publishing Nostos.Watch' -ForegroundColor Cyan
+        $arguments = @(
+            'publish', 'src\Nostos.Watch\Nostos.Watch.csproj'
+            '-c', $Configuration
+            '-r', 'win-x64'
+            '-p:PublishAot=true'
+            '-o', $watchStage
+        ) + $versionArgs + @('--nologo', '-v', 'quiet')
+        & dotnet $arguments
+        if ($LASTEXITCODE -ne 0) { throw 'publish failed for Nostos.Watch' }
+        $watcherArgs = @("-p:WatcherExe=$(Join-Path $watchStage 'nostos-watch.exe')")
+    }
+
     if ($SingleFile) {
         # The ahead-of-time compiler shells out to the MSVC linker, and locates it with vswhere.
         # vswhere lives under a path containing parentheses, which some shells cannot pass
@@ -114,7 +141,7 @@ try {
             '-p:PublishAot=true'
             '-p:EmbedNativeAssets=true'
             '-o', $Output
-        ) + $versionArgs + @('--nologo', '-v', 'quiet')
+        ) + $versionArgs + $watcherArgs + @('--nologo', '-v', 'quiet')
 
         & dotnet $arguments
         if ($LASTEXITCODE -ne 0) { throw 'ahead-of-time publish failed' }
@@ -172,6 +199,7 @@ try {
             '--self-contained', $selfContained.ToString().ToLowerInvariant()
             '-o', $Output
         ) + $(if ($aot) { @('-p:PublishAot=true') } else { @() }) `
+          + $(if ($name -eq 'Nostos.App') { $watcherArgs } else { @() }) `
           + $versionArgs + @('--nologo', '-v', 'quiet')
 
         & dotnet $arguments

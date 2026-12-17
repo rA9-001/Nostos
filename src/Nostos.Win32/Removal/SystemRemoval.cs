@@ -138,6 +138,15 @@ public static class SystemRemoval
         var done = new List<string>();
         var leftovers = new List<string>();
 
+        // The background watcher first: it runs from the data folder about to be deleted, and
+        // writes there; its sign-in entry would otherwise point at nothing.
+        if (Watch.WatchRegistration.RegisteredCommand() is not null || Watch.WatchRegistration.IsRunning())
+        {
+            Watch.WatchRegistration.Unregister();
+            Watch.WatchRegistration.Stop();
+            done.Add(Strings.Get("removal.step.watcher"));
+        }
+
         if (targets.NeedsElevation)
         {
             var problem = await RunHelperAsync(targets.Helper, ct).ConfigureAwait(false);

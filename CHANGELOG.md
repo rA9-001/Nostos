@@ -23,6 +23,17 @@ Nostos is no longer only about games: it is a Windows utility, with gaming as on
   whether one is using it right now), and the Windows settings that share what you do, each with
   a Turn off button and Turn all off. Five new privacy tweaks: tailored experiences, online
   speech recognition, typing and inking data, the language list for websites, feedback requests.
+- **Watcher tab, and an optional background watcher.** What went wrong while you were away:
+  crashes, blue screens, unexpected shutdowns, graphics driver resets, drive errors and failed
+  updates, read from Windows' own event log; and, once you install the watcher from the tab,
+  internet dropouts (named by where the connection broke), packet loss, lag spikes, DNS
+  failures, a full drive and full memory. The watcher is `nostos-watch.exe`, a separate program
+  of about 4 MB that starts with Windows and changes nothing. `Nostos.exe` carries it inside
+  itself in both downloads, so there is nothing else to download: **Install** writes it out and
+  starts it, **Remove** deletes it again, and an update to Nostos brings the new watcher along. While it runs, the tab shows live figures (ping, packet loss,
+  memory, free space) and the last hour of pings. Each problem says what helps, and network
+  problems have **Fix my connection**, which repairs the connection step by step and stops as
+  soon as it works. The Welcome page leads with the count. See [docs/problems.md](docs/problems.md).
 - **Network page**: measures the connection (ping and jitter to the router and to the internet,
   packet loss, the DNS servers raced against Cloudflare, Google and Quad9, the largest packet
   that gets through) and, on request, a speed test that measures bufferbloat: how much the ping

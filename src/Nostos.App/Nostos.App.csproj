@@ -36,6 +36,22 @@
                       LogicalName="Nostos.profiles.%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- ===================================================== the watcher, carried ===
+
+       The background watcher is its own small program, compiled ahead of time on its own (see
+       src\Nostos.Watch). Every published build carries it inside Nostos.exe, so there is one
+       thing to download, and writes it out only when the user installs it on the Watcher tab.
+       scripts\publish.ps1 publishes it first and passes its path here. A plain build has none,
+       and the tab says so. -->
+
+  <ItemGroup Condition="'$(WatcherExe)' != ''">
+    <EmbeddedResource Include="$(WatcherExe)" LogicalName="Nostos.watch.exe" />
+  </ItemGroup>
+
+  <Target Name="CheckWatcherExe" BeforeTargets="PrepareResources" Condition="'$(WatcherExe)' != ''">
+    <Error Condition="!Exists('$(WatcherExe)')" Text="WatcherExe points at $(WatcherExe), which does not exist." />
+  </Target>
+
   <!-- ===================================================== single-file packaging ===
 
        Avalonia renders through Skia, HarfBuzz and ANGLE, which are C++ DLLs. An ahead-of-time

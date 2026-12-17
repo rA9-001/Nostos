@@ -11,13 +11,16 @@ whole promise, and the rest of this page is what stands behind it.
    path, using the value that was captured before the change was made. This is the same code
    the *Revert everything* button runs — not a special uninstall route that nothing else
    exercises.
-2. **Disconnects.** The control pipe is closed and the background refresh stops, because both
+2. **Stops the background watcher** (`nostos-watch.exe`) and removes its "Nostos Watch" entry
+   from this account's startup programs.
+3. **Disconnects.** The control pipe is closed and the background refresh stops, because both
    are about to stop existing.
-3. **Stops and deletes the background service.** One administrator prompt, and only if the
+4. **Stops and deletes the background service.** One administrator prompt, and only if the
    service is installed.
-4. **Deletes `%ProgramData%\Nostos`** — the journal, the logs, the profiles, `service.json`
+5. **Deletes `%ProgramData%\Nostos`** — the journal, the logs, the profiles, `service.json`
    and `settings.json`.
-5. **Deletes the per-user renderer cache**, if this build made one.
+6. **Deletes `%LocalAppData%\Nostos`**: the per-user renderer cache, if this build made one,
+   and the watcher's `watch.json`.
 
 Then it tells you the one folder that is left and offers to close itself.
 
@@ -77,6 +80,8 @@ Nostos.Service.exe remove            # elevated: service and %ProgramData%\Nosto
 Or, entirely manually, from an elevated prompt:
 
 ```powershell
+Stop-Process -Name nostos-watch -ErrorAction SilentlyContinue
+Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name 'Nostos Watch' -ErrorAction SilentlyContinue
 sc.exe stop Nostos
 sc.exe delete Nostos
 Remove-Item -Recurse -Force $env:ProgramData\Nostos

@@ -32,6 +32,9 @@ public enum CheckActionKind
 
     /// <summary>Runs a measurement the page does not take on its own, because it costs time or data: the speed test.</summary>
     RunTest,
+
+    /// <summary>Opens another page of Nostos, by its key: the one where the problem is dealt with.</summary>
+    OpenPage,
 }
 
 /// <param name="LabelKey">String-table key for the button.</param>

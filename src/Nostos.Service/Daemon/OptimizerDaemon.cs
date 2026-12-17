@@ -165,6 +165,9 @@ public sealed class OptimizerDaemon
             IpcCommands.StartupSet => IpcResponse.Success(
                 request.Id,
                 await SetStartupAsync(Required<StartupSetRequest>(request), ct).ConfigureAwait(false)),
+            IpcCommands.NetworkRepair => IpcResponse.Success(
+                request.Id,
+                await RepairNetworkAsync(Required<NetworkRepairRequest>(request), ct).ConfigureAwait(false)),
             IpcCommands.WindowsUpdateInstall => IpcResponse.Success(
                 request.Id,
                 await InstallWindowsUpdateAsync(Required<WindowsUpdateInstallRequest>(request), ct).ConfigureAwait(false)),
@@ -385,6 +388,23 @@ public sealed class OptimizerDaemon
         _log.Info($"windows update: {request.UpdateId}: {result.Message}");
         await WindowsUpdateClient.RecordAsync(_journal, result, ct).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>
+    /// One repair step, by name. Only the named steps exist; anything else is refused, and the
+    /// adapter is checked against the adapters Windows has before it reaches a command line.
+    /// </summary>
+    private Task<NetworkRepairResult> RepairNetworkAsync(NetworkRepairRequest request, CancellationToken ct)
+    {
+        if (!Enum.TryParse<Nostos.Win32.Network.RepairStep>(request.Step, out var step) || !Enum.IsDefined(step))
+            return Task.FromResult(new NetworkRepairResult(request.Step, false, "unknown repair"));
+
+        return Task.Run(() =>
+        {
+            var (ok, message) = Nostos.Win32.Network.NetworkRepair.Run(step, request.Adapter);
+            _log.Info($"network repair: {step} on {request.Adapter ?? "-"}: {(ok ? "ok" : "failed")} {message}");
+            return new NetworkRepairResult(request.Step, ok, message);
+        }, ct);
     }
 
     private async Task<StartupSetResult> SetStartupAsync(StartupSetRequest request, CancellationToken ct)

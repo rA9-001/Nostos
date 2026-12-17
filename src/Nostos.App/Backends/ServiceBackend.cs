@@ -158,6 +158,9 @@ public sealed class ServiceBackend : IOptimizerBackend
         string id, bool enabled, CancellationToken ct = default)
         => await _client.StartupSetAsync(new StartupSetRequest(id, enabled), ct).ConfigureAwait(false);
 
+    public async Task<NetworkRepairResult> RepairNetworkAsync(string step, string? adapter, CancellationToken ct = default)
+        => await _client.NetworkRepairAsync(new NetworkRepairRequest(step, adapter), ct).ConfigureAwait(false);
+
     /// <summary>
     /// Over a connection of its own. Calls on the shared one take turns, and an install that
     /// runs for ten minutes would hold up the window's refresh for all of them.

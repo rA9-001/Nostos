@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- No window and no console: it runs from sign-in to shutdown and is never looked at. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Nostos.Watch</RootNamespace>
+    <AssemblyName>nostos-watch</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- Built ahead of time, always: the whole point of a separate program is that it costs a
+         few megabytes rather than a runtime's worth. The JIT, tiered compilation and the server
+         and concurrent collectors are each a few megabytes and a thread that it has no use for. -->
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nostos.Core\Nostos.Core.csproj" />
+    <ProjectReference Include="..\Nostos.Win32\Nostos.Win32.csproj" />
+  </ItemGroup>
+</Project>

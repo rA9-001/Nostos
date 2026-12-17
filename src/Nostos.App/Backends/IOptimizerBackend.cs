@@ -145,6 +145,13 @@ public interface IOptimizerBackend : IAsyncDisposable
     Task<WindowsUpdateInstallResult> InstallWindowsUpdateAsync(string updateId, CancellationToken ct = default);
 
     /// <summary>
+    /// One network repair step that needs administrator rights (see NetworkRepair in
+    /// Nostos.Win32). The service has them; direct mode only when started elevated, and the
+    /// answer says so when it was not.
+    /// </summary>
+    Task<NetworkRepairResult> RepairNetworkAsync(string step, string? adapter, CancellationToken ct = default);
+
+    /// <summary>
     /// Has the background service install a Nostos release over this installation, with no
     /// prompt. Only the service can: in direct mode there is no service to ask, and the answer
     /// says so (<see cref="SelfUpdateResult.ServiceTooOld"/>), which sends the window to the

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Nostos.Core.Localization;
 using Nostos.Core.SystemCheck;
+using Nostos.Core.Watch;
 using Nostos.Win32.SystemCheck;
 
 namespace Nostos.App.ViewModels;
@@ -95,6 +96,7 @@ public sealed record CheckPage(string Prefix, Func<SystemFacts, DateOnly, IReadO
     public static readonly CheckPage Security = new("security", SecurityChecks.Evaluate);
     public static readonly CheckPage Privacy = new("privacy", PrivacyChecks.Evaluate);
     public static readonly CheckPage Network = new("network", NetworkChecks.Evaluate);
+    public static readonly CheckPage Problems = new("problems", ProblemChecks.Evaluate);
 }
 
 /// <summary>
@@ -111,6 +113,7 @@ public sealed class SystemCheckViewModel : ObservableObject
     private readonly ICheckLauncher _launcher;
     private readonly Action<string> _showTweak;
     private readonly Func<string, Task>? _applyTweak;
+    private readonly Action<string>? _openPage;
     private readonly Func<DateTime> _now;
     private readonly CheckPage _page;
     private IReadOnlyList<CheckResult> _results = [];
@@ -123,14 +126,20 @@ public sealed class SystemCheckViewModel : ObservableObject
         ICheckLauncher? launcher = null,
         Func<DateTime>? now = null,
         CheckPage? page = null,
-        Func<string, Task>? applyTweak = null)
+        Func<string, Task>? applyTweak = null,
+        Action<string>? openPage = null,
+        Func<WatchNow?>? watchNow = null)
     {
+        _openPage = openPage;
         _applyTweak = applyTweak;
         _page = page ?? CheckPage.System;
         _showTweak = showTweak;
         _source = source ?? LiveSystemFacts.Instance;
         _launcher = launcher ?? ShellCheckLauncher.Instance;
         _now = now ?? (() => DateTime.Now);
+
+        if (_page == CheckPage.Problems)
+            Watch = new WatchPanelViewModel(RunTestAsync, watchNow);
 
         CheckCommand = new AsyncCommand(CheckAsync, () => !IsChecking);
         RunActionCommand = new AsyncCommand(p => p is CheckRowViewModel row ? RunActionAsync(row) : Task.CompletedTask);
@@ -144,6 +153,11 @@ public sealed class SystemCheckViewModel : ObservableObject
     }
 
     public ObservableCollection<CheckRowViewModel> Rows { get; } = [];
+
+    /// <summary>The Watcher tab's panel over the list: install, or the watcher's figures. Null on other pages.</summary>
+    public WatchPanelViewModel? Watch { get; }
+
+    public bool HasWatch => Watch is not null;
 
     public string Heading => Strings.Get($"{_page.Prefix}.heading");
 
@@ -169,7 +183,10 @@ public sealed class SystemCheckViewModel : ObservableObject
         get;
         set
         {
-            if (SetField(ref field, value) && value)
+            if (!SetField(ref field, value))
+                return;
+            Watch?.SetActive(value);
+            if (value)
                 _ = EnsureCheckedAsync();
         }
     }
@@ -253,6 +270,7 @@ public sealed class SystemCheckViewModel : ObservableObject
             _results = _page.Evaluate(facts, DateOnly.FromDateTime(now));
             _checkedAt = now;
             SystemDrive = facts.Drives?.FirstOrDefault(d => d.IsSystem);
+            Watch?.Update(facts.Problems);
             Rebuild();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -294,6 +312,10 @@ public sealed class SystemCheckViewModel : ObservableObject
             // page is read again, so the row says what the machine says now.
             await _applyTweak(action.Target).ConfigureAwait(true);
             await CheckAsync().ConfigureAwait(true);
+        }
+        else if (action.Kind == CheckActionKind.OpenPage)
+        {
+            _openPage?.Invoke(action.Target);
         }
         else if (action.Kind == CheckActionKind.RunTest)
         {
@@ -408,6 +430,7 @@ public sealed class SystemCheckViewModel : ObservableObject
         foreach (var row in Rows)
             row.RefreshText();
 
+        Watch?.RefreshText();
         Raise(nameof(Heading));
         Raise(nameof(Blurb));
         RaiseAll();
@@ -436,7 +459,28 @@ public sealed class CheckRowViewModel(CheckResult result) : ObservableObject
     public string Finding => Strings.Format(Result.FindingKey, Args);
 
     /// <summary>The arguments, with any "@key" turned into its words in the current language.</summary>
-    private object[] Args => [.. Result.Args.Select(a => a is string { Length: > 1 } s && s[0] == '@' ? Strings.Get(s[1..]) : a)];
+    private object[] Args => [.. Result.Args.Select(a => a switch
+    {
+        string { Length: > 1 } s when s[0] == '@' => Translate(s),
+        DateTime time => new RegionalTime(time),
+        _ => a,
+    })];
+
+    /// <summary>
+    /// A time written the way this PC's region writes it. The sentences are formatted with the
+    /// invariant culture, which suits counts and versions, but "12/16/2026" is the wrong date for
+    /// most of the world.
+    /// </summary>
+    private sealed class RegionalTime(DateTime time) : IFormattable
+    {
+        public string ToString(string? format, IFormatProvider? provider) => time.ToString(format, CultureInfo.CurrentCulture);
+
+        public override string ToString() => time.ToString(CultureInfo.CurrentCulture);
+    }
+
+    /// <summary>"@key", or several joined by arrows: "@a → @b", each read in the current language.</summary>
+    private static string Translate(string text)
+        => string.Join(" → ", text.Split(" → ").Select(part => part.StartsWith('@') ? Strings.Get(part[1..]) : part));
 
     public string Why => Strings.Get(Result.WhyKey);
 

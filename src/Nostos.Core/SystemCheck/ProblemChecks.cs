@@ -1,0 +1,166 @@
+using Nostos.Core.Watch;
+
+namespace Nostos.Core.SystemCheck;
+
+/// <summary>Whether the background watcher is looking.</summary>
+public enum WatchStatus
+{
+    /// <summary>Installed: running, and set to start with Windows.</summary>
+    On,
+
+    /// <summary>Not installed. Nothing runs in the background until the user installs it.</summary>
+    Off,
+
+    /// <summary>Installed, but not running right now.</summary>
+    Stopped,
+
+    /// <summary>This build has no watcher (the one-file download).</summary>
+    Unavailable,
+}
+
+/// <summary>What the last connection repair found and did.</summary>
+/// <param name="Found">The layer that was broken when it started; null when the connection worked.</param>
+/// <param name="Steps">The steps taken, by name, in order, each with whether it worked.</param>
+/// <param name="Fixed">The connection works now.</param>
+/// <param name="NeedsAdministrator">A step was refused for want of administrator rights.</param>
+public sealed record RepairReport(NetLayer? Found, IReadOnlyList<(string Step, bool Ok)> Steps, bool Fixed, bool NeedsAdministrator = false);
+
+/// <summary>What the Watcher tab shows.</summary>
+/// <param name="WatchingSinceUtc">The watcher's last look.</param>
+/// <param name="Now">The watcher's latest readings, for the figures above the list.</param>
+public sealed record ProblemFacts(
+    IReadOnlyList<Problem> Problems,
+    WatchStatus Watch,
+    DateTime? WatchingSinceUtc = null,
+    RepairReport? LastRepair = null,
+    WatchNow? Now = null);
+
+/// <summary>
+/// The rules behind the Watcher tab's list: each thing that went wrong becomes a row, newest first,
+/// with what it means and the one action that helps.
+///
+/// Two sources feed it. The watcher, for what Windows keeps no record of (the internet dropping
+/// out, packet loss, lag, a drive filling up, memory running out). And Windows' own event log,
+/// for what it does record (crashes, blue screens, shutdowns, driver resets, disk errors,
+/// failed updates). Neither changes anything.
+/// </summary>
+public static class ProblemChecks
+{
+    /// <summary>How far back the page reaches.</summary>
+    public static readonly TimeSpan Window = TimeSpan.FromDays(14);
+
+    /// <summary>The pages a problem can send the reader to. The window maps them to tabs.</summary>
+    public static class Pages
+    {
+        public const string Cleanup = "cleanup";
+        public const string Check = "check";
+        public const string Startup = "startup";
+        public const string Updates = "updates";
+        public const string Network = "network";
+    }
+
+    /// <summary>
+    /// The list under the watcher's panel. Whether the watcher is installed is the panel's
+    /// business; here it only changes what "nothing found" means.
+    /// </summary>
+    public static IReadOnlyList<CheckResult> Evaluate(SystemFacts facts, DateOnly today)
+    {
+        if (facts.Problems is not { } p)
+            return [new CheckResult("problem.none", CheckStatus.Unknown, SystemChecks.Unreadable, [])];
+
+        var since = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime() - Window + TimeSpan.FromDays(1);
+        var recent = p.Problems
+            .Where(x => x.IsOpen || (x.EndUtc ?? x.StartUtc) >= since)
+            .OrderByDescending(x => x.StartUtc)
+            .ToList();
+
+        var rows = new List<CheckResult>();
+
+        if (p.LastRepair is { } repair)
+            rows.Add(Repair(repair));
+
+        // The repair button goes on the newest network problem only: one connection, one repair.
+        var repairOffered = false;
+        foreach (var problem in recent)
+        {
+            var offerRepair = !repairOffered && ProblemKinds.IsNetwork(problem.Kind);
+            repairOffered |= offerRepair;
+            rows.Add(Row(problem, offerRepair));
+        }
+
+        // Without the watcher, only what Windows records was looked at, and the sentence says so.
+        if (recent.Count == 0)
+            rows.Add(new CheckResult("problem.none", CheckStatus.Good, p.Watch == WatchStatus.On ? "ok" : "windows",
+                [(int)Window.TotalDays]));
+
+        return rows;
+    }
+
+    /// <summary>"2 h 5 min", "4 min", "40 s": how long it lasted, in units every language here shares.</summary>
+    public static string Duration(TimeSpan span) => span.TotalSeconds switch
+    {
+        < 60 => $"{Math.Max(1, (int)span.TotalSeconds)} s",
+        < 3600 => $"{(int)span.TotalMinutes} min",
+        _ => span.Minutes == 0 ? $"{(int)span.TotalHours} h" : $"{(int)span.TotalHours} h {span.Minutes} min",
+    };
+
+    private static CheckAction Page(string page, string label) => new(CheckActionKind.OpenPage, page, label);
+
+    /// <summary>
+    /// One problem. Args: when it started (local time), how long it lasted ("" when it is a moment
+    /// or still going on), then the kind's own details.
+    /// </summary>
+    private static CheckResult Row(Problem p, bool offerRepair)
+    {
+        var id = "problem." + p.Kind;
+        var started = p.StartUtc.ToLocalTime();
+        var lasted = p.EndUtc is { } end && end > p.StartUtc ? Duration(end - p.StartUtc) : "";
+        object[] Args(params object[] details) => [started, lasted, .. details];
+
+        var repair = offerRepair ? new CheckAction(CheckActionKind.RunTest, "repair", "check.action.repair") : null;
+
+        return p.Kind switch
+        {
+            ProblemKinds.NetOutage => new CheckResult(id, p.IsOpen ? CheckStatus.Problem : CheckStatus.Consider,
+                p.IsOpen ? "now." + p.Arg(0) : p.Arg(0), Args(p.Arg(1)), repair),
+            ProblemKinds.NetLoss => new CheckResult(id, CheckStatus.Consider, p.IsOpen ? "now" : "past", Args(p.Arg(0)), repair),
+            ProblemKinds.NetLag => new CheckResult(id, CheckStatus.Consider, p.IsOpen ? "now" : "past", Args(p.Arg(0), p.Arg(1)), repair),
+            ProblemKinds.NetDns => new CheckResult(id, p.IsOpen ? CheckStatus.Problem : CheckStatus.Consider,
+                p.IsOpen ? "now" : "past", Args(p.Arg(0)), repair),
+            ProblemKinds.DiskLow => new CheckResult(id, p.IsOpen ? CheckStatus.Problem : CheckStatus.Consider,
+                p.IsOpen ? "now" : "past", Args(p.Arg(0), p.Arg(1)),
+                p.IsOpen ? Page(Pages.Cleanup, "check.action.freespace") : null),
+            ProblemKinds.MemoryHigh => new CheckResult(id, CheckStatus.Consider, p.IsOpen ? "now" : "past",
+                Args(p.Arg(0), p.Arg(1)), Page(Pages.Startup, "check.action.startup")),
+            ProblemKinds.AppCrash => new CheckResult(id, CheckStatus.Consider, p.Count > 1 ? "many" : "once",
+                Args(p.Arg(0), p.Count)),
+            ProblemKinds.BlueScreen => new CheckResult(id, CheckStatus.Problem, p.Arg(0).Length > 0 ? "code" : "nocode",
+                Args(p.Arg(0)), Page(Pages.Check, "check.action.checkpc")),
+            ProblemKinds.Shutdown => new CheckResult(id, CheckStatus.Consider, p.Arg(0) == "button" ? "button" : "lost",
+                Args()),
+            ProblemKinds.GpuReset => new CheckResult(id, CheckStatus.Consider, "reset", Args(p.Arg(0)),
+                Page(Pages.Check, "check.action.checkdriver")),
+            ProblemKinds.DiskErrors => new CheckResult(id, CheckStatus.Problem, "errors", Args(p.Count),
+                Page(Pages.Check, "check.action.checkdrives")),
+            ProblemKinds.UpdateFailed => new CheckResult(id, CheckStatus.Consider, "failed",
+                Args(p.Arg(0), p.Arg(1)), Page(Pages.Updates, "check.action.updates")),
+            _ => new CheckResult("problem.unknown", CheckStatus.Unknown, "unknown", Args(p.Kind)),
+        };
+    }
+
+    /// <summary>What the last repair found and did. Args: the steps, in the reader's words, joined.</summary>
+    private static CheckResult Repair(RepairReport r)
+    {
+        var steps = string.Join(" → ", r.Steps.Select(s => "@problem.step." + s.Step));
+        var found = r.Found?.ToString().ToLowerInvariant() ?? "none";
+
+        if (r.Found is null)
+            return new CheckResult("problem.repair", CheckStatus.Good, "working", [steps]);
+        if (r.Fixed)
+            return new CheckResult("problem.repair", CheckStatus.Good, "fixed", [steps, "@problem.layer." + found]);
+        if (r.NeedsAdministrator)
+            return new CheckResult("problem.repair", CheckStatus.Problem, "admin", [steps, "@problem.layer." + found]);
+        return new CheckResult("problem.repair", CheckStatus.Problem, "failed." + found, [steps, "@problem.layer." + found],
+            new CheckAction(CheckActionKind.RunTest, "repair", "check.action.repairagain"));
+    }
+}

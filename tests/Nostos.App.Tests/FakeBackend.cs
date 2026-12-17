@@ -63,6 +63,16 @@ public class FakeBackend : IOptimizerBackend
     /// <summary>What the next release install answers. Null: started.</summary>
     public SelfUpdateResult? ReleaseResult { get; set; }
 
+    public List<(string Step, string? Adapter)> NetworkRepairs { get; } = [];
+
+    public Func<string, NetworkRepairResult>? NetworkRepairResult { get; set; }
+
+    public virtual Task<NetworkRepairResult> RepairNetworkAsync(string step, string? adapter, CancellationToken ct = default)
+    {
+        NetworkRepairs.Add((step, adapter));
+        return Task.FromResult(NetworkRepairResult?.Invoke(step) ?? new NetworkRepairResult(step, true, "done"));
+    }
+
     public virtual Task<SelfUpdateResult> InstallReleaseAsync(string version, CancellationToken ct = default)
     {
         ReleaseInstalls.Add(version);

@@ -50,7 +50,9 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 - **Nothing touches a running game's memory.** No kernel driver, no injection, no hooking —
   only documented Win32 APIs from outside the process, so there is nothing for EAC, BattlEye or
   Vanguard to object to.
-- **Nothing runs while you play.** No process watcher, nothing reacting to a game starting.
+- **Nothing runs while you play.** No process watcher, nothing reacting to a game starting. The
+  one background helper, the connection watcher, is optional, installed only if you ask for it,
+  and only ever writes down what it sees.
 - **It never trades your security for speed.** No tweak turns off Defender, SmartScreen, account
   control or a processor mitigation, and a test in CI keeps it that way.
 - **Performance, security and Windows changes are kept apart.** Turning off the Fax service is a
@@ -69,7 +71,7 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 ## Status
 
 Early, but usable end to end. The engine, journal, safety machinery, CLI, a catalog of 111
-tweaks, the LocalSystem service and the desktop app are all done and tested. 1,628 tests, no
+tweaks, the LocalSystem service and the desktop app are all done and tested. 1,673 tests, no
 manual steps in CI.
 
 ## Building
@@ -85,6 +87,7 @@ in [docs/internals.md](docs/internals.md).
 | [architecture.md](docs/architecture.md) | Engine, journal, service, drift reconciliation |
 | [games.md](docs/games.md) | The Games tab: finding games, picking the program, the settings it changes |
 | [security.md](docs/security.md) | The Security page: what it reads, how it judges, and the hardening tweaks |
+| [problems.md](docs/problems.md) | The Watcher tab and the optional background watcher: what went wrong while you were away, live figures, and Fix my connection |
 | [network.md](docs/network.md) | The Network page: ping, DNS, bufferbloat, and Windows' TCP settings checked against them |
 | [privacy.md](docs/privacy.md) | The Privacy page: who used the camera, microphone and location, and what Windows shares |
 | [app-updates.md](docs/app-updates.md) | Updating programs through winget from the Apps page |

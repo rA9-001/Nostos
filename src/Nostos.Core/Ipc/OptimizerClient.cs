@@ -141,6 +141,10 @@ public sealed class OptimizerClient : IAsyncDisposable
         StartupSetRequest request, CancellationToken ct = default)
         => CallAsync<StartupSetResult>(IpcCommands.StartupSet, request, ct);
 
+    public Task<NetworkRepairResult> NetworkRepairAsync(
+        NetworkRepairRequest request, CancellationToken ct = default)
+        => CallAsync<NetworkRepairResult>(IpcCommands.NetworkRepair, request, ct);
+
     /// <summary>Asks the service to download and install one Windows update. Can take minutes.</summary>
     public Task<WindowsUpdateInstallResult> WindowsUpdateInstallAsync(
         WindowsUpdateInstallRequest request, CancellationToken ct = default)

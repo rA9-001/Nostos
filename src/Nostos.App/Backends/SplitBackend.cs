@@ -231,6 +231,10 @@ public sealed class SplitBackend : IOptimizerBackend
             ? _service.SetStartupEnabledAsync(id, enabled, ct)
             : _local.SetStartupEnabledAsync(id, enabled, ct);
 
+    /// <summary>The service: these steps need the administrator rights it has.</summary>
+    public Task<NetworkRepairResult> RepairNetworkAsync(string step, string? adapter, CancellationToken ct = default)
+        => _service.RepairNetworkAsync(step, adapter, ct);
+
     public async ValueTask DisposeAsync()
     {
         await _service.DisposeAsync().ConfigureAwait(false);

@@ -41,6 +41,25 @@
           <TextBlock Classes="muted" FontSize="{DynamicResource FontBody}" TextWrapping="Wrap" Text="{loc:Tr welcome.blurb}" />
         </StackPanel>
 
+        <!-- What went wrong lately, from the watcher and Windows' event log: news, so first. -->
+        <Button Classes="tile" DataContext="{Binding ProblemsCard}" AutomationProperties.Name="{Binding Title}"
+                Command="{Binding $parent[UserControl].((vm:WelcomeViewModel)DataContext).OpenCommand}"
+                CommandParameter="{Binding}" x:DataType="vm:WelcomeCard">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <Border Width="3" CornerRadius="2"
+                    Background="{Binding BrushKey, Converter={StaticResource BrushFromKey}}" />
+            <StackPanel Grid.Column="1" Spacing="3">
+              <TextBlock Classes="muted" Text="{Binding Title}" />
+              <TextBlock FontSize="{DynamicResource FontDialog}" FontWeight="SemiBold"
+                         TextTrimming="CharacterEllipsis" Text="{Binding Status}"
+                         Foreground="{Binding BrushKey, Converter={StaticResource BrushFromKey}}" />
+              <TextBlock Classes="faint" TextTrimming="CharacterEllipsis" Text="{Binding Detail}" />
+            </StackPanel>
+            <TextBlock Grid.Column="2" Classes="muted" FontSize="{DynamicResource FontDialog}"
+                       VerticalAlignment="Center" Text="›" />
+          </Grid>
+        </Button>
+
         <ItemsControl ItemsSource="{Binding Cards}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><UniformGrid Columns="2" ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate>

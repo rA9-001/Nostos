@@ -1,0 +1,101 @@
+using Nostos.App.ViewModels;
+using Nostos.Core.Localization;
+using Nostos.Core.SystemCheck;
+using Nostos.Core.Watch;
+
+namespace Nostos.App.Tests;
+
+/// <summary>The Watcher tab's panel: install it when it is not there, its figures when it is.</summary>
+public sealed class WatchPanelTests
+{
+    public WatchPanelTests() => Strings.Language = Language.English;
+
+    private static readonly DateTime T0 = new(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+
+    private static readonly WatchNow Healthy = new(T0, null, 12, 11, 0, 61, "C:", 46.2, 1000, [11, 12, null, 40]);
+
+    /// <summary>A watcher that is installed when the page says so, and the tests the page ran.</summary>
+    private sealed class FakeWatch(WatchStatus status) : ITestingFactsSource
+    {
+        public WatchStatus Status { get; private set; } = status;
+        public List<string> Tests { get; } = [];
+
+        public Task<SystemFacts> ReadAsync(CancellationToken cancel) => Task.FromResult(new SystemFacts(Problems: new ProblemFacts(
+            [new Problem(ProblemKinds.AppCrash, T0, T0, ["game.exe"])], Status, T0, null, Status == WatchStatus.On ? Healthy : null)));
+
+        public Task RunTestAsync(string test, IProgress<string> progress, CancellationToken cancel)
+        {
+            Tests.Add(test);
+            Status = test == "watch-on" ? WatchStatus.On : WatchStatus.Off;
+            return Task.CompletedTask;
+        }
+    }
+
+    private static SystemCheckViewModel Page(FakeWatch watch)
+        => new(_ => { }, watch, page: CheckPage.Problems, now: () => T0.ToLocalTime());
+
+    [Fact]
+    public async Task Without_the_watcher_the_tab_offers_to_install_it_and_still_lists_what_Windows_recorded()
+    {
+        var page = Page(new FakeWatch(WatchStatus.Off));
+        await page.EnsureCheckedAsync();
+
+        var panel = page.Watch!;
+        Assert.True(panel.ShowInstall);
+        Assert.False(panel.ShowRunning);
+        Assert.Equal("What Windows recorded", panel.ListHeading);
+        Assert.Equal(["problem.app.crash"], page.Rows.Select(r => r.Result.Id));
+    }
+
+    [Fact]
+    public async Task Installing_it_runs_through_the_page_which_then_shows_its_figures()
+    {
+        var watch = new FakeWatch(WatchStatus.Off);
+        var page = Page(watch);
+        await page.EnsureCheckedAsync();
+
+        await page.Watch!.InstallCommand.ExecuteAsync(null);
+
+        Assert.Equal(["watch-on"], watch.Tests);
+        Assert.True(page.Watch.ShowRunning);
+        Assert.False(page.Watch.ShowInstall);
+        Assert.Equal(["12 ms", "0 %", "61 %", "46.2 GB"], page.Watch.Tiles.Select(t => t.Value));
+        Assert.Equal("What went wrong", page.Watch.ListHeading);
+
+        await page.Watch.RemoveCommand.ExecuteAsync(null);
+        Assert.Equal(["watch-on", "watch-off"], watch.Tests);
+        Assert.True(page.Watch.ShowInstall);
+    }
+
+    [Fact]
+    public void A_connection_that_is_down_says_where_it_broke()
+    {
+        var tile = WatchPanelViewModel.MakeTiles(Healthy with { Down = "router", PingMs = null })[0];
+        Assert.Equal(("No connection", "the router does not answer", true), (tile.Value, tile.Detail, tile.IsBad));
+    }
+
+    [Fact]
+    public void Figures_past_the_watchers_own_lines_are_marked()
+    {
+        var tiles = WatchPanelViewModel.MakeTiles(Healthy with { LossPercent = 12, MemoryPercent = 96, FreeGb = 9 });
+        Assert.True(tiles[1].IsBad);
+        Assert.True(tiles[2].IsBad);
+        Assert.True(tiles[3].IsBad);
+        Assert.False(tiles[0].IsBad);
+    }
+
+    [Fact]
+    public void The_ping_history_shows_a_lost_look_as_a_full_red_bar_and_scales_to_the_slowest()
+    {
+        var bars = WatchPanelViewModel.MakeBars(Healthy);
+        Assert.Equal(4, bars.Count);
+        Assert.True(bars[2].IsLost);
+        Assert.Equal(WatchPanelViewModel.BarMax, bars[3].Height);
+        Assert.True(bars[0].Height < bars[3].Height);
+        Assert.Equal("40 ms", bars[3].Tip);
+    }
+
+    [Fact]
+    public void Other_pages_have_no_watcher_panel()
+        => Assert.Null(new SystemCheckViewModel(_ => { }, new FakeWatch(WatchStatus.On)).Watch);
+}

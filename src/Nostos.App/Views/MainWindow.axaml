@@ -216,6 +216,10 @@
           <views:WelcomeView DataContext="{Binding Welcome}" />
         </TabItem>
 
+        <TabItem Header="{loc:Tr tab.problems}" IsSelected="{Binding Problems.IsActive, Mode=TwoWay}">
+          <views:SystemCheckView DataContext="{Binding Problems}" />
+        </TabItem>
+
         <TabItem Header="{loc:Tr tab.check}" IsSelected="{Binding SystemCheck.IsActive, Mode=TwoWay}">
           <views:SystemCheckView DataContext="{Binding SystemCheck}" />
         </TabItem>

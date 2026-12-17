@@ -56,6 +56,10 @@ public sealed class WelcomeViewModel : ObservableObject
     private readonly WelcomeCard _security = new("security", MainWindowViewModel.SecurityTab);
     private readonly WelcomeCard _space = new("space", MainWindowViewModel.CleanupTab);
     private readonly WelcomeCard _startup = new("startup", MainWindowViewModel.StartupTab);
+    private readonly WelcomeCard _problems = new("problems", MainWindowViewModel.ProblemsTab);
+
+    /// <summary>What went wrong lately: above the other cards, because it is news and they are not.</summary>
+    public WelcomeCard ProblemsCard => _problems;
 
     public WelcomeViewModel(MainWindowViewModel window)
     {
@@ -82,6 +86,7 @@ public sealed class WelcomeViewModel : ObservableObject
 
         window.SystemCheck.PropertyChanged += (_, _) => Update();
         window.Security.PropertyChanged += (_, _) => Update();
+        window.Problems.PropertyChanged += (_, _) => Update();
         window.StartupItems.CollectionChanged += (_, _) => Update();
         window.PropertyChanged += (_, e) =>
         {
@@ -105,7 +110,8 @@ public sealed class WelcomeViewModel : ObservableObject
     /// </summary>
     public async Task LoadAsync()
     {
-        await Task.WhenAll(_window.SystemCheck.EnsureCheckedAsync(), _window.Security.EnsureCheckedAsync())
+        await Task.WhenAll(_window.SystemCheck.EnsureCheckedAsync(), _window.Security.EnsureCheckedAsync(),
+                _window.Problems.EnsureCheckedAsync())
             .ConfigureAwait(true);
         Update();
     }
@@ -116,6 +122,33 @@ public sealed class WelcomeViewModel : ObservableObject
         ShowCheck(_security, _window.Security);
         ShowSpace();
         ShowStartup();
+        ShowProblems();
+    }
+
+    /// <summary>The problems themselves, not the watcher's own line or the repair report.</summary>
+    public static bool IsIncident(CheckRowViewModel row)
+        => row.Result.Id is not ("problem.none" or "problem.repair");
+
+    private void ShowProblems()
+    {
+        var check = _window.Problems;
+        if (!check.HasChecked)
+        {
+            _problems.Show(Strings.Get(check.HasError ? "welcome.unread" : "check.checking"), check.Error ?? "", "Muted");
+            return;
+        }
+
+        var incidents = check.Rows.Where(IsIncident).ToList();
+        if (incidents.Count == 0)
+        {
+            _problems.Show(Strings.Get("welcome.problems.none"), Strings.Get("welcome.problems.none.detail"), "RiskSafe");
+            return;
+        }
+
+        _problems.Show(
+            incidents.Count == 1 ? Strings.Get("welcome.problems.one") : Strings.Format("welcome.problems.many", incidents.Count),
+            string.Join(", ", incidents.Select(r => r.Title).Distinct().Take(4)),
+            incidents.Any(r => r.IsProblem) ? "Danger" : "Warning");
     }
 
     private static void ShowCheck(WelcomeCard card, SystemCheckViewModel check)
@@ -175,6 +208,7 @@ public sealed class WelcomeViewModel : ObservableObject
 
         foreach (var card in Cards)
             card.RefreshText();
+        _problems.RefreshText();
         foreach (var action in Actions)
             action.RefreshText();
     }

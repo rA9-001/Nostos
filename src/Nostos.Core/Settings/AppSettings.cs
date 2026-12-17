@@ -111,6 +111,14 @@ public sealed record AppSettings
     /// <summary>When the last check completed, successful or not. Null means never.</summary>
     public DateTimeOffset? LastCheckedUtc { get; init; }
 
+    /// <summary>
+    /// Whether the user installed the small background watcher. Null means never chosen, which is
+    /// off: nothing runs in the background until the user asks for it on the Watcher tab.
+    /// </summary>
+    public bool? WatchInBackground { get; init; }
+
+    public bool WatchEnabled => WatchInBackground ?? false;
+
     /// <summary>How long <see cref="Cadence"/> asks us to wait between checks.</summary>
     [JsonIgnore]
     public TimeSpan Interval => Cadence switch

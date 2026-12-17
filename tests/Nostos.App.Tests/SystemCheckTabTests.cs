@@ -260,7 +260,7 @@ public sealed class SystemCheckTabTests : IDisposable
 
         await window.Welcome.LoadAsync();
         await window.Welcome.LoadAsync();
-        Assert.Equal(2, facts.Reads);   // one each for the two pages, and not again
+        Assert.Equal(3, facts.Reads);   // one each for the three pages it sums up, and not again
 
         Assert.Equal("1 to fix", card.Status);
         Assert.Equal("Memory speed", card.Detail);
@@ -287,8 +287,9 @@ public sealed class SystemCheckTabTests : IDisposable
         var tabs = Regex.Matches(markup, @"<TabItem Header=""\{loc:Tr tab\.(\w+)\}""([^>]*)>").ToList();
 
         Assert.Equal(
-            ["welcome", "check", "tweaks", "profiles", "startup", "network", "security", "privacy", "games", "nvidia", "updates", "apps", "cleanup", "history"],
+            ["welcome", "problems", "check", "tweaks", "profiles", "startup", "network", "security", "privacy", "games", "nvidia", "updates", "apps", "cleanup", "history"],
             tabs.Select(t => t.Groups[1].Value));
+        Assert.Equal("problems", tabs[MainWindowViewModel.ProblemsTab].Groups[1].Value);
         Assert.Equal("check", tabs[MainWindowViewModel.SystemCheckTab].Groups[1].Value);
         Assert.Equal("tweaks", tabs[MainWindowViewModel.TweaksTab].Groups[1].Value);
         Assert.Equal("profiles", tabs[MainWindowViewModel.ProfilesTab].Groups[1].Value);
@@ -391,6 +392,23 @@ public sealed class SystemCheckTabTests : IDisposable
         Assert.StartsWith("your router answers in 3 ms", row.Finding, StringComparison.Ordinal);
         Strings.Language = Language.German;
         Assert.StartsWith("dein Router antwortet in 3 ms", row.Finding, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_problem_sends_the_reader_to_the_page_that_deals_with_it()
+    {
+        var facts = new FakeFacts(new SystemFacts(Problems: new ProblemFacts(
+            [new Nostos.Core.Watch.Problem(Nostos.Core.Watch.ProblemKinds.DiskLow, DateTime.UtcNow, null, ["C:", "12"])],
+            WatchStatus.On, DateTime.UtcNow)));
+        await using var backend = new FakeBackend();
+        var window = new MainWindowViewModel(backend, systemFacts: facts, checkLauncher: new FakeLauncher());
+
+        await window.Problems.EnsureCheckedAsync();
+        var low = window.Problems.Rows.Single(r => r.Result.Id == "problem.disk.low");
+        Assert.Equal("Free up space", low.ActionLabel);
+
+        await window.Problems.RunActionCommand.ExecuteAsync(low);
+        Assert.Equal(MainWindowViewModel.CleanupTab, window.SelectedTab);
     }
 
     [Fact]

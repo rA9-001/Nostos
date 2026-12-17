@@ -64,7 +64,7 @@ public sealed record LanguageOption(Language Value, string Label);
 /// the program rather than about the machine, and because they are the two a person goes looking
 /// for in the same place.
 /// </summary>
-public sealed class SettingsViewModel : ObservableObject, IGameChoices
+public sealed class SettingsViewModel : ObservableObject, IGameChoices, ISettingsHostForWatch
 {
     private readonly ISettingsHost _host;
     private readonly ISystemRemover _remover;
@@ -548,6 +548,19 @@ public sealed class SettingsViewModel : ObservableObject, IGameChoices
         SaveProblem = _store.Save(updated)
             ? null
             : Strings.Format("settings.saveproblem", AppSettings.Path);
+    }
+
+    /// <summary>Whether the user installed the background watcher, on the Watcher tab. Off until they do.</summary>
+    public bool WatchInBackground
+    {
+        get => _settings.WatchEnabled;
+        set
+        {
+            if (value == _settings.WatchEnabled && _settings.WatchInBackground is not null)
+                return;
+            Persist(_settings with { WatchInBackground = value });
+            Raise();
+        }
     }
 
     /// <summary>Records that a check happened, whatever its outcome. Called by the window too.</summary>
