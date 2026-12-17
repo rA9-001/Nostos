@@ -168,6 +168,7 @@ public sealed class OptimizerDaemon
             IpcCommands.NetworkRepair => IpcResponse.Success(
                 request.Id,
                 await RepairNetworkAsync(Required<NetworkRepairRequest>(request), ct).ConfigureAwait(false)),
+            IpcCommands.ProgramRuns => IpcResponse.Success(request.Id, ProgramRuns()),
             IpcCommands.WindowsUpdateInstall => IpcResponse.Success(
                 request.Id,
                 await InstallWindowsUpdateAsync(Required<WindowsUpdateInstallRequest>(request), ct).ConfigureAwait(false)),
@@ -176,6 +177,36 @@ public sealed class OptimizerDaemon
                 await new SelfUpdater(_log).RunAsync(Required<SelfUpdateRequest>(request), ct).ConfigureAwait(false)),
             _ => IpcResponse.Failure(request.Id, $"unknown command '{request.Command}'"),
         };
+    }
+
+    /// <summary>
+    /// Each program in Windows' Prefetch folder and when it last ran: a .pf file is named
+    /// "PROGRAM.EXE-1A2B3C4D.pf" and Windows rewrites it each time the program starts. Names and
+    /// dates only; nothing inside the files is read, and nothing is changed.
+    /// </summary>
+    private static List<ProgramRun> ProgramRuns()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Prefetch");
+        var runs = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.pf"))
+            {
+                var stem = Path.GetFileNameWithoutExtension(file.Name);
+                var dash = stem.LastIndexOf('-');
+                if (dash <= 0)
+                    continue;
+                var exe = stem[..dash];
+                if (!runs.TryGetValue(exe, out var seen) || file.LastWriteTimeUtc > seen)
+                    runs[exe] = file.LastWriteTimeUtc;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Prefetch turned off or unreadable: nothing is known, and nothing is claimed.
+        }
+
+        return [.. runs.Select(r => new ProgramRun(r.Key, r.Value))];
     }
 
     private static T Required<T>(IpcRequest request) where T : class

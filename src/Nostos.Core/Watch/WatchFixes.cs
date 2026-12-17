@@ -35,12 +35,14 @@ public enum FixLevel
 /// router, school or employer sets on purpose, so it can be left out on its own.
 /// </param>
 /// <param name="AppPath">Where Nostos.exe is, so a click on an alert can open it.</param>
+/// <param name="CleanWeekly">The weekly checkup also empties caches and temporary files. Off unless the user turns it on.</param>
 public sealed record WatchSettings(
     bool Alerts = false,
     FixLevel Fixes = FixLevel.Quick,
     string? Language = null,
     bool SwitchDns = true,
-    string? AppPath = null)
+    string? AppPath = null,
+    bool CleanWeekly = false)
 {
     public const string FileName = "watch-settings.json";
 

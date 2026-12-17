@@ -55,6 +55,9 @@ public static class WatchAlerts
     /// <summary>The line at the bottom of every alert.</summary>
     public static string Action => Strings.Get("alert.action");
 
+    /// <summary>Space the weekly checkup must find before it interrupts anyone.</summary>
+    public const double CheckupAlertGb = 20;
+
     /// <summary>
     /// For each kind worth an alert: how long it must have lasted, and how long before the same
     /// kind may alert again. Null: never worth one.
@@ -74,6 +77,10 @@ public static class WatchAlerts
 
         // A drive reporting new damage: the one warning that saves files when it is heard early.
         ProblemKinds.DriveWorse => (TimeSpan.Zero, TimeSpan.FromDays(1)),
+
+        // A lot to clean up: worth saying once a week, never more.
+        ProblemKinds.SpaceFound when double.TryParse(problem.Arg(0), NumberStyles.Float, CultureInfo.InvariantCulture, out var gb)
+                                     && gb >= CheckupAlertGb => (TimeSpan.Zero, TimeSpan.FromDays(7)),
 
         // Memory filling up during a game is normal, and passes. The tab lists it.
         _ => null,
@@ -113,7 +120,9 @@ public static class WatchAlerts
             _ => "alert." + problem.Kind,
         };
 
-        var title = problem.Kind is ProblemKinds.DiskLow or ProblemKinds.DriveWorse ? Strings.Format(key, problem.Arg(0)) : Strings.Get(key);
+        var title = problem.Kind is ProblemKinds.DiskLow or ProblemKinds.DriveWorse or ProblemKinds.SpaceFound
+            ? Strings.Format(key, problem.Arg(0))
+            : Strings.Get(key);
         var advice = problem.Kind switch
         {
             ProblemKinds.DiskLow => Strings.Format(key + ".text", FreeGb(problem)?.ToString("0.#", CultureInfo.CurrentCulture) ?? problem.Arg(1)),
@@ -142,7 +151,7 @@ public static class WatchAlerts
         ProblemKinds.NetOutage when problem.Arg(1).Contains("Wi", StringComparison.OrdinalIgnoreCase) => "",
         ProblemKinds.NetOutage => "",
         ProblemKinds.NetDns => "",
-        ProblemKinds.DiskLow or ProblemKinds.DriveWorse => "",
+        ProblemKinds.DiskLow or ProblemKinds.DriveWorse or ProblemKinds.SpaceFound => "",
         _ => "",
     };
 

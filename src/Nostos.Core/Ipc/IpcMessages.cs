@@ -165,6 +165,9 @@ public sealed record NetworkRepairRequest(string Step, string? Adapter);
 
 public sealed record NetworkRepairResult(string Step, bool Ok, string Message, bool NeedsAdministrator = false);
 
+/// <summary>One program Windows' Prefetch remembers: its file name ("STEAM.EXE") and when it last ran.</summary>
+public sealed record ProgramRun(string Exe, DateTime LastRunUtc);
+
 public sealed record JournalRequest(int Tail = 30);
 
 public sealed record JournalLine(

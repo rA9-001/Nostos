@@ -24,6 +24,22 @@ public static partial class WatchProbe
 
     public static NetSample Network(DateTime utc)
     {
+        var sample = Look(utc);
+        if (sample.Adapter.Length == 0)
+            return sample;
+
+        // On Wi-Fi, the signal and channel at the moment of the look, so a problem can say
+        // later whether it came with a weak signal or a crowded band.
+        var wifi = DnsServers.PhysicalUp().FirstOrDefault(n => n.Name == sample.Adapter
+                                                              && n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211);
+        if (wifi is null || !Guid.TryParse(wifi.Id, out var id))
+            return sample;
+        var (signal, channel) = WifiInfo.Read(id);
+        return sample with { WifiSignal = signal, WifiChannel = channel };
+    }
+
+    private static NetSample Look(DateTime utc)
+    {
         var physical = DnsServers.PhysicalUp();
         if (physical.Count == 0)
             return new NetSample(utc, NetLayer.Adapter, 0, 0, null);

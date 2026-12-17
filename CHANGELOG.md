@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
-## Unreleased
+## 0.7.0 - 2026-12-17
 
 ### Added
 - **The watcher fixes what it can on its own.** Quick fixes by default: clearing the DNS cache
@@ -45,6 +45,25 @@ the major version is `0`, a minor bump may change behaviour.
   upgrade and blue-screen memory dumps. Each says why it is listed and has one button: to the
   Recycle Bin, uninstall through Steam, or Windows' own Disk Cleanup for what only it may remove.
   One more button moves all the files to the Recycle Bin at once, after asking.
+- **Programs not opened for six months** join Worth a look, from Windows' own record of what ran
+  (its Prefetch folder, which the background service reads, since only an administrator may).
+  A program it has no record of is said to be unopened "since at least" its oldest record, never
+  more. Runtimes, drivers, launchers and security software are never listed.
+- **A backup check** on the System check page: whether OneDrive folder backup, File History or a
+  backup program keeps a copy of Desktop, Documents and Pictures, and if not, how to turn one on.
+- **Wi-Fi explained.** The watcher notes the Wi-Fi signal and band with every dropout, loss or lag
+  spike. When most happen at a weak signal, or at a good one on the crowded 2.4 GHz band, one row
+  says so and what to do about it.
+- **A weekly checkup.** Once a week the watcher adds up what could be freed (caches and temporary
+  files, and the leftovers Worth a look lists); over 10 GB it is a row on the Watcher tab, over
+  20 GB an alert. **Clean caches every week**, off unless chosen, also empties the caches then.
+- **Start later** for this account's startup programs: a minute after sign-in instead of with it,
+  through a Windows scheduled task that keeps working without Nostos. **At sign-in again** undoes it.
+- **Proof that it helped:** after programs stop starting at sign-in, the Startup page says how
+  much sooner the PC is ready ("ready 9 s sooner, 31 s → 22 s"), when it measurably is.
+- **Move to another PC** in Settings: one click writes the tweaks applied, the startup programs
+  switched off or started later and the watcher's choices to a zip in Downloads; on the other PC,
+  Import settings and one more click set it all up there, each change in History.
 
 ## 0.6.0 - 2026-12-17
 

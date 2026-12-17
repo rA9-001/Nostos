@@ -172,6 +172,11 @@
                 <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap"
                            Text="{Binding StartupBoot.TrendText}" />
               </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding StartupBoot.HasProof}">
+                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource RiskSafe}" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap"
+                           Text="{Binding StartupBoot.ProofText}" />
+              </StackPanel>
             </StackPanel>
           </StackPanel>
         </Border>
@@ -213,7 +218,7 @@
                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleStartupCommand}"
                       CommandParameter="{Binding}">
 
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="14">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="14">
                   <Border Grid.Column="0" Width="3" Height="36" CornerRadius="2" VerticalAlignment="Center"
                           IsVisible="{Binding IsEnabled}" Background="{DynamicResource RiskSafe}" />
 
@@ -230,7 +235,11 @@
                                Text="{Binding Detail}" />
                   </StackPanel>
 
-                  <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right"
+                  <Button Grid.Column="3" Classes="ghost" Padding="10,5" MinHeight="0" VerticalAlignment="Center"
+                          FontSize="{DynamicResource FontDetail}" IsVisible="{Binding CanStartLater}"
+                          Content="{Binding LaterText}" ToolTip.Tip="{Binding LaterTip}" Command="{Binding LaterCommand}" />
+
+                  <StackPanel Grid.Column="4" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right"
                               Opacity="{Binding RowOpacity}">
                     <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" HorizontalAlignment="Right"
                                Text="{Binding KindScopeText}" />
@@ -240,7 +249,7 @@
                     </Border>
                   </StackPanel>
 
-                  <Panel Grid.Column="4" Width="58" Height="32" VerticalAlignment="Center" Margin="6,0,2,0">
+                  <Panel Grid.Column="5" Width="58" Height="32" VerticalAlignment="Center" Margin="6,0,2,0">
                     <Border Classes="switch off" Opacity="{Binding OffOpacity}">
                       <Ellipse Width="22" Height="22" Margin="4,0" HorizontalAlignment="Left" VerticalAlignment="Center"
                                Fill="{DynamicResource Muted}" />

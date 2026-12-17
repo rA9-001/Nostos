@@ -55,6 +55,7 @@ public sealed class SystemChecksTests : IDisposable
         Windows: Defaults,
         DriveHealth: [Nvme()],
         Batteries: [new BatteryHealth("Laptop battery", 57_000, 54_000, 120)],
+        Backup: new BackupFacts(["Desktop", "Documents", "Pictures"], false, null, []),
         History: Kept([Nvme()], [Nvme()], [new BatteryHealth("Laptop battery", 57_000, 54_000, 100)], [new BatteryHealth("Laptop battery", 57_000, 54_000, 120)]));
 
     /// <summary>Readings kept <paramref name="days"/> ago and today, as the history holds them.</summary>
@@ -509,6 +510,31 @@ public sealed class SystemChecksTests : IDisposable
 
         yield return Battery(56_000, 50_000);
         yield return Battery(56_000, 55_400);
+
+        foreach (var backup in Backups())
+            yield return Healthy() with { Backup = backup };
+    }
+
+    private static readonly DateTime Noon = Today.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
+
+    private static IEnumerable<BackupFacts> Backups() =>
+    [
+        new([], true, Noon.AddDays(-2), []),
+        new([], false, null, ["Macrium Reflect Free"]),
+        new(["Desktop"], false, null, []),
+        new([], true, Noon.AddDays(-40), []),
+        new([], false, null, []),
+    ];
+
+    [Fact]
+    public void A_backup_is_judged_by_whether_it_covers_the_files_and_still_runs()
+    {
+        Assert.Equal("onedrive", SystemChecks.Backup(Healthy().Backup, Today).Outcome);
+        var results = Backups().Select(b => SystemChecks.Backup(b, Today)).ToList();
+        Assert.Equal(["filehistory", "app", "partial", "stale", "none"], results.Select(r => r.Outcome));
+        Assert.Equal([CheckStatus.Good, CheckStatus.Good, CheckStatus.Consider, CheckStatus.Consider, CheckStatus.Problem],
+            results.Select(r => r.Status));
+        Assert.Equal("Documents, Pictures", results[2].Args[0]);
     }
 
     [Fact]
@@ -535,7 +561,7 @@ public sealed class SystemChecksTests : IDisposable
     [Fact]
     public void A_battery_losing_capacity_fast_is_told_apart_from_ordinary_ageing()
     {
-        var outcomes = WearOutcomes().Skip(6)
+        var outcomes = WearOutcomes().Skip(6).Take(2)
             .Select(f => SystemChecks.Evaluate(f, Today).Single(r => r.Id == "battery.wear").Outcome)
             .ToList();
         Assert.Equal(["fast", "normal"], outcomes);

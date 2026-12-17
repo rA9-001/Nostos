@@ -86,6 +86,15 @@ public sealed class BootSummaryViewModel : ObservableObject
 
     public bool HasTrendText => TrendText.Length > 0;
 
+    /// <summary>What the last change to startup did, when it measurably helped.</summary>
+    public string ProofText => _trend?.Proof is { } p
+        ? Strings.Format("boot.proof", string.Join(", ", p.Removed),
+            p.ChangedUtc.ToLocalTime().ToString("d", CultureInfo.CurrentCulture),
+            Seconds(p.Before - p.After), Seconds(p.Before), Seconds(p.After))
+        : "";
+
+    public bool HasProof => ProofText.Length > 0;
+
     /// <summary>Slower is worth a second look; the sentence is drawn in the warning colour's dot only, never the text.</summary>
     public bool TrendSlower => _trend?.Slower == true;
 

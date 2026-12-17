@@ -117,6 +117,7 @@ those that can be named with confidence (`WorthALook`), each with why and one bu
 | A large old download | Anything else of 500 MB or more in Downloads for three months | Recycle Bin |
 | A game not played | Steam's own "last played", three months ago, 5 GB or more | Uninstall in Steam (Steam asks) |
 | Driver installer leftovers | `C:\NVIDIA`, `C:\AMD`, 50 MB or more | Recycle Bin |
+| A program not opened for six months | Windows' Prefetch: the newest `.pf` of any `.exe` in its folder (two levels down), 200 MB or more. With no `.pf` at all, "not opened since at least" the oldest one Prefetch holds, and only when the program was installed before that. Needs at least 50 entries in Prefetch, read by the service. Runtimes, redistributables, drivers, launchers, security and backup software never count. | Uninstall in Apps |
 | The previous Windows | `C:\Windows.old` | Disk Cleanup |
 | Blue screen memory dumps | `MEMORY.DMP` and `Minidump` in the Windows folder | Disk Cleanup |
 

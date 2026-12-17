@@ -3,6 +3,13 @@ namespace Nostos.Core.SystemCheck;
 /// <summary>One start on the chart.</summary>
 public sealed record StartupPoint(DateTime StartUtc, double Seconds);
 
+/// <summary>The last change to what starts at sign-in, and what it did: the proof that switching something off helped.</summary>
+/// <param name="ChangedUtc">The first start without them.</param>
+/// <param name="Removed">What stopped starting at sign-in (switched off, or moved to start later).</param>
+/// <param name="Before">The typical start before, in seconds.</param>
+/// <param name="After">The typical start since.</param>
+public sealed record StartupProof(DateTime ChangedUtc, IReadOnlyList<string> Removed, double Before, double After);
+
 /// <summary>How starting Windows has gone over the past weeks.</summary>
 /// <param name="UsesReady">
 /// True when the figures are the watcher's "ready after sign-in". False when they are the time
@@ -17,7 +24,8 @@ public sealed record StartupTrend(
     IReadOnlyList<StartupPoint> Points,
     double? ThisWeek,
     double? Before,
-    IReadOnlyList<string> NewPrograms)
+    IReadOnlyList<string> NewPrograms,
+    StartupProof? Proof = null)
 {
     /// <summary>Slower by at least five seconds and a fifth: less is a morning, not a trend.</summary>
     public bool Slower => ThisWeek is { } now && Before is { } then && now - then >= 5 && now >= then * 1.2;
@@ -61,7 +69,31 @@ public static class StartupTrends
             added = [.. latest.Programs!.Where(p => !known.Contains(p)).Distinct(StringComparer.OrdinalIgnoreCase).Order()];
         }
 
-        return new StartupTrend(useReady, [.. points.TakeLast(MaxPoints)], thisWeek, before, added);
+        return new StartupTrend(useReady, [.. points.TakeLast(MaxPoints)], thisWeek, before, added, Proof(starts, Value));
+    }
+
+    /// <summary>
+    /// The latest start at which programs stopped starting, against the starts on either side
+    /// (up to five each, at least two). Only an improvement of three seconds and a tenth counts:
+    /// less is the ordinary difference between one morning and the next.
+    /// </summary>
+    private static StartupProof? Proof(List<BootSample> starts, Func<BootSample, double?> value)
+    {
+        var known = starts.Where(b => b.Programs is not null && Plausible(value(b))).ToList();
+        for (var i = known.Count - 1; i > 0; i--)
+        {
+            var removed = known[i - 1].Programs!.Except(known[i].Programs!, StringComparer.OrdinalIgnoreCase).Order().ToList();
+            if (removed.Count == 0)
+                continue;
+
+            var before = Median([.. known.Take(i).TakeLast(5).Select(b => value(b)!.Value)], 2);
+            var after = Median([.. known.Skip(i).Take(5).Select(b => value(b)!.Value)], 2);
+            return before is { } b && after is { } a && b - a >= 3 && a <= b * 0.9
+                ? new StartupProof(known[i].StartUtc, removed, b, a)
+                : null;
+        }
+
+        return null;
     }
 
     private static bool Plausible(double? seconds) => seconds is > 0 and < PlausibleSeconds;

@@ -42,6 +42,7 @@ namespace Nostos.Ipc;
 [JsonSerializable(typeof(StartupSetResult))]
 [JsonSerializable(typeof(NetworkRepairRequest))]
 [JsonSerializable(typeof(NetworkRepairResult))]
+[JsonSerializable(typeof(List<ProgramRun>))]
 [JsonSerializable(typeof(List<StartupEntry>))]
 [JsonSerializable(typeof(WindowsUpdateInstallRequest))]
 [JsonSerializable(typeof(WindowsUpdateInstallResult))]

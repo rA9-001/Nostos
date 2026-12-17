@@ -30,7 +30,8 @@ public static partial class SystemProbe
             Security: Try(SecurityProbe.Read),
             DriveHealth: Try(DriveHealthProbe.Read),
             Batteries: Try(BatteryProbe.Read),
-            Privacy: Try(PrivacyProbe.Read));
+            Privacy: Try(PrivacyProbe.Read),
+            Backup: Try(BackupProbe.Read));
     }
 
     private static T? Try<T>(Func<T?> read) where T : class

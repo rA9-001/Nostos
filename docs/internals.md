@@ -299,7 +299,7 @@ src/Nostos.Tweaks/   The catalog: three JSON files, plus the four tweaks that ne
 src/Nostos.Service/  LocalSystem service: ACL'd pipe, reconciler.
 src/Nostos.App/      Avalonia desktop app. Bootstraps itself on launch; talks to the service or the engine.
 tools/                        Maintainer tooling. Release signing. Never shipped.
-tests/                        1,751 tests, including catalog integrity rules enforced in CI.
+tests/                        1,761 tests, including catalog integrity rules enforced in CI.
 docs/tweaks/                  One page per tweak. Required.
 profiles/                     The three shipped profiles: Basic, Intermediate, Expert.
 ```

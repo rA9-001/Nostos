@@ -21,7 +21,7 @@ using Win32Startup = Nostos.Win32.Services.StartupItems;
 
 namespace Nostos.App.ViewModels;
 
-public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettingsHost
+public sealed partial class MainWindowViewModel : ObservableObject, IDisposable, ISettingsHost
 {
     private readonly List<TweakItemViewModel> _allTweaks = [];
     private readonly CancellationTokenSource _shutdown = new();
@@ -2140,6 +2140,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
         StartupError = null;
         StartupItems.Clear();
+        var delayed = _injectedBackend is null ? DelayedStart.Delayed() : new HashSet<string>();
 
         foreach (var (entry, icon, running) in StartupOrder(read, r => r.Entry))
         {
@@ -2148,6 +2149,8 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
                 MachineScopeAvailable = machineScope,
             };
             row.SetRuntime(running, boot.Last?.SignInUtc);
+            row.IsDelayed = delayed.Contains(entry.Id);
+            row.Later = StartLaterAsync;
             StartupItems.Add(row);
         }
 
@@ -2158,6 +2161,31 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     }
 
     private BootTimeline _bootTimeline = new([], null);
+
+    /// <summary>
+    /// Moves one of this account's startup programs to a minute after sign-in, or back. Its own
+    /// scheduled task and Run switch, so no administrator and no service.
+    /// </summary>
+    private async Task StartLaterAsync(StartupItemViewModel row)
+    {
+        StartupError = null;
+        var done = await Task.Run(() =>
+        {
+            if (Win32Startup.List(tasksAndServices: false).FirstOrDefault(i => i.Id == row.Id) is not { } item)
+                return false;
+            if (row.IsDelayed)
+            {
+                DelayedStart.Undo(item);
+                return true;
+            }
+
+            return DelayedStart.Start(item);
+        }).ConfigureAwait(true);
+
+        if (!done)
+            StartupError = Strings.Get("startup.later.failed");
+        await ReloadStartupAsync().ConfigureAwait(true);
+    }
 
     /// <summary>The program an entry starts: a shortcut's target, otherwise the resolved command.</summary>
     private static string? ProgramOf(StartupItem item)
@@ -2222,6 +2250,14 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     private async Task ToggleStartupAsync(StartupItemViewModel item, bool enabled)
     {
         StartupError = null;
+
+        // Started later: its switch is off because the task starts it. Switching it on means
+        // "at sign-in again", which also removes the task, or it would start twice.
+        if (item.IsDelayed)
+        {
+            await StartLaterAsync(item).ConfigureAwait(true);
+            return;
+        }
 
         if (_backend is null)
         {

@@ -332,6 +332,8 @@ public sealed class ProblemsTests : IDisposable
         foreach (var code in new[] { "0x000000d1", "0x00000116", "0x0000001a", "0x00000124", "0x0000007a", "0x1000009f", "0x000000ef" })
             problems.Add(new Problem(ProblemKinds.BlueScreen, T0, T0, [code]));
 
+        problems.Add(new Problem(ProblemKinds.SpaceFound, T0, null, ["23.4", "9.1", "14.3"]));
+
         foreach (var reason in new[] { "failing", "damage", "spare", "reallocated" })
             problems.Add(new Problem(ProblemKinds.DriveWorse, T0, null, ["Samsung SSD (C:)", reason, "3"]));
 
@@ -342,6 +344,17 @@ public sealed class ProblemsTests : IDisposable
             new Problem(ProblemKinds.GpuReset, T0, T0, ["nvlddmkm"]),
             new Problem(ProblemKinds.BlueScreen, T0, T0, ["0x00000116"]),
             new Problem(ProblemKinds.GpuReset, T0, T0, ["nvlddmkm"]),
+        ]));
+        // Wi-Fi: dropouts at a weak signal, and at a good one on a crowded band.
+        all.AddRange(Page([
+            new Problem(ProblemKinds.NetOutage, T0, T0.AddMinutes(3), ["router", "Wi-Fi", "22", "5"]),
+            new Problem(ProblemKinds.NetLoss, T0, T0.AddMinutes(9), ["14", "31", "2.4"]),
+            new Problem(ProblemKinds.NetLag, T0, T0.AddMinutes(5), ["140", "20", "18", "5"]),
+        ]));
+        all.AddRange(Page([
+            new Problem(ProblemKinds.NetLoss, T0, T0.AddMinutes(9), ["14", "80", "2.4"]),
+            new Problem(ProblemKinds.NetLag, T0, T0.AddMinutes(5), ["140", "20", "74", "2.4"]),
+            new Problem(ProblemKinds.NetLoss, T0, T0.AddMinutes(9), ["11", "90", "2.4"]),
         ]));
         all.AddRange(Page([
             new Problem(ProblemKinds.BlueScreen, T0, T0, ["0x00000124"]),

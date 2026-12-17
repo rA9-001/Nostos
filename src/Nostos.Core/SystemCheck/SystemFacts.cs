@@ -25,7 +25,8 @@ public sealed record SystemFacts(
     PrivacyFacts? Privacy = null,
     NetworkFacts? Network = null,
     ProblemFacts? Problems = null,
-    HealthHistory? History = null);
+    HealthHistory? History = null,
+    BackupFacts? Backup = null);
 
 /// <summary>
 /// What a drive says about its own health. Every figure is the drive's own report, read from
@@ -57,6 +58,17 @@ public sealed record DriveHealth(
     long? MediaErrors = null,
     long? Reallocated = null,
     long? Pending = null);
+
+/// <summary>What keeps a copy of the user's own files elsewhere.</summary>
+/// <param name="OneDriveFolders">Which of Desktop, Documents and Pictures live in a OneDrive folder, which OneDrive keeps a copy of.</param>
+/// <param name="FileHistory">File History is set up for this account.</param>
+/// <param name="FileHistoryLastUtc">When File History last updated its record of what it copied; null when unknown.</param>
+/// <param name="BackupApps">Installed programs whose job is backing up, by name; what they cover is theirs to know.</param>
+public sealed record BackupFacts(
+    IReadOnlyList<string> OneDriveFolders,
+    bool FileHistory,
+    DateTime? FileHistoryLastUtc,
+    IReadOnlyList<string> BackupApps);
 
 /// <summary>A laptop battery: what it holds now against what it held new.</summary>
 public sealed record BatteryHealth(string? Name, long DesignMilliwattHours, long FullChargeMilliwattHours, int? CycleCount);

@@ -92,8 +92,7 @@ public static class ProblemChecks
             rows.Add(Fix(fix));
 
         // A cause several crashes share, above the crashes themselves.
-        if (Pattern(recent) is { } pattern)
-            rows.Add(pattern);
+        rows.AddRange(Patterns(recent));
 
         // The repair button goes on the newest network problem only: one connection, one repair.
         var repairOffered = false;
@@ -178,6 +177,8 @@ public static class ProblemChecks
                 Args(p.Arg(0), p.Arg(1)), Page(Pages.Startup, "check.action.startup")),
             ProblemKinds.DriveWorse => new CheckResult(id, p.Arg(1) is "failing" or "damage" ? CheckStatus.Problem : CheckStatus.Consider,
                 p.Arg(1), Args(p.Arg(0), p.Arg(2)), Page(Pages.Check, "check.action.checkdrives")),
+            ProblemKinds.SpaceFound => new CheckResult(id, CheckStatus.Consider, "found",
+                Args(p.Arg(0), p.Arg(1), p.Arg(2)), Page(Pages.Cleanup, "check.action.freespace")),
             ProblemKinds.AppCrash when CrashCauses.ForApp(p.Arg(0), p.Arg(1), p.Arg(2)) is { } cause
                 => new CheckResult(id, CheckStatus.Consider, p.Count > 1 ? "explained.many" : "explained",
                     Args(p.Arg(0), p.Count, "@crash.app." + cause, "@crash.app." + cause + ".fix",
@@ -207,7 +208,55 @@ public static class ProblemChecks
     /// driver under several programs and blue screens, or memory and processor stops that recur.
     /// Args: how many, the days looked at, what was involved (joined).
     /// </summary>
-    private static CheckResult? Pattern(IReadOnlyList<Problem> recent)
+    private static IEnumerable<CheckResult> Patterns(IReadOnlyList<Problem> recent)
+    {
+        if (Crashes(recent) is { } crashes)
+            yield return crashes;
+        if (Wifi(recent) is { } wifi)
+            yield return wifi;
+    }
+
+    /// <summary>Where the Wi-Fi signal and band sit in each network problem's details.</summary>
+    private static (int Signal, string Band)? WifiOf(Problem p)
+    {
+        var at = p.Kind switch
+        {
+            ProblemKinds.NetOutage => 2,
+            ProblemKinds.NetLoss => 1,
+            ProblemKinds.NetLag => 2,
+            _ => -1,
+        };
+        return at >= 0 && int.TryParse(p.Arg(at), System.Globalization.CultureInfo.InvariantCulture, out var signal)
+            ? (signal, p.Arg(at + 1))
+            : null;
+    }
+
+    /// <summary>Signal below this is weak: Windows shows one or two bars.</summary>
+    public const int WeakSignal = 40;
+
+    /// <summary>
+    /// Dropouts, loss and lag on Wi-Fi with something in common: mostly at a weak signal (too far
+    /// from the router, walls in between), or at a good signal on the 2.4 GHz band (crowded by
+    /// the neighbours' networks). Args: how many, the days looked at, the typical signal, "wifi".
+    /// </summary>
+    private static CheckResult? Wifi(IReadOnlyList<Problem> recent)
+    {
+        var onWifi = recent.Where(p => p.Kind != ProblemKinds.NetOutage || p.Arg(0) is "address" or "router" or "internet")
+            .Select(WifiOf).OfType<(int Signal, string Band)>().ToList();
+        if (onWifi.Count < 3)
+            return null;
+
+        var signals = onWifi.Select(w => w.Signal).Order().ToList();
+        object[] args = [onWifi.Count, (int)Window.TotalDays, signals[signals.Count / 2], "wifi"];
+        var page = Page(Pages.Network, "check.action.network");
+        if (onWifi.Count(w => w.Signal < WeakSignal) * 3 >= onWifi.Count * 2)
+            return new CheckResult("problem.pattern", CheckStatus.Problem, "wifi.weak", args, page);
+        if (onWifi.Count(w => w.Signal >= 60 && w.Band == "2.4") * 3 >= onWifi.Count * 2)
+            return new CheckResult("problem.pattern", CheckStatus.Problem, "wifi.crowded", args, page);
+        return null;
+    }
+
+    private static CheckResult? Crashes(IReadOnlyList<Problem> recent)
     {
         var graphics = new List<(string Source, int Count)>();
         foreach (var p in recent)

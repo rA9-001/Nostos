@@ -15,10 +15,13 @@ public static class WorthALookProbe
     /// <summary>A file OneDrive keeps online takes no room here (FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS).</summary>
     private const int Online = 0x400000;
 
-    public static IReadOnlyList<LookCandidate> Read(DateTime nowUtc)
+    /// <param name="runs">When each program last ran, from the service; empty without it, and then no program is called unused.</param>
+    public static IReadOnlyList<LookCandidate> Read(DateTime nowUtc, IReadOnlyList<(string Exe, DateTime LastRunUtc)>? runs = null)
     {
         var found = new List<LookCandidate>();
         Try(() => found.AddRange(Downloads()));
+        if (runs is { Count: > 0 })
+            Try(() => found.AddRange(WorthALook.Unused(Programs(), runs)));
         Try(() => found.AddRange(Games()));
         Try(() => found.AddRange(Leftovers()));
         return WorthALook.Pick(found, nowUtc);
@@ -71,6 +74,38 @@ public static class WorthALookProbe
         {
             return null;
         }
+    }
+
+    /// <summary>Installed programs with a folder, and the executables in it (two levels down, at most 200).</summary>
+    private static List<ProgramUse> Programs()
+    {
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+        };
+        var programs = new List<ProgramUse>();
+        foreach (var app in InstalledApps.List())
+        {
+            if (app.InstallLocation is not { Length: > 3 } folder || !Directory.Exists(folder) || app.SizeBytes <= 0
+                || folder.Contains("steamapps", StringComparison.OrdinalIgnoreCase))
+                continue;
+            try
+            {
+                var exes = Directory.EnumerateFiles(folder, "*.exe", options)
+                    .Select(Path.GetFileName).OfType<string>()
+                    .Where(n => !n.StartsWith("unins", StringComparison.OrdinalIgnoreCase))
+                    .Take(200)
+                    .ToList();
+                programs.Add(new ProgramUse(app.Id, app.Name, app.SizeBytes, exes, app.InstalledOn));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A folder that cannot be read is not judged.
+            }
+        }
+
+        return programs;
     }
 
     private static IEnumerable<LookCandidate> Games()

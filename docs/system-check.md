@@ -122,6 +122,16 @@ year). Once there is a month of it, a second row says which way each is going:
 
 Before the month is up, the row says how many days are still needed.
 
+## Backup
+
+Whether anything keeps a copy of Desktop, Documents and Pictures (`backup.files`): fine when
+OneDrive folder backup holds all three (their shell folder paths are inside an OneDrive account's
+folder), when File History is set up and its catalogue changed within 14 days, or when a backup
+program is installed (Macrium Reflect, Veeam, Acronis, Backblaze, Google Drive, Dropbox and
+others, by name: what they cover is theirs to know, and the row says so). Worth considering when
+OneDrive has only some of the three, or File History has not run for two weeks (usually its drive
+is unplugged). Needs fixing when nothing does.
+
 ## What it does not check
 
 - **Security.** That has a page of its own: see [security.md](security.md).

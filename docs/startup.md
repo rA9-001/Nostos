@@ -135,6 +135,16 @@ up to five minutes. That is the part the entries on this page cost, without the 
 sign-in screen. It also notes which programs were set to start, so a slower week can name what
 was added since.
 
+**Proof.** When programs stop starting at sign-in, the card compares up to five starts on either
+side of the change and says how much sooner the PC was ready, when it is at least three seconds
+and a tenth.
+
+**Start later.** This account's own Run entries can start a minute after sign-in instead: a
+scheduled task in `\Nostos\Start later\` with a sign-in trigger and a one-minute delay, running
+as this account with its normal rights, and the Run entry switched off the usual way. Both are the
+account's own, so no administrator prompt; the task keeps working if Nostos is removed. **At
+sign-in again** deletes the task and switches the entry back on, and so does the row's switch.
+
 Windows also keeps a more detailed boot log (Diagnostics-Performance) and the per-program
 figures behind Task Manager's "Startup impact", but only administrators may read either, and
 recent builds often leave them empty. A page built on them would be blank for most people.

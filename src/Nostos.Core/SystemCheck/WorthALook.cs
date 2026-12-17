@@ -31,6 +31,9 @@ public enum LookKind
 
     /// <summary>The memory dumps Windows writes on a blue screen.</summary>
     MemoryDump,
+
+    /// <summary>An installed program not opened for months, by Windows' own record of what ran.</summary>
+    UnusedProgram,
 }
 
 /// <summary>Something large that is probably not needed, with what is known about it.</summary>
@@ -42,11 +45,15 @@ public sealed record LookCandidate(
     LookKind Kind, string Name, string Path, long Bytes, DateTime? LastUsedUtc, string? Id = null, string? About = null)
 {
     /// <summary>Removed by moving it to the Recycle Bin.</summary>
-    public bool GoesToBin => Kind is not (LookKind.Game or LookKind.WindowsOld or LookKind.MemoryDump);
+    public bool GoesToBin => Kind is not (LookKind.Game or LookKind.WindowsOld or LookKind.MemoryDump or LookKind.UnusedProgram);
 
     /// <summary>Only Windows' own Disk Cleanup may remove it: it needs administrator rights and Windows' own bookkeeping.</summary>
     public bool NeedsWindowsCleanup => Kind is LookKind.WindowsOld or LookKind.MemoryDump;
 }
+
+/// <summary>An installed program, with the programs in its folder that Windows could have seen run.</summary>
+/// <param name="Id">The Apps page's id for it, so its row can open it there.</param>
+public sealed record ProgramUse(string Id, string Name, long Bytes, IReadOnlyList<string> Exes, DateOnly? InstalledOn);
 
 /// <summary>A file at the top of Downloads, as the probe found it.</summary>
 /// <param name="AddedUtc">The later of its creation and last change: when it arrived here.</param>
@@ -88,6 +95,53 @@ public static partial class WorthALook
 
     public const int MaxItems = 50;
 
+    public const long UnusedMinBytes = 200 * Mb;
+    public static readonly TimeSpan UnusedAge = TimeSpan.FromDays(180);
+
+    /// <summary>
+    /// Fewer programs than this in Prefetch means it is switched off or was just cleared, and
+    /// a program missing from it says nothing.
+    /// </summary>
+    public const int MinRuns = 50;
+
+    /// <summary>Programs that run without being opened, or that other programs need: never called unused.</summary>
+    private static readonly string[] NeverUnused =
+    [
+        "runtime", "redistributable", "driver", "sdk", "framework", ".net", "visual c++", "webview", "directx",
+        "update", "helper", "service", "nvidia", "amd ", "intel", "realtek", "chipset", "microsoft edge",
+        "windows", "nostos", "steam", "epic games launcher", "ea app", "ubisoft connect", "battle.net", "gog galaxy",
+        "antivirus", "security", "defender", "vpn", "backup", "onedrive",
+    ];
+
+    /// <summary>
+    /// Installed programs not opened for <see cref="UnusedAge"/>, by Windows' Prefetch: each
+    /// program's executables against the last time Windows saw each run. A program Prefetch has
+    /// no record of has not run since at least its oldest record, which is what the row says,
+    /// never more. Nothing at all when Prefetch looks switched off.
+    /// </summary>
+    public static IEnumerable<LookCandidate> Unused(IReadOnlyList<ProgramUse> programs, IReadOnlyList<(string Exe, DateTime LastRunUtc)> runs)
+    {
+        if (runs.Count < MinRuns)
+            yield break;
+
+        var last = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (exe, at) in runs)
+            last[exe] = last.TryGetValue(exe, out var seen) && seen > at ? seen : at;
+        var oldest = runs.Min(r => r.LastRunUtc);
+
+        foreach (var p in programs)
+        {
+            if (p.Exes.Count == 0 || NeverUnused.Any(word => p.Name.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            var ran = p.Exes.Select(e => last.TryGetValue(e, out var at) ? at : (DateTime?)null).Max();
+            if (ran is { } when)
+                yield return new LookCandidate(LookKind.UnusedProgram, p.Name, p.Id, p.Bytes, when, p.Id, "ran");
+            else if (p.InstalledOn is not { } installed || installed.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) < oldest)
+                yield return new LookCandidate(LookKind.UnusedProgram, p.Name, p.Id, p.Bytes, oldest, p.Id, "before");
+        }
+    }
+
     /// <summary>
     /// Installers: what people download to install something once. Archives and disk images are
     /// not on the list: one may hold anything, and is only called a leftover once it has been
@@ -111,6 +165,7 @@ public static partial class WorthALook
                 LookKind.LargeDownload => c.Bytes >= LargeMinBytes && Older(c, nowUtc, LargeAge),
                 LookKind.Game => c.Bytes >= GameMinBytes && Older(c, nowUtc, GameAge),
                 LookKind.DriverLeftover or LookKind.WindowsOld or LookKind.MemoryDump => c.Bytes >= LeftoverMinBytes,
+                LookKind.UnusedProgram => c.Bytes >= UnusedMinBytes && Older(c, nowUtc, UnusedAge),
                 _ => false,
             })
             .GroupBy(c => c.Path, StringComparer.OrdinalIgnoreCase)

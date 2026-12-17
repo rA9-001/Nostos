@@ -172,7 +172,7 @@
                   </StackPanel>
                   <TextBlock Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding SizeText}" />
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <Button Classes="small ghost" Content="{loc:Tr storage.reveal}"
+                    <Button Classes="small ghost" Content="{loc:Tr storage.reveal}" IsVisible="{Binding CanReveal}"
                             Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).RevealLookCommand}"
                             CommandParameter="{Binding}" />
                     <Button Classes="small" MinWidth="180" HorizontalContentAlignment="Center" IsVisible="{Binding IsFile}" Content="{loc:Tr storage.look.recycle}"
@@ -180,6 +180,10 @@
                             CommandParameter="{Binding}" />
                     <Button Classes="small" MinWidth="180" HorizontalContentAlignment="Center" IsVisible="{Binding IsGame}" Content="{loc:Tr storage.look.uninstall}"
                             Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).UninstallLookCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Classes="small" MinWidth="180" HorizontalContentAlignment="Center" IsVisible="{Binding IsProgram}"
+                            Content="{loc:Tr storage.look.showapp}"
+                            Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).ShowProgramLookCommand}"
                             CommandParameter="{Binding}" />
                     <Button Classes="small" MinWidth="180" HorizontalContentAlignment="Center" IsVisible="{Binding IsWindows}"
                             Content="{loc:Tr storage.look.diskcleanup}" ToolTip.Tip="{loc:Tr storage.look.diskcleanup.tip}"

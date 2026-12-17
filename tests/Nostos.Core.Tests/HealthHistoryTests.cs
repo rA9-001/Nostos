@@ -1,4 +1,6 @@
+using Nostos.Core.Settings;
 using Nostos.Core.SystemCheck;
+using Nostos.Core.Watch;
 using Xunit;
 
 namespace Nostos.Core.Tests;
@@ -151,5 +153,107 @@ public sealed class HealthHistoryTests
         Assert.True(old.NeedsWindowsCleanup);
         Assert.False(old.GoesToBin);
         Assert.True(new LookCandidate(LookKind.DriverLeftover, @"C:\NVIDIA", @"C:\NVIDIA", WorthALook.Gb, null).GoesToBin);
+    }
+
+    // ------------------------------------------------------------------ unused programs
+
+    private static List<(string, DateTime)> Runs(params (string Exe, double DaysAgo)[] runs)
+    {
+        var list = runs.Select(r => (r.Exe, Now.AddDays(-r.DaysAgo))).ToList();
+        for (var i = list.Count; i < WorthALook.MinRuns; i++)
+            list.Add(($"FILLER{i}.EXE", Now.AddDays(-300)));
+        return list;
+    }
+
+    [Fact]
+    public void A_program_is_unused_by_its_last_run_or_by_its_absence_from_a_long_record()
+    {
+        ProgramUse P(string name, params string[] exes) => new("machine:" + name, name, 2 * WorthALook.Gb, exes, new DateOnly(2025, 1, 1));
+        var found = WorthALook.Unused(
+            [P("Blender", "blender.exe"), P("Daily Tool", "tool.exe"), P("Never Opened", "never.exe"), P("Microsoft Visual C++ 2015 Redistributable", "x.exe")],
+            Runs(("BLENDER.EXE", 250), ("TOOL.EXE", 1))).ToDictionary(c => c.Name);
+
+        Assert.Equal(("ran", Now.AddDays(-250)), (found["Blender"].About, found["Blender"].LastUsedUtc!.Value));
+        Assert.Equal("before", found["Never Opened"].About);
+        Assert.Equal(["Blender", "Never Opened"], WorthALook.Pick(found.Values, Now).Select(c => c.Name).Order());
+        Assert.DoesNotContain("Microsoft Visual C++ 2015 Redistributable", found.Keys);
+    }
+
+    [Fact]
+    public void Without_a_real_prefetch_record_no_program_is_called_unused()
+        => Assert.Empty(WorthALook.Unused(
+            [new ProgramUse("a", "Blender", 2 * WorthALook.Gb, ["blender.exe"], null)],
+            [("OTHER.EXE", Now.AddDays(-400))]));
+
+    // ------------------------------------------------------------------ proof
+
+    [Fact]
+    public void Switching_programs_off_is_shown_to_have_helped_when_it_measurably_did()
+    {
+        string[] before = ["OneDrive", "Razer Synapse", "Steam"], after = ["OneDrive", "Steam"];
+        var boots = new List<BootSample>
+        {
+            Boot(10, 20, 31, programs: before), Boot(9, 20, 30, programs: before), Boot(8, 20, 32, programs: before),
+            Boot(5, 20, 22, programs: after), Boot(4, 20, 21, programs: after), Boot(3, 20, 23, programs: after),
+        };
+        var proof = StartupTrends.From(boots, Now).Proof;
+        Assert.NotNull(proof);
+        Assert.Equal(["Razer Synapse"], proof.Removed);
+        Assert.Equal((31.0, 22.0), (proof.Before, proof.After));
+
+        boots[3] = boots[3] with { ReadySeconds = 30 };
+        boots[4] = boots[4] with { ReadySeconds = 31 };
+        boots[5] = boots[5] with { ReadySeconds = 29 };
+        Assert.Null(StartupTrends.From(boots, Now).Proof);
+    }
+
+    // ------------------------------------------------------------------ weekly checkup
+
+    [Fact]
+    public void The_weekly_checkup_replaces_its_last_finding_and_alerts_only_when_it_is_a_lot()
+    {
+        var rules = new WatchRules([], Now);
+        rules.ObserveCheckup(Now, 4, 3);
+        Assert.Empty(rules.Problems);
+
+        rules.ObserveCheckup(Now, 8, 4);
+        var small = Assert.Single(rules.Problems);
+        Assert.Equal(["12", "8", "4"], small.Args);
+        Assert.Empty(WatchAlerts.Due(rules.Problems, [], Now, new AlertMemory()));
+
+        rules.ObserveCheckup(Now.AddDays(7), 15, 10);
+        var big = Assert.Single(new WatchRules(rules.Problems, Now.AddDays(7)).Problems);
+        Assert.True(big.IsOpen);
+        Assert.Single(WatchAlerts.Due([big], [], Now.AddDays(7), new AlertMemory()));
+    }
+
+    // ------------------------------------------------------------------ settings file
+
+    [Fact]
+    public void Settings_survive_the_trip_through_the_zip()
+    {
+        var folder = Directory.CreateTempSubdirectory("nostos-transfer").FullName;
+        try
+        {
+            var bundle = new SettingsBundle(1, Now, "0.7.0", ["power.ultimate", "privacy.ads"], ["Razer Synapse"], ["Discord"],
+                new WatchSettings(Alerts: true, Fixes: FixLevel.Deeper, SwitchDns: false, CleanWeekly: true));
+            var path = SettingsTransfer.FileFor(folder, new DateTime(2026, 12, 17));
+            Assert.EndsWith("Nostos settings 2026-12-17.zip", path);
+            SettingsTransfer.Write(path, bundle, "note");
+            Assert.EndsWith("Nostos settings 2026-12-17 (2).zip", SettingsTransfer.FileFor(folder, new DateTime(2026, 12, 17)));
+
+            var back = SettingsTransfer.Read(path)!;
+            Assert.Equal(bundle.Tweaks, back.Tweaks);
+            Assert.Equal(bundle.StartupOff, back.StartupOff);
+            Assert.Equal(bundle.StartLater, back.StartLater);
+            Assert.Equal(bundle.Watch, back.Watch);
+
+            File.WriteAllText(Path.Combine(folder, "other.zip"), "not a zip");
+            Assert.Null(SettingsTransfer.Read(Path.Combine(folder, "other.zip")));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

@@ -57,7 +57,27 @@ public sealed class LiveStorageSource : IStorageSource
 
     public bool EmptyRecycleBin(string root) => RecycleBin.Empty(root);
 
-    public IReadOnlyList<LookCandidate> WorthALook(DateTime nowUtc) => WorthALookProbe.Read(nowUtc);
+    public IReadOnlyList<LookCandidate> WorthALook(DateTime nowUtc) => WorthALookProbe.Read(nowUtc, ProgramRuns());
+
+    /// <summary>
+    /// When each program last ran, from the service, which alone may read Windows' Prefetch.
+    /// Empty without the service, or with one too old to know the request.
+    /// </summary>
+    private static IReadOnlyList<(string, DateTime)> ProgramRuns()
+    {
+        try
+        {
+            return Task.Run(async () =>
+            {
+                await using var client = await Nostos.Ipc.OptimizerClient.ConnectAsync(1500).ConfigureAwait(false);
+                return (await client.ProgramRunsAsync().ConfigureAwait(false)).Select(r => (r.Exe, r.LastRunUtc)).ToList();
+            }).GetAwaiter().GetResult();
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            return [];
+        }
+    }
 
     public bool Recycle(string path) => Path.Exists(path) && RecycleBin.Send(path).Recycled;
 
@@ -200,6 +220,11 @@ public sealed class StorageViewModel : ObservableObject
             return Task.CompletedTask;
         });
         ConfirmRecycleAllCommand = new AsyncCommand(RecycleAllAsync);
+        ShowProgramLookCommand = Command<LookRow>(row =>
+        {
+            if (row.IsProgram && _apps().FirstOrDefault(a => a.Id == row.Item.Id) is { } app)
+                show(app);
+        });
         WindowsCleanupLookCommand = Command<LookRow>(row =>
         {
             if (row.IsWindows)
@@ -222,6 +247,7 @@ public sealed class StorageViewModel : ObservableObject
     public AsyncCommand RecycleLookCommand { get; }
     public AsyncCommand UninstallLookCommand { get; }
     public AsyncCommand WindowsCleanupLookCommand { get; }
+    public AsyncCommand ShowProgramLookCommand { get; }
     public AsyncCommand RecycleAllCommand { get; }
     public AsyncCommand CancelRecycleAllCommand { get; }
     public AsyncCommand ConfirmRecycleAllCommand { get; }
@@ -283,7 +309,8 @@ public sealed class StorageViewModel : ObservableObject
             _ => c.Name,
         };
         return new LookRow(c, name,
-            Strings.Format("storage.look." + c.Kind.ToString().ToLowerInvariant(), when, c.About ?? ""),
+            Strings.Format("storage.look." + c.Kind.ToString().ToLowerInvariant() + (c.Kind == LookKind.UnusedProgram ? "." + c.About : ""),
+                when, c.About ?? ""),
             AppItemViewModel.Format(c.Bytes));
     }
 
@@ -676,4 +703,9 @@ public sealed record LookRow(LookCandidate Item, string Name, string Detail, str
     public bool IsFile => Item.GoesToBin;
 
     public bool IsWindows => Item.NeedsWindowsCleanup;
+
+    /// <summary>An installed program: removed through the Apps page's own uninstall.</summary>
+    public bool IsProgram => Item.Kind == LookKind.UnusedProgram;
+
+    public bool CanReveal => !IsProgram;
 }

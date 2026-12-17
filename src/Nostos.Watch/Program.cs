@@ -51,13 +51,15 @@ internal static class Program
         var days = log.Days;
         var fixer = new Fixer();
         var said = new AlertMemory();
+        var lastCheckup = log.LastCheckupUtc;
+        var started = DateTime.UtcNow;
         WatchNow? current = null;
 
         // Rewritten on every look, so the Watcher tab's figures are at most a minute old. A few
         // kilobytes, through a temporary file.
         void Save(DateTime now)
         {
-            log = new WatchLog(now, rules.Problems) { Now = current, Fixes = fixes, Days = days }.Trimmed(now);
+            log = new WatchLog(now, rules.Problems) { Now = current, Fixes = fixes, Days = days, LastCheckupUtc = lastCheckup }.Trimmed(now);
             fixes = [.. log.Fixes];
             log.Write(path);
         }
@@ -126,6 +128,13 @@ internal static class Program
                 days = WatchDay.Record(days, DateOnly.FromDateTime(now.ToLocalTime()), ping);
 
                 var settings = WatchSettings.Read(settingsPath);
+
+                if (now - started >= Checkup.AfterStart && now - (lastCheckup ?? DateTime.MinValue) >= Checkup.Interval)
+                {
+                    lastCheckup = now;
+                    if (Checkup.Run(rules, settings.CleanWeekly, now) is { } cleaned)
+                        fixes.Add(cleaned);
+                }
                 fixes.AddRange(fixer.Run(rules.Problems, settings.Fixes, settings.SwitchDns, now));
 
                 // Not during a full-screen game or while the PC is locked: nothing is marked as

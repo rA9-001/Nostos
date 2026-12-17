@@ -99,6 +99,7 @@ public static partial class SystemChecks
         "windows.pagefile",
         "storage.health",
         "storage.wear",
+        "backup.files",
         "battery.health",
         "battery.wear",
         "storage.free",
@@ -123,6 +124,7 @@ public static partial class SystemChecks
         results.Add(PagingFile(facts.Memory));
         results.AddRange(DriveHealthChecks(facts.DriveHealth));
         results.AddRange(DriveWearChecks(facts.DriveHealth, facts.History));
+        results.Add(Backup(facts.Backup, today));
         results.AddRange(BatteryChecks(facts.Batteries));
         results.AddRange(BatteryWearChecks(facts.Batteries, facts.History));
         results.Add(FreeSpace(facts.Drives));
@@ -313,6 +315,48 @@ public static partial class SystemChecks
 
         if (waiting > 0)
             yield return new CheckResult(id, CheckStatus.Unknown, "collecting", ["", 0, 0, "", 0, "", waiting]);
+    }
+
+    private static readonly CheckAction BackupSettings =
+        new(CheckActionKind.OpenSettings, "ms-settings:backup", "check.action.backup");
+
+    /// <summary>The three folders whose loss people feel, in the order they are named.</summary>
+    public static readonly string[] BackupFolders = ["Desktop", "Documents", "Pictures"];
+
+    /// <summary>File History that has not written anything for this long has stopped, usually because its drive is unplugged.</summary>
+    public static readonly TimeSpan BackupStale = TimeSpan.FromDays(14);
+
+    /// <summary>
+    /// Whether anything keeps a copy of the user's own files. Every drive warning on this page
+    /// ends in "back it up", and a drive can fail without warning; this is the row that says
+    /// whether that advice has already been followed.
+    ///
+    /// Args: what backs up (names, or the folders missing), the date of the last copy, "", "backup".
+    /// </summary>
+    public static CheckResult Backup(BackupFacts? backup, DateOnly today)
+    {
+        const string id = "backup.files";
+        if (backup is null)
+            return Unknown(id);
+
+        var now = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var fresh = backup.FileHistory && (backup.FileHistoryLastUtc is not { } last || now - last < BackupStale);
+        var onedrive = BackupFolders.All(f => backup.OneDriveFolders.Contains(f, StringComparer.OrdinalIgnoreCase));
+        object[] Args(string what, object? when = null) => [what, when ?? "", "", "backup"];
+
+        if (onedrive)
+            return new CheckResult(id, CheckStatus.Good, "onedrive", Args(""));
+        if (fresh)
+            return new CheckResult(id, CheckStatus.Good, "filehistory", Args("", backup.FileHistoryLastUtc?.ToLocalTime() ?? (object)""));
+        if (backup.BackupApps.Count > 0)
+            return new CheckResult(id, CheckStatus.Good, "app", Args(string.Join(", ", backup.BackupApps)));
+        if (backup.OneDriveFolders.Count > 0)
+            return new CheckResult(id, CheckStatus.Consider, "partial",
+                Args(string.Join(", ", BackupFolders.Where(f => !backup.OneDriveFolders.Contains(f, StringComparer.OrdinalIgnoreCase)))),
+                BackupSettings);
+        if (backup.FileHistory)
+            return new CheckResult(id, CheckStatus.Consider, "stale", Args("", backup.FileHistoryLastUtc!.Value.ToLocalTime()), BackupSettings);
+        return new CheckResult(id, CheckStatus.Problem, "none", Args(""), BackupSettings);
     }
 
     /// <summary>Points of capacity a year past which wear is faster than age alone explains.</summary>
@@ -819,6 +863,7 @@ public static partial class SystemChecks
         "ms-settings:display-advancedgraphics",
         "ms-settings:powersleep",
         "ms-settings:storagesense",
+        "ms-settings:backup",
         "ms-settings:disksandvolumes",
         "ms-settings:privacy-webcam",
         "ms-settings:privacy-microphone",

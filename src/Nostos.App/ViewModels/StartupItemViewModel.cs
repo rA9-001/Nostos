@@ -267,6 +267,35 @@ public sealed class StartupItemViewModel : ObservableObject
             ? string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{bytes / (double)(1L << 30):0.0} GB")
             : string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{Math.Max(1, bytes >> 20)} MB");
 
+    // ------------------------------------------------------------------ start later
+
+    /// <summary>This account's own Run entry: one that can start a minute after sign-in instead.</summary>
+    public bool CanStartLater => _entry.Source == nameof(StartupSource.UserRun) && (IsEnabled || IsDelayed);
+
+    /// <summary>Starts a minute after sign-in through Nostos's scheduled task, so the switch shows it off.</summary>
+    public bool IsDelayed
+    {
+        get;
+        set
+        {
+            if (SetField(ref field, value))
+            {
+                Raise(nameof(CanStartLater));
+                Raise(nameof(LaterText));
+                Raise(nameof(Detail));
+            }
+        }
+    }
+
+    public string LaterText => Strings.Get(IsDelayed ? "startup.later.undo" : "startup.later");
+
+    public string LaterTip => Strings.Get("startup.later.tip");
+
+    /// <summary>Set by the window, which does the work and reads the list again.</summary>
+    public Func<StartupItemViewModel, Task>? Later { get; set; }
+
+    public AsyncCommand LaterCommand => field ??= new AsyncCommand(() => Later?.Invoke(this) ?? Task.CompletedTask);
+
     /// <summary>Program, scheduled task or service, for the filter above the list.</summary>
     public StartupKind Kind => _entry.Source switch
     {
@@ -281,7 +310,7 @@ public sealed class StartupItemViewModel : ObservableObject
     public string KindScopeText => $"{KindText} · {ScopeText}";
 
     /// <summary>The line under the name: what it costs when it is on, where it starts from when it is off.</summary>
-    public string Detail => RuntimeText ?? Path;
+    public string Detail => IsDelayed ? Strings.Get("startup.later.detail") : RuntimeText ?? Path;
 
     /// <summary>What a click does, then the full path and where Windows keeps the entry.</summary>
     public string RowTip => $"{ToggleHint}\n\n{_entry.Command}\n{Location}";

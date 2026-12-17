@@ -212,6 +212,13 @@
           </RadioButton>
         </StackPanel>
 
+        <CheckBox IsChecked="{Binding CleanWeekly, Mode=TwoWay}">
+          <StackPanel Spacing="1">
+            <TextBlock Text="{loc:Tr watch.clean.title}" />
+            <TextBlock Classes="muted point" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr watch.clean.text}" />
+          </StackPanel>
+        </CheckBox>
+
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
           <CheckBox VerticalAlignment="Top" IsChecked="{Binding AlertsOn, Mode=TwoWay}">
             <StackPanel Spacing="1">

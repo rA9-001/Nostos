@@ -81,4 +81,11 @@ public static class IpcCommands
     /// service built before it answers "unknown command", and the app falls back to the prompt.
     /// </summary>
     public const string SelfUpdate = "self-update";
+
+    /// <summary>
+    /// When each program last ran, from Windows' Prefetch folder, which only an administrator may
+    /// list. Names and dates only. Additive: an older service answers "unknown command", and the
+    /// Storage page then simply has no "not opened for months" rows.
+    /// </summary>
+    public const string ProgramRuns = "program-runs";
 }

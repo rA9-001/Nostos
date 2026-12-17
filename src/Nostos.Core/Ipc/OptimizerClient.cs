@@ -141,6 +141,10 @@ public sealed class OptimizerClient : IAsyncDisposable
         StartupSetRequest request, CancellationToken ct = default)
         => CallAsync<StartupSetResult>(IpcCommands.StartupSet, request, ct);
 
+    /// <summary>When each program last ran, as Windows' Prefetch folder remembers it.</summary>
+    public Task<List<ProgramRun>> ProgramRunsAsync(CancellationToken ct = default)
+        => CallAsync<List<ProgramRun>>(IpcCommands.ProgramRuns, null, ct);
+
     public Task<NetworkRepairResult> NetworkRepairAsync(
         NetworkRepairRequest request, CancellationToken ct = default)
         => CallAsync<NetworkRepairResult>(IpcCommands.NetworkRepair, request, ct);

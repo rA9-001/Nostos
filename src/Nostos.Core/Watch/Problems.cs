@@ -36,6 +36,9 @@ public static class ProblemKinds
     /// <summary>A drive's own health report got worse since its last reading: failing, new unreadable sectors, spares running out.</summary>
     public const string DriveWorse = "drive.worse";
 
+    /// <summary>The weekly checkup found this much space to free. Replaced by the next checkup.</summary>
+    public const string SpaceFound = "space.found";
+
     // Read from Windows' event log when the app opens: Windows keeps these itself.
     public const string AppCrash = "app.crash";
     public const string BlueScreen = "system.bluescreen";
@@ -46,7 +49,7 @@ public static class ProblemKinds
 
     public static readonly string[] All =
     [
-        NetOutage, NetLoss, NetLag, NetDns, DiskLow, MemoryHigh, DriveWorse,
+        NetOutage, NetLoss, NetLag, NetDns, DiskLow, MemoryHigh, DriveWorse, SpaceFound,
         AppCrash, BlueScreen, Shutdown, GpuReset, DiskErrors, UpdateFailed,
     ];
 
@@ -89,6 +92,9 @@ public sealed record WatchLog(DateTime? LastSampleUtc, IReadOnlyList<Problem> Pr
 
     /// <summary>The connection, day by day, for the weekly summary.</summary>
     public IReadOnlyList<WatchDay> Days { get; init => field = value ?? []; } = [];
+
+    /// <summary>When the weekly checkup last ran.</summary>
+    public DateTime? LastCheckupUtc { get; init; }
 
     public const int MaxFixes = 100;
 
@@ -181,7 +187,19 @@ public sealed record WatchNow(
 /// <param name="Received">Of those, answered.</param>
 /// <param name="MedianMs">The median of the answers.</param>
 /// <param name="Adapter">The connection's name, "Ethernet" or "Wi-Fi".</param>
-public sealed record NetSample(DateTime Utc, NetLayer? Down, int Sent, int Received, double? MedianMs, string Adapter = "");
+/// <param name="WifiSignal">On Wi-Fi: the signal, 0 to 100 as Windows shows it. Null on a cable.</param>
+/// <param name="WifiChannel">On Wi-Fi: the channel, which says the band (1 to 14 is 2.4 GHz).</param>
+public sealed record NetSample(DateTime Utc, NetLayer? Down, int Sent, int Received, double? MedianMs, string Adapter = "",
+    int? WifiSignal = null, int? WifiChannel = null)
+{
+    /// <summary>"2.4" or "5" (5 or 6 GHz), or null on a cable.</summary>
+    public string? Band => WifiChannel is { } c ? c <= 14 ? "2.4" : "5" : null;
+
+    /// <summary>The Wi-Fi signal and band, appended to a network problem's details so a pattern can be seen later.</summary>
+    public string[] Wifi => WifiSignal is { } signal
+        ? [signal.ToString(System.Globalization.CultureInfo.InvariantCulture), Band ?? ""]
+        : [];
+}
 
 /// <summary>
 /// Turns what the watcher measures into problems: when one starts, when it ends, how bad it got.
@@ -226,7 +244,9 @@ public sealed class WatchRules
         // updated) is closed: whether it went on is not known, and claiming it did would be
         // inventing an outage.
         // A drive's damage is the exception: it does not undo itself when the PC restarts.
-        _problems = [.. problems.Select(p => p.IsOpen && p.Kind != ProblemKinds.DriveWorse ? p with { EndUtc = nowUtc } : p)];
+        _problems = [.. problems.Select(p => p.IsOpen && p.Kind is not (ProblemKinds.DriveWorse or ProblemKinds.SpaceFound)
+            ? p with { EndUtc = nowUtc }
+            : p)];
     }
 
     public IReadOnlyList<Problem> Problems => _problems;
@@ -285,7 +305,7 @@ public sealed class WatchRules
         // A connection that is down: one outage for as long as it lasts, named by where it broke.
         if (s.Down is { } layer and not NetLayer.Dns)
         {
-            changed |= Open(ProblemKinds.NetOutage, s.Utc, [layer.ToString().ToLowerInvariant(), s.Adapter]);
+            changed |= Open(ProblemKinds.NetOutage, s.Utc, [layer.ToString().ToLowerInvariant(), s.Adapter, .. s.Wifi]);
             changed |= Close(ProblemKinds.NetDns, s.Utc);
             _lagStreak = 0;
             return changed;
@@ -310,11 +330,11 @@ public sealed class WatchRules
 
             if (sent >= 15 && percent >= LossOpenPercent)
             {
-                changed |= Open(ProblemKinds.NetLoss, s.Utc, [Number(percent)]);
+                changed |= Open(ProblemKinds.NetLoss, s.Utc, [Number(percent), .. s.Wifi]);
                 changed |= Update(ProblemKinds.NetLoss, p =>
                     double.TryParse(p.Arg(0), System.Globalization.CultureInfo.InvariantCulture, out var worst) && worst >= percent
                         ? p
-                        : p with { Args = [Number(percent)] });
+                        : p with { Args = [Number(percent), .. p.Args.Skip(1)] });
             }
             else if (percent < LossClosePercent)
             {
@@ -335,11 +355,11 @@ public sealed class WatchRules
                     _lagStreak++;
                     if (_lagStreak >= LagStreak)
                     {
-                        changed |= Open(ProblemKinds.NetLag, s.Utc, [Number(ms), Number(normal)]);
+                        changed |= Open(ProblemKinds.NetLag, s.Utc, [Number(ms), Number(normal), .. s.Wifi]);
                         changed |= Update(ProblemKinds.NetLag, p =>
                             double.TryParse(p.Arg(0), System.Globalization.CultureInfo.InvariantCulture, out var worst) && worst >= ms
                                 ? p
-                                : p with { Args = [Number(ms), p.Arg(1)] });
+                                : p with { Args = [Number(ms), .. p.Args.Skip(1)] });
                     }
                 }
                 else
@@ -379,6 +399,24 @@ public sealed class WatchRules
 
         // A little room above the line, so a drive hovering at it does not open and close all day.
         return freeGb > DiskLowGb + 5 && Close(ProblemKinds.DiskLow, at);
+    }
+
+    /// <summary>Space to free that is worth a row on the Watcher tab; less is not worth anyone's attention.</summary>
+    public const double CheckupGb = 10;
+
+    /// <summary>
+    /// The weekly checkup's finding: caches and temporary files the Cleanup page would empty, and
+    /// the Storage page's leftovers. Replaces the last checkup's row; none when it is under
+    /// <see cref="CheckupGb"/>.
+    /// </summary>
+    public void ObserveCheckup(DateTime at, double safeGb, double leftoverGb)
+    {
+        _problems.RemoveAll(p => p.Kind == ProblemKinds.SpaceFound);
+        var total = safeGb + leftoverGb;
+        if (total < CheckupGb)
+            return;
+        string N(double gb) => gb.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        _problems.Add(new Problem(ProblemKinds.SpaceFound, at, null, [N(total), N(safeGb), N(leftoverGb)]));
     }
 
     /// <summary>How long a drive's report of new damage stays open: long enough for the alert to find a quiet moment.</summary>

@@ -199,12 +199,13 @@ public sealed class SystemCheckTabTests : IDisposable
                 ],
             },
             Windows = new WindowsFacts(true, false, true, false, 26200),
+            Backup = new BackupFacts(["Desktop", "Documents", "Pictures"], false, null, []),
         };
 
         var (tab, _, _, _) = Build(healthy);
         await tab.CheckCommand.ExecuteAsync(null);
 
-        Assert.Equal("Nothing to fix. 14 checks, all fine.", tab.SummaryText);
+        Assert.Equal("Nothing to fix. 15 checks, all fine.", tab.SummaryText);
     }
 
     [Fact]

@@ -79,6 +79,13 @@ public sealed class WatchPanelViewModel : ObservableObject
 
     public AsyncCommand TestAlertCommand { get; }
 
+    /// <summary>The weekly checkup also empties caches and temporary files. Off unless chosen.</summary>
+    public bool CleanWeekly
+    {
+        get => _choice.CleanWeekly;
+        set => Choose(_choice with { CleanWeekly = value });
+    }
+
     /// <summary>A Windows notification when the watcher sees something go wrong. Off until the user turns it on.</summary>
     public bool AlertsOn
     {
@@ -120,6 +127,7 @@ public sealed class WatchPanelViewModel : ObservableObject
         Raise(nameof(FixOff));
         Raise(nameof(FixLevel));
         Raise(nameof(AllowDnsSwitch));
+        Raise(nameof(CleanWeekly));
     }
 
     /// <summary>This week against last week: crashes, dropouts, time offline, ping, fixes.</summary>

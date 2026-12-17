@@ -120,6 +120,22 @@ The tab has the choice: **Try quick fixes** (the default), **Try quick fixes, th
 or **Only write it down**. Under the deeper fixes, **Including switching DNS server** (on) can be
 unticked on its own, for anyone who keeps the DNS server their router, school or employer sets.
 
+## Wi-Fi
+
+On Wi-Fi, every dropout, loss or lag problem carries the signal (0 to 100, as Windows shows it)
+and the band at the time. With three or more in the last two weeks, one row says what they share:
+two thirds or more at a signal under 40 % is a signal that does not reach (move closer, fewer
+walls, a cable or a mesh point); two thirds or more at 60 % or better on 2.4 GHz is a crowded band
+(the router's 5 GHz network, or a cable).
+
+## Weekly checkup
+
+Once a week, and not in the first quarter of an hour after sign-in, the watcher measures what the
+Cleanup page would empty without administrator rights and what Worth a look lists. From 10 GB it
+is a row on the Watcher tab (replaced by the next checkup); from 20 GB an alert, at most weekly.
+With **Clean caches every week** on (off by default) it first empties temporary files, crash
+reports, thumbnails, shader and launcher caches. The user's own files are only ever counted.
+
 ## Why it crashed
 
 A crash row says what most likely caused it, from what Windows recorded (`CrashCauses`):
