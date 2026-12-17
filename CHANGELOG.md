@@ -3,6 +3,18 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## 0.8.1 - 2026-12-17
+
+### Changed
+- **The backup check points to File History on a drive of your own**, with a button that opens
+  it: local, no account, nothing in the cloud. A cloud folder that already holds your files
+  still counts as a copy, but Nostos no longer suggests one.
+- **German speaks to the reader the same way everywhere** ("Sie"); the Watcher, alerts,
+  Network and Cleanup pages used "du".
+
+### Removed
+- The process picker on the Tweaks page, which only the two retired process tweaks used.
+
 ## 0.8.0 - 2026-12-17
 
 A slimmer Nostos: fewer pages, fewer tweaks, and only the ones that do something.

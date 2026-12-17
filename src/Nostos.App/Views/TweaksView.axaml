@@ -367,31 +367,6 @@
 
           <StackPanel Spacing="8" IsVisible="{Binding HasSelection}">
 
-            <!-- Shown only for a tweak that acts on one running process, which is one tweak in
-                 the catalog. Above the buttons rather than in the detail panel with the other
-                 settings, because it is not a setting: it is the argument without which Apply
-                 cannot do anything, and it belongs next to the button it unblocks. -->
-            <StackPanel Spacing="6" IsVisible="{Binding NeedsTargetProcess}">
-              <TextBlock Classes="section" Text="{loc:Tr tweaks.target}" />
-              <Grid ColumnDefinitions="*,6,Auto">
-                <ComboBox Grid.Column="0" HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding Processes}"
-                          SelectedItem="{Binding SelectedProcess}"
-                          PlaceholderText="{loc:Tr tweaks.target.pick}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:RunningProcess">
-                      <TextBlock Text="{Binding Display}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button Grid.Column="2" Classes="ghost" Command="{Binding RefreshProcessesCommand}"
-                        ToolTip.Tip="{loc:Tr tweaks.target.refresh}">
-                  <TextBlock Text="{loc:Tr tweaks.target.refresh}" />
-                </Button>
-              </Grid>
-              <TextBlock Classes="faint" TextWrapping="Wrap" Text="{Binding TargetNote}" />
-            </StackPanel>
-
             <Button Classes="accent" Content="{loc:Tr tweaks.apply}" HorizontalAlignment="Stretch"
                     Command="{Binding ApplyCommand}"
                     IsEnabled="{Binding SelectedTweak.IsApplicable, FallbackValue=False}"

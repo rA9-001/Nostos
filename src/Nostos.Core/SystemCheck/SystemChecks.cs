@@ -300,6 +300,15 @@ public static partial class SystemChecks
         }
     }
 
+    /// <summary>
+    /// File History, Windows' own copy to a drive of your choosing: local, no account, no cloud.
+    /// What the advice points to first; the shell folder is its control panel.
+    /// </summary>
+    private const string FileHistoryPanel = "shell:::{F6B6E965-E9B2-444B-9286-10C9152EDBC5}";
+
+    private static readonly CheckAction FileHistory =
+        new(CheckActionKind.OpenSettings, FileHistoryPanel, "check.action.filehistory");
+
     private static readonly CheckAction BackupSettings =
         new(CheckActionKind.OpenSettings, "ms-settings:backup", "check.action.backup");
 
@@ -338,8 +347,8 @@ public static partial class SystemChecks
                 Args(string.Join(", ", BackupFolders.Where(f => !backup.OneDriveFolders.Contains(f, StringComparer.OrdinalIgnoreCase)))),
                 BackupSettings);
         if (backup.FileHistory)
-            return new CheckResult(id, CheckStatus.Consider, "stale", Args("", backup.FileHistoryLastUtc!.Value.ToLocalTime()), BackupSettings);
-        return new CheckResult(id, CheckStatus.Problem, "none", Args(""), BackupSettings);
+            return new CheckResult(id, CheckStatus.Consider, "stale", Args("", backup.FileHistoryLastUtc!.Value.ToLocalTime()), FileHistory);
+        return new CheckResult(id, CheckStatus.Problem, "none", Args(""), FileHistory);
     }
 
     /// <summary>Points of capacity a year past which wear is faster than age alone explains.</summary>
@@ -847,6 +856,7 @@ public static partial class SystemChecks
         "ms-settings:powersleep",
         "ms-settings:storagesense",
         "ms-settings:backup",
+        FileHistoryPanel,
         "ms-settings:disksandvolumes",
         "ms-settings:privacy-webcam",
         "ms-settings:privacy-microphone",

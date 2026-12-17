@@ -122,7 +122,8 @@ year). Once there is a month of it, a second row says which way each is going:
 | A battery losing 15 points a year or more | Consider |
 | A battery losing fewer, or none | Fine |
 
-Before the month is up, the row says how many days are still needed.
+Before the month is up, and while nothing changes, there is no row: it appears when the trend
+has something to say.
 
 ## Backup
 
@@ -133,6 +134,10 @@ program is installed (Macrium Reflect, Veeam, Acronis, Backblaze, Google Drive, 
 others, by name: what they cover is theirs to know, and the row says so). Worth considering when
 OneDrive has only some of the three, or File History has not run for two weeks (usually its drive
 is unplugged). Needs fixing when nothing does.
+
+The advice and the button point to **File History** to a drive of the user's own: local, no
+account, nothing in the cloud. A cloud folder that already holds the files counts as a copy, but
+Nostos does not steer anyone towards one.
 
 ## What it does not check
 

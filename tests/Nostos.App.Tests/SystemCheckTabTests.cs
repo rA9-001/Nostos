@@ -410,7 +410,7 @@ public sealed class SystemCheckTabTests : IDisposable
         var row = new CheckRowViewModel(new CheckResult("network.dns", CheckStatus.Good, "fast", ["@network.dns.router", "3", "Cloudflare", "11"]));
         Assert.StartsWith("your router answers in 3 ms", row.Finding, StringComparison.Ordinal);
         Strings.Language = Language.German;
-        Assert.StartsWith("dein Router antwortet in 3 ms", row.Finding, StringComparison.Ordinal);
+        Assert.StartsWith("Ihr Router antwortet in 3 ms", row.Finding, StringComparison.Ordinal);
     }
 
     [Fact]
