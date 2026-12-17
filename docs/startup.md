@@ -124,6 +124,17 @@ words rather than guessing it away. An average over the recent starts sits under
 out any where sign-in came more than five minutes later, which is someone who walked away rather
 than a slow PC.
 
+**Over time.** Every start still in the log goes into `health.json`, so the chart under the card
+reaches back further than the log does (up to 200 starts). It shows one bar per start, the last
+30, and a sentence comparing the typical (median) start this week with the four weeks before;
+less than five seconds and a fifth either way is not called a change.
+
+With the watcher installed, the chart shows **ready after sign-in** instead: the watcher starts at
+sign-in and notes when the processor has been mostly idle (under 15 %) for five seconds in a row,
+up to five minutes. That is the part the entries on this page cost, without the wait at the
+sign-in screen. It also notes which programs were set to start, so a slower week can name what
+was added since.
+
 Windows also keeps a more detailed boot log (Diagnostics-Performance) and the per-program
 figures behind Task Manager's "Startup impact", but only administrators may read either, and
 recent builds often leave them empty. A page built on them would be blank for most people.

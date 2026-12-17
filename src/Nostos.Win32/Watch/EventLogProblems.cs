@@ -12,7 +12,8 @@ namespace Nostos.Win32.Watch;
 /// All of it is readable by an ordinary account: the Application and System logs, nothing from
 /// the Security log. Each kind is a handful of well-known event ids:
 /// <list type="bullet">
-/// <item>Application Error 1000: a program crashed. Grouped per program per day.</item>
+/// <item>Application Error 1000: a program crashed. Grouped per program per day, with the file it
+/// crashed in most often that day and its exception code, which is what explains it.</item>
 /// <item>WER-SystemErrorReporting 1001: Windows stopped with a blue screen, with its stop code.</item>
 /// <item>Kernel-Power 41 / EventLog 6008: Windows did not shut down cleanly (power cut, power
 /// button held, a freeze). One per incident, and none when a blue screen explains it.</item>
@@ -117,7 +118,15 @@ public static class EventLogProblems
         {
             if (group.Key.App.Length == 0)
                 continue;
-            problems.Add(new Problem(ProblemKinds.AppCrash, group.Min(e => e.Utc), group.Max(e => e.Utc), [group.Key.App], group.Count()));
+            var (module, code) = group
+                .Select(e => (Module: (e.Data.GetValueOrDefault("ModuleName") ?? (e.Unnamed.Count > 3 ? e.Unnamed[3] : "")).Trim(),
+                              Code: (e.Data.GetValueOrDefault("ExceptionCode") ?? (e.Unnamed.Count > 6 ? e.Unnamed[6] : "")).Trim()))
+                .GroupBy(x => x.Module, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(g => g.Count())
+                .Select(g => g.First())
+                .FirstOrDefault();
+            problems.Add(new Problem(ProblemKinds.AppCrash, group.Min(e => e.Utc), group.Max(e => e.Utc),
+                [group.Key.App, module ?? "", code ?? ""], group.Count()));
         }
 
         // Blue screens, with the stop code Windows reports.

@@ -15,13 +15,15 @@ namespace Nostos.Win32.Games;
 /// often name a launcher rather than the game; see <see cref="InstalledGames.Candidates"/>.
 /// </param>
 /// <param name="SizeBytes">From the launcher's own record; 0 when it does not keep one.</param>
+/// <param name="LastPlayedUtc">When it was last played, for launchers that record it (Steam); null otherwise or never.</param>
 public sealed record InstalledGame(
     string Id,
     string Name,
     string Launcher,
     string Folder,
     string? Executable,
-    long SizeBytes);
+    long SizeBytes,
+    DateTime? LastPlayedUtc = null);
 
 /// <summary>A program in a game's folder that might be the game, and how likely.</summary>
 public sealed record ExecutableCandidate(string Path, long SizeBytes, int Score);
@@ -140,7 +142,10 @@ public static partial class InstalledGames
             return null;
 
         fields.TryGetValue("SizeOnDisk", out var size);
-        return new InstalledGame($"steam:{id}", name, "Steam", folder, null, long.TryParse(size, out var bytes) ? bytes : 0);
+        DateTime? played = fields.TryGetValue("LastPlayed", out var last) && long.TryParse(last, out var seconds) && seconds > 0
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime
+            : null;
+        return new InstalledGame($"steam:{id}", name, "Steam", folder, null, long.TryParse(size, out var bytes) ? bytes : 0, played);
     }
 
     /// <summary>

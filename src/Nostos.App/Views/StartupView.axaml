@@ -144,6 +144,35 @@
             </Grid>
             <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap"
                        IsVisible="{Binding StartupBoot.WasFastStartup}" Text="{loc:Tr boot.faststartup}" />
+
+            <!-- Over time: one thin bar per start, oldest left, the figure on each bar's tooltip.
+                 One series, so no legend; the heading says what the bars measure. -->
+            <StackPanel Spacing="6" Margin="0,4,0,0" IsVisible="{Binding StartupBoot.HasTrend}">
+              <Border Height="1" Background="{DynamicResource StrokeSoft}" Margin="0,0,0,4" />
+              <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" Background="Transparent"
+                         Text="{Binding StartupBoot.TrendHeading}" ToolTip.Tip="{Binding StartupBoot.TrendNote}" />
+              <ItemsControl ItemsSource="{Binding StartupBoot.TrendBars}" Height="44" HorizontalAlignment="Left">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StartupBar">
+                    <Panel Width="12" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                      <Border Width="8" Height="{Binding Height}" VerticalAlignment="Bottom" CornerRadius="3,3,0,0"
+                              Background="{DynamicResource Accent}" />
+                    </Panel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding StartupBoot.HasTrendText}">
+                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Warning}"
+                         IsVisible="{Binding StartupBoot.TrendSlower}" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap"
+                           Text="{Binding StartupBoot.TrendText}" />
+              </StackPanel>
+            </StackPanel>
           </StackPanel>
         </Border>
 

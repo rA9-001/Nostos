@@ -1,5 +1,6 @@
 using System.Globalization;
 using Nostos.Core.Localization;
+using Nostos.Core.SystemCheck;
 using Nostos.Win32.Services;
 
 namespace Nostos.App.ViewModels;
@@ -25,12 +26,68 @@ public sealed class BootSummaryViewModel : ObservableObject
     private BootTimeline _timeline = new([], null);
     private IReadOnlyList<StartupItemViewModel> _rows = [];
 
-    public void Update(BootTimeline timeline, IReadOnlyList<StartupItemViewModel> rows)
+    private StartupTrend? _trend;
+
+    /// <summary>The new readings; <paramref name="trend"/> left out keeps the one already shown.</summary>
+    public void Update(BootTimeline timeline, IReadOnlyList<StartupItemViewModel> rows, StartupTrend? trend = null)
     {
         _timeline = timeline;
         _rows = rows;
+        _trend = trend ?? _trend;
         Raise(null);
     }
+
+    // ------------------------------------------------------------------ over time
+
+    /// <summary>Height of the tallest bar in the chart, in pixels.</summary>
+    public const double ChartHeight = 44;
+
+    /// <summary>The chart needs a few starts before it shows anything worth comparing.</summary>
+    public bool HasTrend => _trend is { Points.Count: >= 3 };
+
+    /// <summary>One bar per start, oldest on the left, scaled to the slowest; the figure and date on its tooltip.</summary>
+    public IReadOnlyList<StartupBar> TrendBars
+    {
+        get
+        {
+            if (_trend is not { } t || t.Points.Count == 0)
+                return [];
+            var top = t.Points.Max(p => p.Seconds);
+            return [.. t.Points.Select(p => new StartupBar(
+                Math.Max(3, ChartHeight * p.Seconds / top),
+                Strings.Format("boot.trend.bar", p.StartUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture), Seconds(p.Seconds))))];
+        }
+    }
+
+    /// <summary>What the bars measure, and over how many starts.</summary>
+    public string TrendHeading => _trend is { } t
+        ? Strings.Format(t.UsesReady ? "boot.trend.ready" : "boot.trend.signin", t.Points.Count)
+        : "";
+
+    public string TrendNote => _trend is { UsesReady: true } ? Strings.Get("boot.trend.ready.note") : Strings.Get("boot.trend.signin.note");
+
+    /// <summary>This week against the four before it, and what was added since, when that is known.</summary>
+    public string TrendText
+    {
+        get
+        {
+            if (_trend is not { ThisWeek: { } now } t)
+                return "";
+            var text = t.Before is not { } then
+                ? Strings.Format("boot.trend.week", Seconds(now))
+                : t.Slower ? Strings.Format("boot.trend.slower", Seconds(now), Seconds(now - then))
+                : t.Faster ? Strings.Format("boot.trend.faster", Seconds(now), Seconds(then - now))
+                : Strings.Format("boot.trend.same", Seconds(now));
+            if (t.Slower && t.NewPrograms.Count > 0)
+                text += " " + Strings.Format("boot.trend.new", string.Join(", ", t.NewPrograms));
+            return text;
+        }
+    }
+
+    public bool HasTrendText => TrendText.Length > 0;
+
+    /// <summary>Slower is worth a second look; the sentence is drawn in the warning colour's dot only, never the text.</summary>
+    public bool TrendSlower => _trend?.Slower == true;
 
     public bool HasBoot => _timeline.Last is not null;
 
@@ -109,3 +166,6 @@ public sealed class BootSummaryViewModel : ObservableObject
 
     public void RefreshText() => Raise(null);
 }
+
+/// <summary>One start in the chart on the Startup tab.</summary>
+public sealed record StartupBar(double Height, string Tip);

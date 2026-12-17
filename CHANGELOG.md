@@ -24,6 +24,27 @@ the major version is `0`, a minor bump may change behaviour.
   average ping and automatic fixes, against the week before.
 - **A health score** on the Welcome page, from 0 to 100, from what the System check, Security and
   the Watcher found, with the three things that would raise it most.
+- **Crashes explained.** Each program crash says where it stopped (the NVIDIA, AMD or Intel
+  driver, an overlay, the Visual C++ runtime, its own code, ...) and what to try; each blue screen
+  is named by its stop code and put down to a driver, the graphics driver, memory, hardware, the
+  drive or power. When several crashes share the graphics driver, or blue screens point at memory,
+  one row above them says so. See [docs/problems.md](docs/problems.md#why-it-crashed).
+- **Drive and battery health over time.** Nostos keeps a daily reading of each drive and battery.
+  After a month the System check says how fast a drive wears and how many years it has left at
+  that rate, whether damage is growing, and how fast a laptop battery loses capacity.
+- **The watcher warns when a drive gets worse**: when it starts reporting that it is failing, or
+  more sectors it cannot read. With alerts on, that is an alert at once.
+- **Startup over time** on the Startup page: a bar per start and how this week compares with the
+  weeks before. With the watcher, it measures how long the PC takes to be ready after sign-in, and
+  names the programs added to startup when it got slower.
+- **Worth a look** on the Storage page: space that is almost certainly wasted, found without
+  anyone having to look. Second copies of downloads, installers for programs that are installed,
+  archives already unpacked beside their folder, installers that have sat in Downloads for a month,
+  any large file untouched there for three months, Steam games not played for three months, what
+  NVIDIA and AMD driver installers leave in `C:\NVIDIA` and `C:\AMD`, the previous Windows after an
+  upgrade and blue-screen memory dumps. Each says why it is listed and has one button: to the
+  Recycle Bin, uninstall through Steam, or Windows' own Disk Cleanup for what only it may remove.
+  One more button moves all the files to the Recycle Bin at once, after asking.
 
 ## 0.6.0 - 2026-12-17
 

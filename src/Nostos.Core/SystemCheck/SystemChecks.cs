@@ -98,7 +98,9 @@ public static partial class SystemChecks
         "power.plan",
         "windows.pagefile",
         "storage.health",
+        "storage.wear",
         "battery.health",
+        "battery.wear",
         "storage.free",
         "storage.games",
         "windows.gamemode",
@@ -120,7 +122,9 @@ public static partial class SystemChecks
         results.Add(Power(facts.Power));
         results.Add(PagingFile(facts.Memory));
         results.AddRange(DriveHealthChecks(facts.DriveHealth));
+        results.AddRange(DriveWearChecks(facts.DriveHealth, facts.History));
         results.AddRange(BatteryChecks(facts.Batteries));
+        results.AddRange(BatteryWearChecks(facts.Batteries, facts.History));
         results.Add(FreeSpace(facts.Drives));
         results.AddRange(Libraries(facts.Libraries, facts.Drives));
         results.Add(GameMode(facts.Windows));
@@ -224,6 +228,95 @@ public static partial class SystemChecks
             };
         }
     }
+
+    /// <summary>
+    /// Which way each drive is going, from the readings kept day by day: how fast it wears, and
+    /// whether damage is growing. One reading says how a drive is; only a series says whether
+    /// it is getting worse, and that is what decides between "keep an eye on it" and "back it up
+    /// tonight".
+    ///
+    /// Args: label, days compared, life used then, the drive's key (stable), life used now,
+    /// years left at this rate, and the count the outcome is about.
+    /// </summary>
+    public static IEnumerable<CheckResult> DriveWearChecks(IReadOnlyList<DriveHealth>? drives, HealthHistory? history)
+    {
+        const string id = "storage.wear";
+        if (drives is null || history is null)
+            yield break;
+
+        var waiting = 0;
+        foreach (var d in drives.Where(d => d.Readable))
+        {
+            var key = DriveSample.KeyOf(d);
+            var samples = history.Drives.Where(s => s.Drive == key).ToList();
+            if (HealthTrends.Drive(samples) is not { } t)
+            {
+                var since = samples.Count > 0 ? samples.Min(s => s.Day) : (DateOnly?)null;
+                var last = samples.Count > 0 ? samples.Max(s => s.Day) : since;
+                waiting = Math.Max(waiting, HealthTrends.MinDays - (since is { } a && last is { } b ? b.DayNumber - a.DayNumber : 0));
+                continue;
+            }
+
+            var years = t.YearsLeft is { } y ? HealthTrends.Years(y) : "";
+            object[] Args(long count) => [key, t.Days, t.LifeFrom ?? 0, key, t.LifeTo ?? 0, years, count];
+
+            if (t.NewUnreadable > 0)
+                yield return new CheckResult(id, CheckStatus.Problem, "damage", Args(t.NewUnreadable), DisksSettings);
+            else if (t.NewReallocated > 0)
+                yield return new CheckResult(id, CheckStatus.Consider, "reallocating", Args(t.NewReallocated), DisksSettings);
+            else if (t.YearsLeft is < 1)
+                yield return new CheckResult(id, CheckStatus.Consider, "fast", Args(0));
+            else if (t.YearsLeft is not null)
+                yield return new CheckResult(id, CheckStatus.Good, "rate", Args(0));
+            else
+                yield return new CheckResult(id, CheckStatus.Good, t.LifeTo is null ? "clean" : "steady", Args(0));
+        }
+
+        if (waiting > 0)
+            yield return new CheckResult(id, CheckStatus.Unknown, "collecting", ["", 0, 0, "", 0, "", (long)waiting]);
+    }
+
+    /// <summary>
+    /// How fast a laptop battery is losing capacity. Five to ten points a year is ordinary;
+    /// much faster usually means it sits at 100% on the charger, which most laptops can stop.
+    ///
+    /// Args: label, days compared, percent then, the battery's key (stable), percent now, points
+    /// lost a year.
+    /// </summary>
+    public static IEnumerable<CheckResult> BatteryWearChecks(IReadOnlyList<BatteryHealth>? batteries, HealthHistory? history)
+    {
+        const string id = "battery.wear";
+        if (batteries is null || history is null)
+            yield break;
+
+        var waiting = 0;
+        foreach (var b in batteries.Where(b => b.DesignMilliwattHours > 0 && b.FullChargeMilliwattHours > 0))
+        {
+            var key = BatterySample.KeyOf(b);
+            var samples = history.Batteries.Where(s => s.Battery == key).ToList();
+            if (HealthTrends.Battery(samples) is not { } t)
+            {
+                var span = samples.Count > 1 ? samples.Max(s => s.Day).DayNumber - samples.Min(s => s.Day).DayNumber : 0;
+                waiting = Math.Max(waiting, HealthTrends.MinDays - span);
+                continue;
+            }
+
+            var perYear = t.PointsPerYear is { } p ? Math.Round(p).ToString("0", System.Globalization.CultureInfo.CurrentCulture) : "0";
+            object[] args = [key, t.Days, t.PercentFrom, key, t.PercentTo, perYear];
+            yield return t.PointsPerYear switch
+            {
+                >= FastBatteryWear => new CheckResult(id, CheckStatus.Consider, "fast", args),
+                > 0 => new CheckResult(id, CheckStatus.Good, "normal", args),
+                _ => new CheckResult(id, CheckStatus.Good, "steady", args),
+            };
+        }
+
+        if (waiting > 0)
+            yield return new CheckResult(id, CheckStatus.Unknown, "collecting", ["", 0, 0, "", 0, "", waiting]);
+    }
+
+    /// <summary>Points of capacity a year past which wear is faster than age alone explains.</summary>
+    public const double FastBatteryWear = 15;
 
     // ------------------------------------------------------------------ display
 

@@ -29,7 +29,7 @@ account; nothing from the Security log.
 
 | Problem | Event |
 |---|---|
-| Program crashed | Application Error 1000, grouped per program per day |
+| Program crashed | Application Error 1000, grouped per program per day, with the file it crashed in and the exception code |
 | Blue screen | WER-SystemErrorReporting 1001, with its stop code |
 | Unexpected shutdown | Kernel-Power 41 / EventLog 6008, one per incident, none when a blue screen explains it; says when the power button was held |
 | Graphics driver reset | Display 4101 |
@@ -46,6 +46,7 @@ account; nothing from the Security log.
 | Lag spike | The median ping above twice the line's normal plus 30 ms for three looks in a row. "Normal" is learned from the calm looks of the last hour, and nothing is reported before it has ten of them. |
 | Drive almost full | Under 20 GB free on the system drive: the same line the System check draws. |
 | Memory full | Over 95 % for three looks in a row, with the program holding the most. |
+| Drive got worse | Every six hours, each drive's own health report against its last kept reading: it now says it is failing, more sectors it cannot read, spare blocks below its maker's threshold, or more sectors replaced with spares. Wear and temperature are not on the list; they move slowly or back and forth. Stays open three days, and across a restart, since damage does not undo itself. |
 
 ## The watcher
 
@@ -119,6 +120,29 @@ The tab has the choice: **Try quick fixes** (the default), **Try quick fixes, th
 or **Only write it down**. Under the deeper fixes, **Including switching DNS server** (on) can be
 unticked on its own, for anyone who keeps the DNS server their router, school or employer sets.
 
+## Why it crashed
+
+A crash row says what most likely caused it, from what Windows recorded (`CrashCauses`):
+
+- **A program:** the file it stopped in. The NVIDIA, AMD or Intel graphics driver, Windows'
+  graphics layer (DirectX, Vulkan: usually the driver underneath), an overlay drawing on top of
+  it (Steam, Discord, RivaTuner, OBS, ...), sound, the Visual C++ runtime, .NET, a core Windows
+  file (the program handed it something broken), the program's own code, or a file from another
+  program or plugin. An "illegal instruction" exception points at an unstable overclock or
+  undervolt, whichever file it happened in.
+- **A blue screen:** the stop code, by its documented name, in seven groups: a driver, the
+  graphics driver, memory, hardware (WHEA, clock watchdog), the drive, power state changes, and a
+  critical Windows process. Each has its own advice. An unknown code keeps the general advice.
+
+Neither is proof: a program can crash inside the driver and still be at fault, and the driver at
+fault in a blue screen is in a memory dump only an administrator may read. But it narrows
+"something" to the one or two things worth trying first.
+
+**Common cause.** One row above the crashes when several share a cause no single row can see:
+three or more crashes from at least two sources (programs crashing in the graphics driver, driver
+resets, graphics blue screens) involving the graphics driver, or two or more memory or hardware
+blue screens.
+
 ## Alerts
 
 Off unless the user turns on **Alert me** on the Watcher tab. An alert has to be worth the
@@ -132,6 +156,7 @@ the user can act on (`WatchAlerts.Rule`):
 | Websites not loading (DNS) | 3 minutes | 1 hour |
 | Packet loss, lag | 15 minutes | 1 day |
 | Drive almost full | at once, but only below 10 GB free (the tab warns at 20) | 1 day |
+| A drive reporting new damage | at once | 1 day |
 
 Never: memory filling up (a game doing that is normal, and it passes), a cable pulled out or
 Wi-Fi switched off (the user knows), crashes and the other problems Windows records itself,

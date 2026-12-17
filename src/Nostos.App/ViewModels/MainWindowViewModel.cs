@@ -2116,7 +2116,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
         // process: the parsers have tests of their own, and hundreds of windows each asking Task
         // Scheduler and the event log took the suite from twenty seconds to two minutes.
         var live = _injectedBackend is null;
-        var (read, boot) = await Task.Run(
+        var (read, boot, bootHistory) = await Task.Run(
             () =>
             {
                 var running = live ? RunningPrograms.Snapshot() : RunningSnapshot.Empty;
@@ -2126,7 +2126,15 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
                         Icon: StartupItemViewModel.ReadIcon(item.ExecutablePath),
                         Running: running.Find(ProgramOf(item))))
                     .ToList();
-                return (rows, live ? BootTimes.Read() : new BootTimeline([], null));
+                if (!live)
+                    return (rows, new BootTimeline([], null), HealthHistory.Empty);
+
+                // Every start Windows still has in its log goes into the history, so the chart
+                // reaches further back than the log does.
+                var timeline = BootTimes.Read(40);
+                var history = HealthHistory.Update(AppPaths.HealthHistoryPath,
+                    h => h.WithBoots(BootTimes.Samples(timeline, BootTimes.StartupPrograms())));
+                return (rows, new BootTimeline([.. timeline.Boots.Take(10)], timeline.FirmwareSeconds), history);
             },
             _shutdown.Token).ConfigureAwait(true);
 
@@ -2145,7 +2153,7 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
         _bootTimeline = boot;
         ApplyStartupFilter();
-        StartupBoot.Update(boot, StartupItems);
+        StartupBoot.Update(boot, StartupItems, StartupTrends.From(bootHistory.Boots, DateTime.UtcNow));
         Raise(nameof(StartupSummary));
     }
 

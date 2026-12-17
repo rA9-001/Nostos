@@ -137,6 +137,62 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
+      <!-- ================================================================ worth a look
+           Space most likely wasted, each item with the one safe way to get it back: a file to
+           the Recycle Bin, a game through its own launcher's uninstall. -->
+      <Border Classes="card" Padding="20,14,14,10" Margin="0,0,0,12" IsVisible="{Binding HasLooks}">
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+            <TextBlock Classes="section" VerticalAlignment="Center" Text="{loc:Tr storage.look.title}"
+                       Background="Transparent" ToolTip.Tip="{loc:Tr storage.look.why}" />
+            <TextBlock Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding LooksSummary}" />
+            <Button Grid.Column="2" Classes="small" IsVisible="{Binding CanRecycleAll}" Content="{Binding RecycleAllText}"
+                    Command="{Binding RecycleAllCommand}" />
+          </Grid>
+          <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap" Text="{loc:Tr storage.look.blurb}" />
+          <Border Classes="banner info" IsVisible="{Binding IsConfirmingRecycleAll}">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding RecycleAllQuestion}" />
+              <Button Grid.Column="1" Classes="ghost" Command="{Binding CancelRecycleAllCommand}" Content="{loc:Tr storage.bin.cancel}" />
+              <Button Grid.Column="2" Command="{Binding ConfirmRecycleAllCommand}" Content="{loc:Tr storage.look.all.confirm}" />
+            </Grid>
+          </Border>
+          <ItemsControl ItemsSource="{Binding Looks}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LookRow">
+                <Grid ColumnSpacing="12" Margin="0,4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Path}" />
+                    <TextBlock Classes="faint" FontSize="{DynamicResource FontDetail}" Text="{Binding Detail}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding SizeText}" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <Button Classes="small ghost" Content="{loc:Tr storage.reveal}"
+                            Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).RevealLookCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Classes="small" MinWidth="180" HorizontalContentAlignment="Center" IsVisible="{Binding IsFile}" Content="{loc:Tr storage.look.recycle}"
+                            Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).RecycleLookCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Classes="small" MinWidth="180" HorizontalContentAlignment="Center" IsVisible="{Binding IsGame}" Content="{loc:Tr storage.look.uninstall}"
+                            Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).UninstallLookCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Classes="small" MinWidth="180" HorizontalContentAlignment="Center" IsVisible="{Binding IsWindows}"
+                            Content="{loc:Tr storage.look.diskcleanup}" ToolTip.Tip="{loc:Tr storage.look.diskcleanup.tip}"
+                            Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).WindowsCleanupLookCommand}"
+                            CommandParameter="{Binding}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
       <StackPanel Spacing="8" Margin="2,4,0,14" IsVisible="{Binding IsMeasuring}">
         <TextBlock Classes="muted" FontSize="{DynamicResource FontSecondary}" Text="{Binding ProgressText}" />
         <ProgressBar Height="4" Minimum="0" Maximum="1" Value="{Binding Progress}" />

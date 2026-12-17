@@ -54,7 +54,16 @@ public sealed class SystemChecksTests : IDisposable
         Libraries: [new GameLibrary("Steam", @"C:\Program Files (x86)\Steam", 4)],
         Windows: Defaults,
         DriveHealth: [Nvme()],
-        Batteries: [new BatteryHealth("Laptop battery", 57_000, 54_000, 120)]);
+        Batteries: [new BatteryHealth("Laptop battery", 57_000, 54_000, 120)],
+        History: Kept([Nvme()], [Nvme()], [new BatteryHealth("Laptop battery", 57_000, 54_000, 100)], [new BatteryHealth("Laptop battery", 57_000, 54_000, 120)]));
+
+    /// <summary>Readings kept <paramref name="days"/> ago and today, as the history holds them.</summary>
+    private static HealthHistory Kept(
+        IEnumerable<DriveHealth> then, IEnumerable<DriveHealth> now,
+        IEnumerable<BatteryHealth>? batteriesThen = null, IEnumerable<BatteryHealth>? batteriesNow = null, int days = 60)
+        => HealthHistory.Empty
+            .WithDrives(Today.AddDays(-days), then).WithDrives(Today, now)
+            .WithBatteries(Today.AddDays(-days), batteriesThen ?? []).WithBatteries(Today, batteriesNow ?? []);
 
     private static DriveHealth Nvme(int used = 3, int temperature = 38, int warning = 0, int spare = 100, long errors = 0)
         => new("Samsung SSD 990 PRO 2TB", "C:", IsNvme: true, IsSsd: true, IsUsb: false, Readable: true,
@@ -481,8 +490,83 @@ public sealed class SystemChecksTests : IDisposable
         Assert.Equal(percent, result.Args[1]);
     }
 
+    private static IEnumerable<SystemFacts> WearOutcomes()
+    {
+        SystemFacts Drives(DriveHealth then, DriveHealth now) => Healthy() with { DriveHealth = [now], History = Kept([then], [now]) };
+
+        yield return Drives(Nvme(), Nvme(errors: 3));
+        yield return Drives(Sata(), Sata(reallocated: 12));
+        yield return Drives(Nvme(used: 3), Nvme(used: 60));
+        yield return Drives(Nvme(used: 3), Nvme(used: 4));
+        yield return Drives(Sata(), Sata());
+        yield return Healthy() with { History = Kept([], [Nvme()], [], [new BatteryHealth("Laptop battery", 57_000, 54_000, 120)]) };
+
+        SystemFacts Battery(long then, long now) => Healthy() with
+        {
+            Batteries = [new BatteryHealth("B", 57_000, now, null)],
+            History = Kept([Nvme()], [Nvme()], [new BatteryHealth("B", 57_000, then, null)], [new BatteryHealth("B", 57_000, now, null)]),
+        };
+
+        yield return Battery(56_000, 50_000);
+        yield return Battery(56_000, 55_400);
+    }
+
+    [Fact]
+    public void A_drive_is_judged_by_which_way_it_is_going()
+    {
+        var outcomes = WearOutcomes().Take(6)
+            .Select(f => SystemChecks.Evaluate(f, Today).Where(r => r.Id == "storage.wear").Select(r => r.Outcome).Single())
+            .ToList();
+        Assert.Equal(["damage", "reallocating", "fast", "rate", "clean", "collecting"], outcomes);
+    }
+
+    [Fact]
+    public void Wear_is_turned_into_years_left_only_once_there_is_a_month_of_it()
+    {
+        var row = SystemChecks.DriveWearChecks([Nvme(used: 4)], Kept([Nvme(used: 3)], [Nvme(used: 4)])).Single();
+        Assert.Equal("rate", row.Outcome);
+        Assert.Equal("16", row.Args[5]);
+
+        var young = SystemChecks.DriveWearChecks([Nvme(used: 4)], Kept([Nvme(used: 3)], [Nvme(used: 4)], days: 10)).Single();
+        Assert.Equal("collecting", young.Outcome);
+        Assert.Equal(20L, young.Args[6]);
+    }
+
+    [Fact]
+    public void A_battery_losing_capacity_fast_is_told_apart_from_ordinary_ageing()
+    {
+        var outcomes = WearOutcomes().Skip(6)
+            .Select(f => SystemChecks.Evaluate(f, Today).Single(r => r.Id == "battery.wear").Outcome)
+            .ToList();
+        Assert.Equal(["fast", "normal"], outcomes);
+        Assert.Equal("steady", SystemChecks.Evaluate(Healthy(), Today).Single(r => r.Id == "battery.wear").Outcome);
+    }
+
+    [Fact]
+    public void Only_damage_that_grows_counts_as_a_drive_getting_worse()
+    {
+        var day = Today;
+        DriveSample S(DriveHealth d) => DriveSample.Of(d, day);
+        Assert.Null(HealthTrends.Worse(S(Nvme(used: 3)), S(Nvme(used: 9, temperature: 80))));
+        Assert.Equal("failing", HealthTrends.Worse(S(Sata()), S(Sata(failing: true))));
+        Assert.Equal("damage", HealthTrends.Worse(S(Sata(pending: 1)), S(Sata(pending: 4))));
+        Assert.Equal("spare", HealthTrends.Worse(S(Nvme(spare: 50)), S(Nvme(spare: 5))));
+        Assert.Equal("reallocated", HealthTrends.Worse(S(Sata(reallocated: 2)), S(Sata(reallocated: 3))));
+        Assert.Null(HealthTrends.Worse(S(Sata(reallocated: 3)), S(Sata(reallocated: 3))));
+    }
+
+    [Fact]
+    public void The_history_keeps_one_reading_a_day_and_drops_what_is_over_a_year_old()
+    {
+        var history = HealthHistory.Empty
+            .WithDrives(Today.AddDays(-500), [Nvme(used: 1)])
+            .WithDrives(Today, [Nvme(used: 2)])
+            .WithDrives(Today, [Nvme(used: 3)]);
+        Assert.Equal(3, Assert.Single(history.Drives).LifeUsed);
+    }
+
     private static List<CheckResult> AllOutcomes()
-        => EveryOutcome().SelectMany(f => SystemChecks.Evaluate(f, Today)).ToList();
+        => EveryOutcome().Concat(WearOutcomes()).SelectMany(f => SystemChecks.Evaluate(f, Today)).ToList();
 
     [Fact]
     public void The_machines_above_reach_every_outcome_the_string_table_has()

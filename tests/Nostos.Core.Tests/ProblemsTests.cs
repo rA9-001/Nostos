@@ -307,7 +307,7 @@ public sealed class ProblemsTests : IDisposable
 
         problems.Add(new Problem(ProblemKinds.AppCrash, T0, T0, ["a.exe"]));
         problems.Add(new Problem(ProblemKinds.AppCrash, T0, T0, ["a.exe"], 4));
-        problems.Add(new Problem(ProblemKinds.BlueScreen, T0, T0, ["0x0000009f"]));
+        problems.Add(new Problem(ProblemKinds.BlueScreen, T0, T0, ["0x00000abc"]));
         problems.Add(new Problem(ProblemKinds.BlueScreen, T0, T0, [""]));
         problems.Add(new Problem(ProblemKinds.Shutdown, T0, T0, ["button"]));
         problems.Add(new Problem(ProblemKinds.Shutdown, T0, T0, [""]));
@@ -316,7 +316,37 @@ public sealed class ProblemsTests : IDisposable
         problems.Add(new Problem(ProblemKinds.UpdateFailed, T0, T0, ["KB5000", "0x8024"]));
         problems.Add(new Problem("future.kind", T0, T0, []));
 
+        // Every cause a crash can be put down to, once and many times.
+        foreach (var (module, code) in new[]
+                 {
+                     ("nvwgf2umx.dll", "c0000005"), ("atiumd64.dll", "c0000005"), ("igd10iumd64.dll", "c0000005"),
+                     ("GameOverlayRenderer64.dll", "c0000005"), ("d3d11.dll", "c0000005"), ("AudioSes.dll", "c0000005"),
+                     ("VCRUNTIME140.dll", "c0000409"), ("KERNELBASE.dll", "e0434352"), ("ntdll.dll", "c0000374"),
+                     ("a.exe", "c0000005"), ("ntdll.dll", "c000001d"), ("plugin.dll", "c0000005"),
+                 })
+        {
+            problems.Add(new Problem(ProblemKinds.AppCrash, T0, T0, ["a.exe", module, code]));
+            problems.Add(new Problem(ProblemKinds.AppCrash, T0, T0, ["a.exe", module, code], 3));
+        }
+
+        foreach (var code in new[] { "0x000000d1", "0x00000116", "0x0000001a", "0x00000124", "0x0000007a", "0x1000009f", "0x000000ef" })
+            problems.Add(new Problem(ProblemKinds.BlueScreen, T0, T0, [code]));
+
+        foreach (var reason in new[] { "failing", "damage", "spare", "reallocated" })
+            problems.Add(new Problem(ProblemKinds.DriveWorse, T0, null, ["Samsung SSD (C:)", reason, "3"]));
+
         var all = Page(problems).ToList();
+
+        // The causes several crashes share.
+        all.AddRange(Page([
+            new Problem(ProblemKinds.GpuReset, T0, T0, ["nvlddmkm"]),
+            new Problem(ProblemKinds.BlueScreen, T0, T0, ["0x00000116"]),
+            new Problem(ProblemKinds.GpuReset, T0, T0, ["nvlddmkm"]),
+        ]));
+        all.AddRange(Page([
+            new Problem(ProblemKinds.BlueScreen, T0, T0, ["0x00000124"]),
+            new Problem(ProblemKinds.BlueScreen, T0, T0, ["0x0000001a"]),
+        ]));
         all.AddRange(Page([]));
         foreach (var watch in Enum.GetValues<WatchStatus>())
             all.AddRange(Page([], watch));
@@ -350,7 +380,7 @@ public sealed class ProblemsTests : IDisposable
             .Where(k => k.StartsWith("check.problem.", StringComparison.Ordinal))
             .Where(k => !k.EndsWith(".title", StringComparison.Ordinal) && !k.EndsWith(".why", StringComparison.Ordinal)
                         && !k.EndsWith(".fix", StringComparison.Ordinal));
-        Assert.All(written, key => Assert.Contains(key, reached));
+        Assert.Equal("", string.Join(" ", written.Where(key => !reached.Contains(key))));
     }
 
     [Theory]
@@ -377,5 +407,69 @@ public sealed class ProblemsTests : IDisposable
             if (result.Status is CheckStatus.Problem && result.Id != "problem.repair" || result.Id == "problem.repair" && result.Outcome.StartsWith("failed", StringComparison.Ordinal))
                 Assert.NotEqual("", Strings.GetOr(result.FixKey, ""));
         }
+    }
+
+    [Theory]
+    [InlineData("game.exe", "nvwgf2umx_cfg.dll", "c0000005", "nvidia")]
+    [InlineData("game.exe", "amdxc64.dll", "c0000005", "amd")]
+    [InlineData("game.exe", "GameOverlayRenderer64.dll", "c0000005", "overlay")]
+    [InlineData("game.exe", "game.exe", "c0000005", "itself")]
+    [InlineData("game.exe", "ntdll.dll", "c000001d", "cpu")]
+    [InlineData("tool.exe", "KERNELBASE.dll", "e0434352", "dotnet")]
+    [InlineData("game.exe", "unknown", "c0000005", null)]
+    [InlineData("game.exe", "", "", null)]
+    public void A_program_crash_is_put_down_to_the_file_it_stopped_in(string app, string module, string code, string? cause)
+        => Assert.Equal(cause, CrashCauses.ForApp(app, module, code));
+
+    [Theory]
+    [InlineData("0x00000116", "VIDEO_TDR_FAILURE", "graphics")]
+    [InlineData("0x1000007e", "SYSTEM_THREAD_EXCEPTION_NOT_HANDLED", "driver")]
+    [InlineData("124", "WHEA_UNCORRECTABLE_ERROR", "hardware")]
+    public void A_stop_code_is_named_and_explained(string code, string name, string cause)
+        => Assert.Equal((name, cause), CrashCauses.ForStopCode(code));
+
+    [Fact]
+    public void An_unknown_stop_code_keeps_the_general_advice()
+    {
+        Assert.Null(CrashCauses.ForStopCode("0x00000abc"));
+        Assert.Null(CrashCauses.ForStopCode("not a code"));
+        var row = Page([new Problem(ProblemKinds.BlueScreen, T0, T0, ["0x00000abc"])]).Single();
+        Assert.Equal("code", row.Outcome);
+    }
+
+    [Fact]
+    public void One_program_crashing_in_the_driver_is_its_row_but_several_make_a_pattern()
+    {
+        var one = Page([new Problem(ProblemKinds.AppCrash, T0, T0, ["a.exe", "nvwgf2umx.dll", "c0000005"], 5)]);
+        Assert.DoesNotContain(one, r => r.Id == "problem.pattern");
+
+        var several = Page([
+            new Problem(ProblemKinds.AppCrash, T0, T0, ["a.exe", "nvwgf2umx.dll", "c0000005"], 2),
+            new Problem(ProblemKinds.AppCrash, T0, T0, ["b.exe", "d3d11.dll", "c0000005"]),
+        ]);
+        var pattern = several.First();
+        Assert.Equal(("problem.pattern", "graphics"), (pattern.Id, pattern.Outcome));
+        Assert.Equal(3, pattern.Args[0]);
+        Assert.Equal("a.exe, b.exe", pattern.Args[2]);
+    }
+
+    [Fact]
+    public void A_drive_that_got_worse_opens_a_problem_that_survives_a_restart_and_alerts_at_once()
+    {
+        var rules = new WatchRules([], T0);
+        var before = new SystemCheck.DriveSample(new DateOnly(2026, 12, 1), "SSD (C:)", 3, 0, null, null, false, 100, 10, 100);
+        Assert.False(rules.ObserveDrives(T0, [(before, before with { LifeUsed = 4 })]));
+        Assert.True(rules.ObserveDrives(T0, [(before, before with { MediaErrors = 7 })]));
+        Assert.False(rules.ObserveDrives(T0.AddHours(6), [(before, before with { MediaErrors = 7 })]));
+
+        var restarted = new WatchRules(rules.Problems, T0.AddHours(8));
+        var open = Assert.Single(restarted.Problems, p => p.IsOpen);
+        Assert.Equal(["SSD (C:)", "damage", "7"], open.Args);
+
+        var alert = Assert.Single(WatchAlerts.Due(restarted.Problems, [], T0.AddHours(8), new AlertMemory()));
+        Assert.Equal(AlertTone.Problem, alert.Tone);
+
+        Assert.True(restarted.ObserveDrives(T0 + WatchRules.DriveWorseOpen, []));
+        Assert.DoesNotContain(restarted.Problems, p => p.IsOpen);
     }
 }

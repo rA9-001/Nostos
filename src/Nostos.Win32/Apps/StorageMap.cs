@@ -180,7 +180,7 @@ public sealed class StorageMap
     }
 
     /// <summary>Downloads has no SpecialFolder; Explorer keeps it here, and people do move it.</summary>
-    private static string Downloads()
+    public static string Downloads()
     {
         using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders");
         return key?.GetValue("{374DE290-123F-4565-9164-39C4925E467B}") as string is { Length: > 0 } moved

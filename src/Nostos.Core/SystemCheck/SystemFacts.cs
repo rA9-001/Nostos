@@ -24,7 +24,8 @@ public sealed record SystemFacts(
     IReadOnlyList<BatteryHealth>? Batteries = null,
     PrivacyFacts? Privacy = null,
     NetworkFacts? Network = null,
-    ProblemFacts? Problems = null);
+    ProblemFacts? Problems = null,
+    HealthHistory? History = null);
 
 /// <summary>
 /// What a drive says about its own health. Every figure is the drive's own report, read from

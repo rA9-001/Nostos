@@ -101,3 +101,27 @@ has to say what to do about it, which only the window can decide.
 Routing these through the service is possible but has not been done. Unlike a tweak, this is
 walking a user's own directories, which is not work a LocalSystem service should be doing on
 somebody's behalf.
+
+## Worth a look
+
+The Cleanup page empties caches that rebuild themselves. Some space is wasted in a different
+way: leftovers among the user's own files, which no cache rule may touch. The Storage page lists
+those that can be named with confidence (`WorthALook`), each with why and one button:
+
+| Item | Rule | Button |
+|---|---|---|
+| A second copy of a download | "name (1).ext" beside "name.ext" of exactly the same size | Recycle Bin |
+| An installer for a program that is installed | The installer's product name (version information), or the first word of its file name, names a program on the Apps page; downloaded at least 3 days ago, 5 MB or more | Recycle Bin |
+| An archive already unpacked | A .zip, .7z, .rar, .tar or .gz beside a folder of the same name | Recycle Bin |
+| An old installer | .exe, .msi, .msix or .appx in Downloads for a month, 20 MB or more | Recycle Bin |
+| A large old download | Anything else of 500 MB or more in Downloads for three months | Recycle Bin |
+| A game not played | Steam's own "last played", three months ago, 5 GB or more | Uninstall in Steam (Steam asks) |
+| Driver installer leftovers | `C:\NVIDIA`, `C:\AMD`, 50 MB or more | Recycle Bin |
+| The previous Windows | `C:\Windows.old` | Disk Cleanup |
+| Blue screen memory dumps | `MEMORY.DMP` and `Minidump` in the Windows folder | Disk Cleanup |
+
+Only the top of Downloads is read: a folder there is the user's own filing. Archives and disk
+images are never called installers, since one may hold anything. Each file is listed once, for
+its most certain reason. What only an administrator may remove opens Windows' Disk Cleanup,
+whose "Clean up system files" covers both. **Move all to Recycle Bin** moves every file and folder
+on the list after asking; games and Windows' own leftovers stay.

@@ -106,6 +106,22 @@ drive behind a USB adapter or RAID controller usually answers neither query, and
 the administrator rights that command wants. What it holds now against what it held new: 80% or
 more is fine, below 80% is worth considering, below half needs fixing. A desktop has no row.
 
+**Over time.** Each check, and the watcher every six hours, adds the day's reading of each drive
+and battery to `health.json` beside the watcher's log (one reading a day, kept a little over a
+year). Once there is a month of it, a second row says which way each is going:
+
+| Finding | Status |
+|---|---|
+| New unreadable sectors since the first reading | Fix |
+| More sectors replaced with spares | Consider |
+| Wear rising fast enough to reach the rated life within a year | Consider |
+| Wear rate, and the years left at that rate | Fine |
+| No measurable wear, or (a hard disk) no new damage | Fine |
+| A battery losing 15 points a year or more | Consider |
+| A battery losing fewer, or none | Fine |
+
+Before the month is up, the row says how many days are still needed.
+
 ## What it does not check
 
 - **Security.** That has a page of its own: see [security.md](security.md).

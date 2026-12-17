@@ -91,6 +91,10 @@ public static class ProblemChecks
         foreach (var fix in p.Fixes.Where(f => f.Utc >= since).OrderByDescending(f => f.Utc).Take(MaxFixRows))
             rows.Add(Fix(fix));
 
+        // A cause several crashes share, above the crashes themselves.
+        if (Pattern(recent) is { } pattern)
+            rows.Add(pattern);
+
         // The repair button goes on the newest network problem only: one connection, one repair.
         var repairOffered = false;
         foreach (var problem in recent)
@@ -172,8 +176,18 @@ public static class ProblemChecks
                 p.IsOpen ? Page(Pages.Cleanup, "check.action.freespace") : null),
             ProblemKinds.MemoryHigh => new CheckResult(id, CheckStatus.Consider, p.IsOpen ? "now" : "past",
                 Args(p.Arg(0), p.Arg(1)), Page(Pages.Startup, "check.action.startup")),
+            ProblemKinds.DriveWorse => new CheckResult(id, p.Arg(1) is "failing" or "damage" ? CheckStatus.Problem : CheckStatus.Consider,
+                p.Arg(1), Args(p.Arg(0), p.Arg(2)), Page(Pages.Check, "check.action.checkdrives")),
+            ProblemKinds.AppCrash when CrashCauses.ForApp(p.Arg(0), p.Arg(1), p.Arg(2)) is { } cause
+                => new CheckResult(id, CheckStatus.Consider, p.Count > 1 ? "explained.many" : "explained",
+                    Args(p.Arg(0), p.Count, "@crash.app." + cause, "@crash.app." + cause + ".fix",
+                        p.Arg(1).Length > 0 ? p.Arg(1) : "0x" + p.Arg(2))),
             ProblemKinds.AppCrash => new CheckResult(id, CheckStatus.Consider, p.Count > 1 ? "many" : "once",
                 Args(p.Arg(0), p.Count)),
+            ProblemKinds.BlueScreen when CrashCauses.ForStopCode(p.Arg(0)) is { } stop
+                => new CheckResult(id, CheckStatus.Problem, "explained",
+                    Args(p.Arg(0), stop.Name, "@crash.stop." + stop.Cause, "@crash.stop." + stop.Cause + ".fix"),
+                    Page(Pages.Check, "check.action.checkpc")),
             ProblemKinds.BlueScreen => new CheckResult(id, CheckStatus.Problem, p.Arg(0).Length > 0 ? "code" : "nocode",
                 Args(p.Arg(0)), Page(Pages.Check, "check.action.checkpc")),
             ProblemKinds.Shutdown => new CheckResult(id, CheckStatus.Consider, p.Arg(0) == "button" ? "button" : "lost",
@@ -186,6 +200,40 @@ public static class ProblemChecks
                 Args(p.Arg(0), p.Arg(1)), Page(Pages.Updates, "check.action.updates")),
             _ => new CheckResult("problem.unknown", CheckStatus.Unknown, "unknown", Args(p.Kind)),
         };
+    }
+
+    /// <summary>
+    /// One cause behind crashes of different kinds, which no single row can see: the graphics
+    /// driver under several programs and blue screens, or memory and processor stops that recur.
+    /// Args: how many, the days looked at, what was involved (joined).
+    /// </summary>
+    private static CheckResult? Pattern(IReadOnlyList<Problem> recent)
+    {
+        var graphics = new List<(string Source, int Count)>();
+        foreach (var p in recent)
+        {
+            if (p.Kind == ProblemKinds.AppCrash && CrashCauses.ForApp(p.Arg(0), p.Arg(1), p.Arg(2)) is { } cause && CrashCauses.IsGraphics(cause))
+                graphics.Add((p.Arg(0), p.Count));
+            else if (p.Kind == ProblemKinds.GpuReset)
+                graphics.Add(("@check.problem.gpu.reset.title", p.Count));
+            else if (p.Kind == ProblemKinds.BlueScreen && CrashCauses.ForStopCode(p.Arg(0)) is { Cause: "graphics" })
+                graphics.Add(("@check.problem.system.bluescreen.title", p.Count));
+        }
+
+        var sources = graphics.Select(g => g.Source).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var programs = string.Join(", ", sources.Where(s => s[0] != '@'));
+        if (sources.Count >= 2 && graphics.Sum(g => g.Count) >= 3)
+            return new CheckResult("problem.pattern", CheckStatus.Problem, programs.Length > 0 ? "graphics" : "graphics.driver",
+                [graphics.Sum(g => g.Count), (int)Window.TotalDays, programs, "graphics"],
+                Page(Pages.Check, "check.action.checkdriver"));
+
+        var hardware = recent.Where(p => p.Kind == ProblemKinds.BlueScreen
+                                         && CrashCauses.ForStopCode(p.Arg(0)) is { Cause: "memory" or "hardware" }).ToList();
+        if (hardware.Count >= 2)
+            return new CheckResult("problem.pattern", CheckStatus.Problem, "hardware",
+                [hardware.Count, (int)Window.TotalDays, "", "hardware"]);
+
+        return null;
     }
 
     /// <summary>What the last repair found and did. Args: the steps, in the reader's words, joined.</summary>

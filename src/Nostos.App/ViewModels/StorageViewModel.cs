@@ -26,6 +26,22 @@ public interface IStorageSource
 
     /// <summary>Empties one drive's Recycle Bin. True when it worked.</summary>
     bool EmptyRecycleBin(string root);
+
+    /// <summary>Old installers and unplayed games, already chosen by <see cref="Core.SystemCheck.WorthALook"/>.</summary>
+    IReadOnlyList<LookCandidate> WorthALook(DateTime nowUtc) => [];
+
+    /// <summary>Moves one file to the Recycle Bin. True when it worked.</summary>
+    bool Recycle(string path) => false;
+
+    /// <summary>Asks the game's launcher to uninstall it; the launcher asks the user to confirm.</summary>
+    void Uninstall(string gameId)
+    {
+    }
+
+    /// <summary>Opens Windows' own Disk Cleanup, for what only it may remove.</summary>
+    void OpenWindowsCleanup()
+    {
+    }
 }
 
 public sealed class LiveStorageSource : IStorageSource
@@ -40,6 +56,40 @@ public sealed class LiveStorageSource : IStorageSource
         => DiskScan.Scan(drive.Root, parallel: drive.IsHardDisk == false, found, cancel);
 
     public bool EmptyRecycleBin(string root) => RecycleBin.Empty(root);
+
+    public IReadOnlyList<LookCandidate> WorthALook(DateTime nowUtc) => WorthALookProbe.Read(nowUtc);
+
+    public bool Recycle(string path) => Path.Exists(path) && RecycleBin.Send(path).Recycled;
+
+    /// <summary>Disk Cleanup on the system drive; its "Clean up system files" button covers Windows.old and memory dumps.</summary>
+    public void OpenWindowsCleanup()
+    {
+        var drive = (Path.GetPathRoot(Environment.SystemDirectory) ?? "C:").TrimEnd('\\');
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                Path.Combine(Environment.SystemDirectory, "cleanmgr.exe"), $"/d {drive}") { UseShellExecute = false })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Disk Cleanup is gone on this build of Windows; Settings > Storage does the same.
+        }
+    }
+
+    /// <summary>Steam's own uninstall, by its documented link; a game id that is not a Steam number opens nothing.</summary>
+    public void Uninstall(string gameId)
+    {
+        if (!gameId.StartsWith("steam:", StringComparison.Ordinal) || !uint.TryParse(gameId[6..], NumberStyles.None, CultureInfo.InvariantCulture, out var app))
+            return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo($"steam://uninstall/{app}") { UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Steam is not installed any more; nothing to uninstall it with.
+        }
+    }
 
     public void Reveal(string path)
     {
@@ -131,6 +181,110 @@ public sealed class StorageViewModel : ObservableObject
             return Task.CompletedTask;
         });
         ConfirmEmptyCommand = new AsyncCommand(EmptyBinAsync);
+
+        RevealLookCommand = Command<LookRow>(row => _source.Reveal(row.Item.Path));
+        UninstallLookCommand = Command<LookRow>(row =>
+        {
+            if (row.Item.Id is { } id)
+                _source.Uninstall(id);
+        });
+        // Two clicks for all of them at once: each can be put back from the bin, but it is a lot to put back.
+        RecycleAllCommand = new AsyncCommand(() =>
+        {
+            IsConfirmingRecycleAll = BinRows.Any();
+            return Task.CompletedTask;
+        });
+        CancelRecycleAllCommand = new AsyncCommand(() =>
+        {
+            IsConfirmingRecycleAll = false;
+            return Task.CompletedTask;
+        });
+        ConfirmRecycleAllCommand = new AsyncCommand(RecycleAllAsync);
+        WindowsCleanupLookCommand = Command<LookRow>(row =>
+        {
+            if (row.IsWindows)
+                _source.OpenWindowsCleanup();
+        });
+        RecycleLookCommand = new AsyncCommand(async p =>
+        {
+            if (p is not LookRow { IsFile: true } row)
+                return;
+            var moved = await Task.Run(() => _source.Recycle(row.Item.Path)).ConfigureAwait(true);
+            Notice = Strings.Format(moved ? "storage.look.recycled" : "storage.look.notrecycled", row.Name);
+            if (moved)
+                Looks = [.. Looks.Where(l => l != row)];
+        });
+    }
+
+    // ------------------------------------------------------------------ worth a look
+
+    public AsyncCommand RevealLookCommand { get; }
+    public AsyncCommand RecycleLookCommand { get; }
+    public AsyncCommand UninstallLookCommand { get; }
+    public AsyncCommand WindowsCleanupLookCommand { get; }
+    public AsyncCommand RecycleAllCommand { get; }
+    public AsyncCommand CancelRecycleAllCommand { get; }
+    public AsyncCommand ConfirmRecycleAllCommand { get; }
+
+    private IEnumerable<LookRow> BinRows => Looks.Where(l => l.IsFile);
+
+    /// <summary>More than one item can go to the bin, so a button for all of them is worth its place.</summary>
+    public bool CanRecycleAll => BinRows.Count() > 1;
+
+    public string RecycleAllText => Strings.Format("storage.look.all", BinRows.Count(), AppItemViewModel.Format(BinRows.Sum(l => l.Item.Bytes)));
+
+    public string RecycleAllQuestion => Strings.Format("storage.look.all.question", BinRows.Count(), AppItemViewModel.Format(BinRows.Sum(l => l.Item.Bytes)));
+
+    public bool IsConfirmingRecycleAll
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    private async Task RecycleAllAsync()
+    {
+        IsConfirmingRecycleAll = false;
+        var rows = BinRows.ToList();
+        var moved = await Task.Run(() => rows.Where(r => _source.Recycle(r.Item.Path)).ToList()).ConfigureAwait(true);
+        Looks = [.. Looks.Except(moved)];
+        Notice = moved.Count == rows.Count
+            ? Strings.Format("storage.look.all.done", moved.Count, AppItemViewModel.Format(moved.Sum(r => r.Item.Bytes)))
+            : Strings.Format("storage.look.all.partly", moved.Count, rows.Count);
+    }
+
+    /// <summary>Space most likely wasted: old installers in Downloads, games not played for months.</summary>
+    public IReadOnlyList<LookRow> Looks
+    {
+        get;
+        private set
+        {
+            if (SetField(ref field, value))
+            {
+                Raise(nameof(HasLooks));
+                Raise(nameof(LooksSummary));
+                Raise(nameof(CanRecycleAll));
+                Raise(nameof(RecycleAllText));
+                Raise(nameof(RecycleAllQuestion));
+            }
+        }
+    } = [];
+
+    public bool HasLooks => Looks.Count > 0;
+
+    public string LooksSummary => Strings.Format("storage.look.summary", AppItemViewModel.Format(Looks.Sum(l => l.Item.Bytes)));
+
+    private static LookRow Row(LookCandidate c)
+    {
+        var when = c.LastUsedUtc?.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) ?? "";
+        var name = c.Kind switch
+        {
+            LookKind.WindowsOld => Strings.Get("storage.look.windowsold.name"),
+            LookKind.MemoryDump => Strings.Get("storage.look.memorydump.name"),
+            _ => c.Name,
+        };
+        return new LookRow(c, name,
+            Strings.Format("storage.look." + c.Kind.ToString().ToLowerInvariant(), when, c.About ?? ""),
+            AppItemViewModel.Format(c.Bytes));
     }
 
 
@@ -256,6 +410,8 @@ public sealed class StorageViewModel : ObservableObject
             Rebuild();
 
             await _appsMeasured().ConfigureAwait(true);
+            var looks = await Task.Run(() => _source.WorthALook(DateTime.UtcNow), cancel.Token).ConfigureAwait(true);
+            Looks = [.. looks.Select(Row)];
             var places = await Task.Run(_source.Places, cancel.Token).ConfigureAwait(true);
 
             // The drive being looked at first, so its table is not waiting for a backup disk.
@@ -509,4 +665,15 @@ public sealed class StorageRow(StorageEntry entry, AppItemViewModel? app, long l
     public string PartName => DrivePart.NameOf(Entry.Part);
 
     public IBrush Fill => DrivePart.ColourOf(Entry.Part);
+}
+
+/// <summary>One item on the "worth a look" card.</summary>
+public sealed record LookRow(LookCandidate Item, string Name, string Detail, string SizeText)
+{
+    public bool IsGame => Item.Kind == LookKind.Game;
+
+    /// <summary>Goes to the Recycle Bin: every file and folder except what only Windows may remove.</summary>
+    public bool IsFile => Item.GoesToBin;
+
+    public bool IsWindows => Item.NeedsWindowsCleanup;
 }

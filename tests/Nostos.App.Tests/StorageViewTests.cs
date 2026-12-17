@@ -78,6 +78,23 @@ public sealed class StorageViewTests : IDisposable
             Emptied.Add(root);
             return true;
         }
+
+        public List<string> Recycled { get; } = [];
+        public List<string> Uninstalled { get; } = [];
+
+        public IReadOnlyList<LookCandidate> WorthALook(DateTime nowUtc) =>
+        [
+            new(LookKind.Game, "Old Game", @"D:\SteamLibrary\steamapps\common\Old Game", 60 * Gb, nowUtc.AddDays(-200), "steam:440"),
+            new(LookKind.Installer, "setup.exe", @"C:\Users\me\Downloads\setup.exe", Gb / 2, nowUtc.AddDays(-60)),
+        ];
+
+        public bool Recycle(string path)
+        {
+            Recycled.Add(path);
+            return true;
+        }
+
+        public void Uninstall(string gameId) => Uninstalled.Add(gameId);
     }
 
     private static AppItemViewModel App(string name, string folder) => new(
@@ -325,5 +342,71 @@ public sealed class StorageViewTests : IDisposable
         Assert.Equal([@"C:\"], source.Emptied);
         Assert.Equal("Recycle Bin emptied: 38 GB freed.", storage.Notice);
         Assert.True(source.Scans > scans);
+    }
+
+    [Fact]
+    public async Task Worth_a_look_offers_the_bin_for_a_file_and_the_launcher_for_a_game()
+    {
+        var (view, source, _) = await Load();
+        Assert.True(view.HasLooks);
+        Assert.Equal(["Old Game", "setup.exe"], view.Looks.Select(l => l.Name));
+        var (game, file) = (view.Looks[0], view.Looks[1]);
+        Assert.True(game.IsGame && !game.IsFile && file.IsFile && !file.IsGame);
+
+        await view.UninstallLookCommand.ExecuteAsync(game);
+        Assert.Equal(["steam:440"], source.Uninstalled);
+        Assert.Equal(2, view.Looks.Count);
+
+        await view.RecycleLookCommand.ExecuteAsync(game);
+        Assert.Empty(source.Recycled);
+
+        await view.RecycleLookCommand.ExecuteAsync(file);
+        Assert.Equal([@"C:\Users\me\Downloads\setup.exe"], source.Recycled);
+        Assert.Equal(["Old Game"], view.Looks.Select(l => l.Name));
+        Assert.True(view.HasNotice);
+    }
+
+    [Fact]
+    public async Task Moving_all_to_the_bin_asks_first_and_leaves_games_alone()
+    {
+        var (view, source, _) = await Load();
+        Assert.False(view.CanRecycleAll);   // one file and one game: a button per row is enough
+
+        var two = new TwoFiles();
+        var storage = new StorageViewModel(() => Apps, () => Task.CompletedTask, _ => { }, two);
+        await storage.LoadAsync();
+        Assert.True(storage.CanRecycleAll);
+
+        await storage.RecycleAllCommand.ExecuteAsync(null);
+        Assert.True(storage.IsConfirmingRecycleAll);
+        Assert.Empty(two.Recycled);
+
+        await storage.ConfirmRecycleAllCommand.ExecuteAsync(null);
+        Assert.Equal([@"C:\Users\me\Downloads\a (1).exe", @"C:\NVIDIA"], two.Recycled);
+        Assert.Equal(["Old Game"], storage.Looks.Select(l => l.Name));
+        Assert.False(storage.IsConfirmingRecycleAll);
+    }
+
+    private sealed class TwoFiles : IStorageSource
+    {
+        public List<string> Recycled { get; } = [];
+        public IReadOnlyList<DriveFacts> Drives() => [];
+        public IReadOnlyList<StoragePlace> Places() => [];
+        public DiskTree Scan(DriveFacts drive, Action<long> found, CancellationToken cancel) => throw new NotSupportedException();
+        public void Reveal(string path) { }
+        public bool EmptyRecycleBin(string root) => false;
+
+        public IReadOnlyList<LookCandidate> WorthALook(DateTime nowUtc) =>
+        [
+            new(LookKind.Game, "Old Game", @"D:\Games\Old Game", 60 * Gb, nowUtc.AddDays(-200), "steam:440"),
+            new(LookKind.Duplicate, "a (1).exe", @"C:\Users\me\Downloads\a (1).exe", 3 * Gb, nowUtc, About: "a.exe"),
+            new(LookKind.DriverLeftover, @"C:\NVIDIA", @"C:\NVIDIA", Gb, null, About: "NVIDIA"),
+        ];
+
+        public bool Recycle(string path)
+        {
+            Recycled.Add(path);
+            return true;
+        }
     }
 }

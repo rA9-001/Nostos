@@ -33,6 +33,9 @@ public static class ProblemKinds
     public const string DiskLow = "disk.low";
     public const string MemoryHigh = "memory.high";
 
+    /// <summary>A drive's own health report got worse since its last reading: failing, new unreadable sectors, spares running out.</summary>
+    public const string DriveWorse = "drive.worse";
+
     // Read from Windows' event log when the app opens: Windows keeps these itself.
     public const string AppCrash = "app.crash";
     public const string BlueScreen = "system.bluescreen";
@@ -43,7 +46,7 @@ public static class ProblemKinds
 
     public static readonly string[] All =
     [
-        NetOutage, NetLoss, NetLag, NetDns, DiskLow, MemoryHigh,
+        NetOutage, NetLoss, NetLag, NetDns, DiskLow, MemoryHigh, DriveWorse,
         AppCrash, BlueScreen, Shutdown, GpuReset, DiskErrors, UpdateFailed,
     ];
 
@@ -222,7 +225,8 @@ public sealed class WatchRules
         // Anything left open by a watcher that stopped (the PC shut down, the watcher was
         // updated) is closed: whether it went on is not known, and claiming it did would be
         // inventing an outage.
-        _problems = [.. problems.Select(p => p.IsOpen ? p with { EndUtc = nowUtc } : p)];
+        // A drive's damage is the exception: it does not undo itself when the PC restarts.
+        _problems = [.. problems.Select(p => p.IsOpen && p.Kind != ProblemKinds.DriveWorse ? p with { EndUtc = nowUtc } : p)];
     }
 
     public IReadOnlyList<Problem> Problems => _problems;
@@ -375,6 +379,47 @@ public sealed class WatchRules
 
         // A little room above the line, so a drive hovering at it does not open and close all day.
         return freeGb > DiskLowGb + 5 && Close(ProblemKinds.DiskLow, at);
+    }
+
+    /// <summary>How long a drive's report of new damage stays open: long enough for the alert to find a quiet moment.</summary>
+    public static readonly TimeSpan DriveWorseOpen = TimeSpan.FromDays(3);
+
+    /// <summary>
+    /// Each drive's reading now against its last kept one. Anything worse opens a problem of its
+    /// own (one per drive and reason); older ones close after <see cref="DriveWorseOpen"/>. True
+    /// when the problem list changed.
+    /// </summary>
+    public bool ObserveDrives(DateTime at, IEnumerable<(SystemCheck.DriveSample Before, SystemCheck.DriveSample Now)> readings)
+    {
+        var changed = false;
+        for (var i = 0; i < _problems.Count; i++)
+        {
+            if (_problems[i] is { Kind: ProblemKinds.DriveWorse, IsOpen: true } old && at - old.StartUtc >= DriveWorseOpen)
+            {
+                _problems[i] = old with { EndUtc = at };
+                changed = true;
+            }
+        }
+
+        foreach (var (before, now) in readings)
+        {
+            if (SystemCheck.HealthTrends.Worse(before, now) is not { } reason)
+                continue;
+            if (_problems.Any(p => p is { Kind: ProblemKinds.DriveWorse, IsOpen: true } && p.Arg(0) == now.Drive && p.Arg(1) == reason))
+                continue;
+
+            var count = reason switch
+            {
+                "damage" => now.Unreadable - before.Unreadable,
+                "reallocated" => (now.Reallocated ?? 0) - (before.Reallocated ?? 0),
+                _ => 0,
+            };
+            _problems.Add(new Problem(ProblemKinds.DriveWorse, at, null,
+                [now.Drive, reason, count.ToString(System.Globalization.CultureInfo.InvariantCulture)]));
+            changed = true;
+        }
+
+        return changed;
     }
 
     /// <summary>

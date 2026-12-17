@@ -187,6 +187,31 @@ public static class BootTimes
         return new BootTimeline([.. boots.Take(count)], firmwareSeconds);
     }
 
+    /// <summary>
+    /// The starts as the history keeps them. The firmware's time is known for the last start
+    /// only, and <paramref name="programs"/> (what starts with Windows now) is given to it alone.
+    /// </summary>
+    public static IEnumerable<Nostos.Core.SystemCheck.BootSample> Samples(BootTimeline timeline, IReadOnlyList<string>? programs = null)
+        => timeline.Boots.Select((b, i) => new Nostos.Core.SystemCheck.BootSample(
+            b.WindowsStartUtc,
+            b.Kind switch { BootKind.FastStartup => "fast", BootKind.Resume => "resume", _ => "full" },
+            i == 0 ? timeline.FirmwareSeconds : null,
+            b.ToSignIn is { } t && t > TimeSpan.Zero ? t.TotalSeconds : null,
+            Programs: i == 0 ? programs : null));
+
+    /// <summary>The programs set to start with Windows from the registry and the Startup folders, by name: what the history compares.</summary>
+    public static IReadOnlyList<string> StartupPrograms()
+    {
+        try
+        {
+            return [.. StartupItems.List(tasksAndServices: false).Where(i => i.IsEnabled).Select(i => i.Name).Distinct().Order()];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return [];
+        }
+    }
+
     private static DateTime? Time(string? text)
         => DateTime.TryParse(text, CultureInfo.InvariantCulture,
             DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t)

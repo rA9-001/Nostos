@@ -73,7 +73,7 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 ## Status
 
 Early, but usable end to end. The engine, journal, safety machinery, a catalog of 111
-tweaks, the LocalSystem service and the desktop app are all done and tested. 1,717 tests, no
+tweaks, the LocalSystem service and the desktop app are all done and tested. 1,751 tests, no
 manual steps in CI.
 
 ## Building

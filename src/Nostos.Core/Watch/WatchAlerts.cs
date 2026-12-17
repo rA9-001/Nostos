@@ -72,6 +72,9 @@ public static class WatchAlerts
         ProblemKinds.DiskLow when FreeGb(problem) is { } free && free < DiskAlertGb
             => (TimeSpan.Zero, TimeSpan.FromDays(1)),
 
+        // A drive reporting new damage: the one warning that saves files when it is heard early.
+        ProblemKinds.DriveWorse => (TimeSpan.Zero, TimeSpan.FromDays(1)),
+
         // Memory filling up during a game is normal, and passes. The tab lists it.
         _ => null,
     };
@@ -103,21 +106,30 @@ public static class WatchAlerts
     /// <summary>The alert for one problem, in the current language: what is wrong, and what to do.</summary>
     public static WatchAlert For(Problem problem, IReadOnlyList<WatchFix> tried)
     {
-        var key = problem.Kind == ProblemKinds.NetOutage ? $"alert.{problem.Kind}.{problem.Arg(0)}" : "alert." + problem.Kind;
+        var key = problem.Kind switch
+        {
+            ProblemKinds.NetOutage => $"alert.{problem.Kind}.{problem.Arg(0)}",
+            ProblemKinds.DriveWorse => $"alert.{problem.Kind}.{problem.Arg(1)}",
+            _ => "alert." + problem.Kind,
+        };
 
-        var title = problem.Kind == ProblemKinds.DiskLow ? Strings.Format(key, problem.Arg(0)) : Strings.Get(key);
+        var title = problem.Kind is ProblemKinds.DiskLow or ProblemKinds.DriveWorse ? Strings.Format(key, problem.Arg(0)) : Strings.Get(key);
         var advice = problem.Kind switch
         {
             ProblemKinds.DiskLow => Strings.Format(key + ".text", FreeGb(problem)?.ToString("0.#", CultureInfo.CurrentCulture) ?? problem.Arg(1)),
             ProblemKinds.NetLoss => Strings.Format(key + ".text", problem.Arg(0)),
             ProblemKinds.NetLag => Strings.Format(key + ".text", problem.Arg(0), problem.Arg(1)),
+            ProblemKinds.DriveWorse => Strings.Format(key + ".text", problem.Arg(2)),
             _ => Strings.Get(key + ".text"),
         };
 
         if (tried.Count > 0)
             advice += " " + Strings.Format("alert.tried", string.Join(", ", tried.Select(f => Strings.Get("problem.step." + f.Step)).Distinct()));
 
-        var tone = problem.Kind is ProblemKinds.NetOutage or ProblemKinds.NetDns ? AlertTone.Problem : AlertTone.Warning;
+        var tone = problem.Kind is ProblemKinds.NetOutage or ProblemKinds.NetDns
+                   || (problem.Kind == ProblemKinds.DriveWorse && problem.Arg(1) is "failing" or "damage")
+            ? AlertTone.Problem
+            : AlertTone.Warning;
         return new WatchAlert(problem.Kind, title, advice, tone, Icon(problem));
     }
 
@@ -130,7 +142,7 @@ public static class WatchAlerts
         ProblemKinds.NetOutage when problem.Arg(1).Contains("Wi", StringComparison.OrdinalIgnoreCase) => "",
         ProblemKinds.NetOutage => "",
         ProblemKinds.NetDns => "",
-        ProblemKinds.DiskLow => "",
+        ProblemKinds.DiskLow or ProblemKinds.DriveWorse => "",
         _ => "",
     };
 

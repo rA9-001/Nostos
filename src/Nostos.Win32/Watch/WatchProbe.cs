@@ -218,4 +218,13 @@ public static partial class WatchProbe
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetSystemPowerStatus(out PowerStatus status);
+
+    /// <summary>Processor time spent idle and in all, across every core, since Windows started (100 ns units).</summary>
+    public static (ulong Idle, ulong Total) ProcessorTimes()
+        => GetSystemTimes(out var idle, out var kernel, out var user) ? (idle, kernel + user) : (0, 0);
+
+    /// <summary>Kernel time includes idle time, so kernel + user is the whole.</summary>
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
 }

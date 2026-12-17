@@ -45,8 +45,18 @@ public sealed class LiveSystemFacts : ISystemFactsSource
 {
     public static readonly LiveSystemFacts Instance = new();
 
-    /// <summary>On the pool: the reads are quick, but they are Win32 calls and one walks display modes.</summary>
-    public Task<SystemFacts> ReadAsync(CancellationToken cancel) => Task.Run(SystemProbe.Read, cancel);
+    /// <summary>
+    /// On the pool: the reads are quick, but they are Win32 calls and one walks display modes.
+    /// Each read also adds today's drive and battery readings to the history the wear rows compare against.
+    /// </summary>
+    public Task<SystemFacts> ReadAsync(CancellationToken cancel) => Task.Run(() =>
+    {
+        var facts = SystemProbe.Read();
+        var day = DateOnly.FromDateTime(DateTime.Now);
+        var history = HealthHistory.Update(Core.AppPaths.HealthHistoryPath,
+            h => h.WithDrives(day, facts.DriveHealth ?? []).WithBatteries(day, facts.Batteries ?? []));
+        return facts with { History = history };
+    }, cancel);
 }
 
 /// <summary>Opens what a check's button points at. Behind an interface so a test can see it without anything opening.</summary>

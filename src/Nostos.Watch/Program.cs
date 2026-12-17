@@ -1,7 +1,9 @@
 using System.Net.NetworkInformation;
 using Nostos.Core.Localization;
+using Nostos.Core.SystemCheck;
 using Nostos.Core.Watch;
 using Nostos.Win32.Notifications;
+using Nostos.Win32.SystemCheck;
 using Nostos.Win32.Watch;
 
 namespace Nostos.Watch;
@@ -23,6 +25,9 @@ internal static class Program
     private static readonly TimeSpan BatteryInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan DiskInterval = TimeSpan.FromMinutes(15);
 
+    /// <summary>How often each drive's own health report is read: a handful of reads that change nothing.</summary>
+    private static readonly TimeSpan HealthInterval = TimeSpan.FromHours(6);
+
     private static int Main()
     {
         // One watcher per account. A second start, from the app or from sign-in, leaves quietly.
@@ -35,6 +40,10 @@ internal static class Program
         var folder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!;
         var path = Path.Combine(folder, "watch.json");
         var settingsPath = Path.Combine(folder, WatchSettings.FileName);
+        var healthPath = Path.Combine(folder, HealthHistory.FileName);
+
+        // How long this start took to settle, when the watcher was started by signing in.
+        StartupMeter.Start(healthPath);
 
         var log = WatchLog.Read(path);
         var rules = new WatchRules(log.Problems, DateTime.UtcNow);
@@ -64,6 +73,7 @@ internal static class Program
         // At sign-in the network is often still coming up; the first look waits for it.
         var lastLook = DateTime.UtcNow;
         var lastDisk = DateTime.MinValue;
+        var lastHealth = DateTime.MinValue;
         wake.WaitOne(TimeSpan.FromSeconds(90));
 
         while (true)
@@ -106,6 +116,12 @@ internal static class Program
                     rules.ObserveDisk(now, drive, free, total);
                 }
 
+                if (now - lastHealth >= HealthInterval)
+                {
+                    lastHealth = now;
+                    ReadHealth(rules, healthPath, now);
+                }
+
                 var ping = sample.Down is null ? sample.MedianMs : null;
                 days = WatchDay.Record(days, DateOnly.FromDateTime(now.ToLocalTime()), ping);
 
@@ -134,6 +150,28 @@ internal static class Program
                 // One bad look is not a reason to stop watching.
             }
         }
+    }
+
+    /// <summary>
+    /// Each drive's and battery's report, kept in the history; a drive whose report got worse
+    /// since its last kept reading opens a problem, which may become an alert.
+    /// </summary>
+    private static void ReadHealth(WatchRules rules, string healthPath, DateTime now)
+    {
+        var drives = DriveHealthProbe.Read();
+        var batteries = BatteryProbe.Read();
+        var day = DateOnly.FromDateTime(now.ToLocalTime());
+
+        var kept = HealthHistory.Read(healthPath);
+        var readings = drives.Where(d => d.Readable)
+            .Select(d => DriveSample.Of(d, day))
+            .Select(s => (Before: kept.Drives.LastOrDefault(k => k.Drive == s.Drive), Now: s))
+            .Where(r => r.Before is not null)
+            .Select(r => (r.Before!, r.Now))
+            .ToList();
+        rules.ObserveDrives(now, readings);
+
+        HealthHistory.Update(healthPath, h => h.WithDrives(day, drives).WithBatteries(day, batteries));
     }
 
     /// <summary>
