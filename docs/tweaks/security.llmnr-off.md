@@ -31,4 +31,4 @@ working; its address still does.
 
 ## Revert
 
-`nos revert security.llmnr-off` puts back what was there before, including "not set".
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts back what was there before, including "not set".

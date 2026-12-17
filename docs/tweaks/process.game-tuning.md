@@ -8,8 +8,8 @@
 
 For one running process:
 
-- **Priority class** → `High` (configurable with `--set priority=AboveNormal`)
-- **EcoQoS participation** → explicitly opted out (`--set qos=efficiency` or `qos=system` to change)
+- **Priority class** → `High` (or `AboveNormal`, chosen in the app's detail pane)
+- **EcoQoS participation** → explicitly opted out (or `efficiency` or `system`, chosen in the app's detail pane)
 
 Nothing is written to disk. The change dies with the process.
 
@@ -36,7 +36,7 @@ entirely, which is what revert uses — it restores *system-managed*, not a gues
 
 ## Realtime priority is refused
 
-`--set priority=RealTime` is rejected on purpose. Realtime outranks input, audio and the mouse
+Realtime is not offered, on purpose. Realtime outranks input, audio and the mouse
 cursor; a game that saturates the CPU at realtime priority can make the machine unresponsive
 enough to need a hard reset, and it has never been shown to improve frametimes.
 
@@ -57,16 +57,4 @@ window. The list is taken fresh each time the tweak is selected, and **Refresh**
 started since; a choice survives a refresh as long as that process is still running.
 
 Until a process is chosen the tweak reports itself as not applicable, because there is nothing
-for it to act on. That is the state it was permanently stuck in before the window had a picker:
-the only way to use it at all was the command line.
-
-### On the command line
-
-```
-nos apply process.game-tuning --process cs2 --set priority=High
-nos revert process.game-tuning --process cs2
-```
-
-`--process` picks the largest-working-set match when a launcher spawns several processes with
-the same image name. `--pid` takes any process, including one with no window, which is the case
-the picker cannot offer.
+for it to act on.

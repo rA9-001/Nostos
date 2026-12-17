@@ -50,7 +50,7 @@ an `.exe` — are **not affected**. This only governs packaged apps.
 
 ## Revert
 
-`nos revert shell.background-apps-off` restores the prior value, deleting it if it did not exist.
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the prior value, deleting it if it did not exist.
 
 This is a **user-scoped** tweak, so the LocalSystem service refuses it: writing `HKCU` as SYSTEM
 would land in SYSTEM's hive. Run it as the signed-in user.

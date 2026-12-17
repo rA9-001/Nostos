@@ -46,5 +46,5 @@ Machine-scoped policy: every account on the PC.
 
 ## Revert
 
-`nos revert privacy.telemetry-policy` removes the value and returns the machine to whatever the
+Reverting it (the **Revert** button on its row in the app, or the History tab) removes the value and returns the machine to whatever the
 edition default and Settings toggle say.

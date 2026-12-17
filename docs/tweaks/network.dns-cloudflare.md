@@ -42,4 +42,4 @@ an intranet) only through their DNS. Those names stop working until it is revert
 
 ## Revert
 
-`nos revert network.dns-cloudflare`, or undo it from History.
+Click **Revert** on its row in the app, or undo it from the History tab.

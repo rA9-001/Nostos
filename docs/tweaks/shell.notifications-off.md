@@ -48,6 +48,6 @@ tweak alone.
 
 ## Revert
 
-`nos revert shell.notifications-off` restores the prior value, deleting it if it did not exist.
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the prior value, deleting it if it did not exist.
 
 **User-scoped**, so run it as the signed-in user rather than through the LocalSystem service.

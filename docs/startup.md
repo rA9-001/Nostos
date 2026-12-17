@@ -74,7 +74,7 @@ flips bit 0, rather than writing a constant, so the upper bits survive a round t
 | Services | other software's services set to start automatically |
 
 In the app, what is switched on comes first and what is off after it, each by name. A row that
-is switched moves to the other half. `nos startup` lists everything by name.
+is switched moves to the other half.
 
 A filter above the list narrows it to programs, scheduled tasks or services.
 
@@ -175,7 +175,7 @@ If the write is refused — no service installed, and the app not elevated — t
 was and the reason appears above the list. **The row never shows a state the machine does not
 have.**
 
-## It is in the History tab, but not in `revert --all`
+## It is in the History tab, but not in Revert everything
 
 Every switch is recorded, so the History tab stays a complete account of what this program did:
 
@@ -186,11 +186,11 @@ Every switch is recorded, so the History tab stays a complete account of what th
    KeePassXC → off
 ```
 
-All three places that can switch an entry — the window, the service, the CLI — write the same
+Both places that can switch an entry — the window and the service — write the same
 line, so the tab tells one story wherever the switch was flicked.
 
 **The line is a committed change with no preceding intent**, and that is load-bearing. The
-outstanding set that `nos revert --all` works from is built out of intents carrying a snapshot,
+outstanding set that **Revert everything** works from is built out of intents carrying a snapshot,
 so a committed-only line is visible in the history and is never something revert goes looking
 for. Without that, undoing an unrelated tweak months later would silently turn Razer Synapse
 back on.
@@ -199,13 +199,3 @@ There is no snapshot because there is nothing to snapshot. Unlike a registry val
 was it before?" genuinely needs a record, the prior state here is one bit, it is visible in Task
 Manager, and undoing it is one click in the tab that did it.
 
-## On the command line
-
-```
-nos startup                              # list, with ids
-nos startup disable user-run:Steam
-nos startup enable machine-run:Portmaster   # needs an elevated terminal
-```
-
-The list is exactly what the window shows. Machine-wide entries need elevation and say so
-plainly rather than failing with a permissions error.

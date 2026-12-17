@@ -3,22 +3,22 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
-## Unreleased
+## 0.6.0 - 2026-12-17
 
 Nostos is no longer only about games: it is a Windows utility, with gaming as one part of it.
 
 ### Removed
 - **The zip download.** Releases are `Nostos.exe` alone, plus the signed checksums. Unpacking a
-  zip was a step people got wrong, and the one file now does everything the folder did. The `nos`
-  command line is no longer in a release; build it from source with `scripts\publish.ps1`. A
+  zip was a step people got wrong, and the one file now does everything the folder did. A
   folder install from 0.5 cannot update itself to 0.6 and says so: download `Nostos.exe` once.
+- **The `nos` command line.** Everything it did is in the window; it is no longer built or shipped.
 
 ### Added
 - **A Storage view on the Apps page.** A bar per drive showing what fills it -- programs, Windows,
   your files, program data, other, free -- and a table of the largest programs, folders and files,
   where every folder can be opened to see what is in it, and the Recycle Bin can be emptied. See
   [docs/uninstaller.md](docs/uninstaller.md#the-storage-view).
-- **A Security page, and `nos security`.** Reads the antivirus, firewall, account control, drive
+- **A Security page.** Reads the antivirus, firewall, account control, drive
   encryption, Secure Boot, TPM, Memory Integrity, sign-in protection and remote access, and says
   what to do about anything that is off. Nostos never turns a protection off, and a test now
   holds the catalog to that. See [docs/security.md](docs/security.md).

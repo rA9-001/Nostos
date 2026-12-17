@@ -55,4 +55,4 @@ Needs a reboot: the SCM reads the threshold when it starts.
 
 ## Revert
 
-`nos revert memory.svchost-split-threshold`, then reboot.
+Click **Revert** on its row in the app (or undo it from the History tab), then reboot.

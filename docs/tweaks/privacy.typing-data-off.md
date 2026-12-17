@@ -37,5 +37,5 @@ Handwriting and touch-keyboard suggestions no longer learn your words. Typing on
 
 ## Revert
 
-`nos revert privacy.typing-data-off` puts back the values that were there before, or removes them where there were
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts back the values that were there before, or removes them where there were
 none, which returns the setting to Windows' default.

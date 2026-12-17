@@ -54,4 +54,4 @@ Needs a reboot - the value is read when the volume is mounted.
 
 ## Revert
 
-`nos revert storage.ntfs-last-access-off`, then reboot.
+Click **Revert** on its row in the app (or undo it from the History tab), then reboot.

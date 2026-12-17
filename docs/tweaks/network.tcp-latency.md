@@ -30,7 +30,7 @@ active adapter" sounds tidier and is worse: moving from Wi-Fi to Ethernet, or pl
 dock, would leave the new adapter untouched while the tweak still reported itself as applied.
 
 Partial application counts as **not** applied. If one adapter has the values and another does
-not, `nos status` reports it as off and tells you how many of how many are set.
+not, the app reports it as off and tells you how many of how many are set.
 
 ## Mechanism
 
@@ -83,5 +83,5 @@ pull request, and would move this to Measured.
 
 ## Revert
 
-`nos revert network.tcp-latency`, then reboot. Existing connections keep the behaviour they were
+Click **Revert** on its row in the app (or undo it from the History tab), then reboot. Existing connections keep the behaviour they were
 established with either way, which is also why applying it asks for a reboot.

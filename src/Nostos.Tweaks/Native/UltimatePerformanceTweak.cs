@@ -35,7 +35,7 @@ public sealed class UltimatePerformanceTweak : ITweak
             return Task.FromResult(Applicability.No(
                 "notapplicable.ultimatebattery",
                 "this machine has a battery, and Ultimate Performance is a straight battery-life " +
-                "regression. Pass allowOnBattery=true if you want it anyway."));
+                "regression."));
         }
 
         if (PowerSchemes.CopiesOf(PowerSchemes.UltimatePerformance).Count == 0

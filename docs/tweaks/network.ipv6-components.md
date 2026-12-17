@@ -64,5 +64,5 @@ Both failures are hard to attribute weeks later, which is the main reason this e
 
 ## Revert
 
-`nos revert network.ipv6-components`, then reboot. Revert removes the value if it was absent
+Click **Revert** on its row in the app (or undo it from the History tab), then reboot. Revert removes the value if it was absent
 before, which is not the same as writing `0`.

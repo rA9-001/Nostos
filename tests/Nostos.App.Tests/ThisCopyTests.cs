@@ -134,7 +134,7 @@ public sealed class ThisCopyTests
     public void The_kind_says_whether_it_is_one_file_or_a_folder_and_whether_it_is_portable()
     {
         var (folder, _, _) = Build(Folder(Running(App040)));
-        Assert.Equal("Folder install, with the nos command and the background service beside it", folder.CopyKindText);
+        Assert.Equal("Folder install, with the background service beside it", folder.CopyKindText);
 
         // A development build's output folder has no service beside it, and must not claim one.
         var (devFolder, _, _) = Build(Folder(Running(App040)) with { ServiceBeside = false });

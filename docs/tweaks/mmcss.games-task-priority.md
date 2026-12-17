@@ -25,8 +25,6 @@ On a machine where no thread registers under `Games`, this changes precisely not
 kept in the catalog because it is harmless and because people will otherwise apply it by hand
 with no record of the prior values — at least this way it is journaled and revertible.
 
-It is hidden from `nos list` unless you pass `--all`.
-
 ## Revert
 
-`nos revert mmcss.games-task-priority`.
+Click **Revert** on its row in the app, or undo it from the History tab.

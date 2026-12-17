@@ -143,9 +143,9 @@ executables outright — not just downloaded ones, and with no "Run anyway". It 
 machines with developer activity, so most tinkerers will not hit it, but some users will find
 the app simply does not launch.
 
-`nos doctor` reads
-`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\VerifiedAndReputablePolicyState` and reports
-the state, so this is a clear explanation instead of a mystery failure.
+Its state is in
+`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\VerifiedAndReputablePolicyState`; reading it
+turns a mystery failure into a clear explanation.
 
 ## Sources
 

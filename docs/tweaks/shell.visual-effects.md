@@ -45,5 +45,5 @@ machines with performance to spare.
 
 ## Revert
 
-`nos revert shell.visual-effects` restores all three previous values, including deleting any
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores all three previous values, including deleting any
 that did not exist before. **User-scoped**, so run it as the signed-in user.

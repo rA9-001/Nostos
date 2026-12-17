@@ -32,4 +32,4 @@ unaffected.
 
 ## Revert
 
-`nos revert gamedvr.policy-off`.
+Click **Revert** on its row in the app, or undo it from the History tab.

@@ -64,7 +64,7 @@ you pin driver versions on purpose; leave it alone if you do not.
 
 ## Revert
 
-`nos revert stability.driver-search-off`. The captured state distinguishes "the policy value was
+Click **Revert** on its row in the app, or undo it from the History tab. The captured state distinguishes "the policy value was
 absent" from "it was zero", and revert restores whichever it was.
 
 **A note on upgrading from 0.1.0.** This tweak wrote two values in 0.1.0 and writes five now.

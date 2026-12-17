@@ -51,5 +51,5 @@ None on a normal desktop, because there is no effect on a normal desktop.
 
 ## Revert
 
-`nos revert network.qos-reserved-bandwidth` restores the previous value, removing it if the
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value, removing it if the
 policy key never had one - which is the usual case. **Machine-scoped**, needs elevation.

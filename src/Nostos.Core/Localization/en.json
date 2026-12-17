@@ -527,8 +527,8 @@
   "tweaks.target": "TARGET PROCESS",
   "tweaks.target.pick": "Pick a running program…",
   "tweaks.target.refresh": "Refresh",
-  "tweaks.target.note": "This tweak acts on one running process and is undone when that process exits. Only programs with a window are listed; the command line takes any process with --pid.",
-  "tweaks.target.note.persistent": "This tweak records a priority for the game's executable, so every future launch starts that way. Pick a running copy of the game to name it; the command line can name one that is not running, with --set exe=game.exe.",
+  "tweaks.target.note": "This tweak acts on one running process and is undone when that process exits. Only programs with a window are listed.",
+  "tweaks.target.note.persistent": "This tweak records a priority for the game's executable, so every future launch starts that way. Pick a running copy of the game to name it.",
   "tweaks.na.name": "Not applicable",
   "tweaks.na.heading": "NOT APPLICABLE HERE",
   "tweaks.na.header": "Not applicable on this PC",
@@ -542,7 +542,7 @@
   "notapplicable.minbuild": "needs Windows build {0} or later (this machine is {1})",
   "notapplicable.proonly": "this is a Windows Update for Business policy, and Windows Home ignores it. Setting it here would look like it worked (this machine is {0}).",
   "notapplicable.battery": "this tweak trades battery life for performance and is disabled on battery-powered machines",
-  "notapplicable.ultimatebattery": "this machine has a battery, and Ultimate Performance is a straight battery-life regression. Pass allowOnBattery=true if you want it anyway.",
+  "notapplicable.ultimatebattery": "this machine has a battery, and Ultimate Performance is a straight battery-life regression.",
   "notapplicable.nopid": "no target process specified",
   "notapplicable.noexe": "no target executable specified: pick a running program, or pass exe=game.exe",
   "notapplicable.processgone": "process {0} is not running",
@@ -581,7 +581,7 @@
 
   // The three profiles this build ships. Keyed by profile name, and looked up with a fallback
   // to the text in the .json file itself, so a profile somebody wrote shows their own words.
-  // The name is not translated: it is the identifier the CLI and the file name use.
+  // The name is not translated: it is the identifier the file name uses.
 
   // ============================================================ settings
   "settings.title": "Settings",
@@ -827,7 +827,7 @@
   "about.version.dev": "Development build, commit {0}",
   "about.kind": "Kind",
   "about.kind.single": "Single file (Nostos.exe)",
-  "about.kind.folder": "Folder install, with the nos command and the background service beside it",
+  "about.kind.folder": "Folder install, with the background service beside it",
   "about.kind.folder.bare": "Folder install, without the background service beside it",
   "about.kind.portable": "{0}, portable: its settings and history are kept beside it",
   "about.location": "Running from",

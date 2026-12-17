@@ -71,7 +71,7 @@ The tweaks on this page sit in **three different categories**, on purpose:
 | `services.windows-insider` | Background Services |
 
 That spread is not an accident to be tidied up. A category in this program is **a claim about
-what a tweak does for the player** — `nos categories` prints what each one promises — and "which
+what a tweak does for the player**, and "which
 part of Windows it writes to" is not one of those claims. A driver getting swapped underneath you
 is a crash you have not had yet. A restart toast is an interruption. A background download
 competing for your uplink is a ping problem, and it is the same ping problem whether the
@@ -162,19 +162,13 @@ stop the parts that interrupt you.**
 Four of these are policies that **Windows Home ignores outright**: `update.pin-windows-version`,
 `update.delay-feature-updates`, `update.delay-monthly-updates` and `update.store-auto-download-off`. They are marked `proOnly` in
 the catalog and report themselves not applicable on Home rather than writing a value that would
-sit in the registry doing nothing. `nos doctor` prints the edition.
+sit in the registry doing nothing.
 
 See [update.pin-windows-version](tweaks/update.pin-windows-version.md) for why that matters more
 than it sounds: those policies are the one class of registry value where every observable sign
 says the change worked and nothing happened.
 
-## On the command line
+## Ordinary tweaks
 
-The tab is a view, not a mechanism. Everything on it is an ordinary tweak:
-
-```
-nos list --category interruptions
-nos show update.active-hours
-nos apply update.active-hours
-nos revert update.pin-windows-version
-```
+The tab is a view, not a mechanism. Everything on it is an ordinary tweak, also listed in the
+Tweaks tab, applied and reverted the same way and recorded in History.

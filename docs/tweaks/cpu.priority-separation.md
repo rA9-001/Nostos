@@ -55,4 +55,4 @@ machine playing a game.
 
 ## Revert
 
-`nos revert cpu.priority-separation`.
+Click **Revert** on its row in the app, or undo it from the History tab.

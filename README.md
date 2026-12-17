@@ -44,7 +44,7 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 
 - **Every change is captured before it is made.** The prior value goes to an append-only
   journal on disk *before* the machine is touched, so a crash, a bluescreen or a power cut
-  still leaves `nos revert --all` able to undo every tweak. What cannot be undone -- an
+  still leaves **Revert everything** able to undo every tweak. What cannot be undone -- an
   installed update, a deleted cache -- says so before you do it.
 - **Every tweak carries an honest evidence rating** — `Measured` or `Plausible` — and every one
   is listed, always. Several are documented as probably doing nothing on your machine, because
@@ -72,20 +72,20 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 
 ## Status
 
-Early, but usable end to end. The engine, journal, safety machinery, CLI, a catalog of 111
+Early, but usable end to end. The engine, journal, safety machinery, a catalog of 111
 tweaks, the LocalSystem service and the desktop app are all done and tested. 1,678 tests, no
 manual steps in CI.
 
 ## Building
 
-Requires the .NET SDK. Full instructions, the CLI reference and the tweak-authoring guide are
+Requires the .NET SDK. Full instructions and the tweak-authoring guide are
 in [docs/internals.md](docs/internals.md).
 
 ## Docs
 
 | | |
 | --- | --- |
-| [internals.md](docs/internals.md) | Install detail, CLI, how a tweak works, layout, roadmap |
+| [internals.md](docs/internals.md) | Install detail, how a tweak works, layout, roadmap |
 | [architecture.md](docs/architecture.md) | Engine, journal, service, drift reconciliation |
 | [games.md](docs/games.md) | The Games tab: finding games, picking the program, the settings it changes |
 | [security.md](docs/security.md) | The Security page: what it reads, how it judges, and the hardening tweaks |

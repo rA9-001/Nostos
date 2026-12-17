@@ -28,10 +28,6 @@
     Costs one UAC prompt per run. Leave it off unless the thing you are testing is machine
     scope.
 
-.PARAMETER Cli
-    Run the CLI instead of the window, passing everything after it through to nos. Faster than
-    the GUI for checking whether a catalog entry reads correctly.
-
 .PARAMETER Configuration
     Debug by default. Release builds take longer and are not what you want mid-change.
 
@@ -40,18 +36,13 @@
 
 .EXAMPLE
     .\scripts\dev.ps1 -Elevated
-
-.EXAMPLE
-    .\scripts\dev.ps1 -Cli status services.print-spooler
 #>
 # PositionalBinding is off on purpose. With it on, -Configuration is implicitly positional, so
-# `dev.ps1 -Cli list --category ping` binds "list" to it and builds a configuration called
-# "list" while the CLI gets no command at all and prints its help. Everything unnamed has to
-# fall through to $Arguments.
+# an argument meant for the app would be taken as a build configuration. Everything unnamed has
+# to fall through to $Arguments.
 [CmdletBinding(PositionalBinding = $false)]
 param(
     [switch] $Elevated,
-    [switch] $Cli,
     [string] $Configuration = 'Debug',
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]] $Arguments = @()
@@ -61,17 +52,10 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
-    $project = if ($Cli) { 'src\Nostos.Cli' } else { 'src\Nostos.App' }
+    $project = 'src\Nostos.App'
 
     dotnet build $project -c $Configuration --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "build failed with $LASTEXITCODE" }
-
-    # The CLI has no service of its own to be confused by, so it is run directly and its
-    # arguments are passed straight through.
-    if ($Cli) {
-        dotnet run --project $project -c $Configuration --no-build -- @Arguments
-        exit $LASTEXITCODE
-    }
 
     # Locate the built executable rather than going through `dotnet run`, because a run host
     # sitting between the shell and the app swallows the exit code and complicates elevation.

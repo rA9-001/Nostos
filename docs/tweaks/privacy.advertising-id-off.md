@@ -43,5 +43,5 @@ rather than sitting alongside it.
 
 ## Revert
 
-`nos revert privacy.advertising-id-off` removes the value, which returns control of the setting
+Reverting it (the **Revert** button on its row in the app, or the History tab) removes the value, which returns control of the setting
 to the per-user toggle.

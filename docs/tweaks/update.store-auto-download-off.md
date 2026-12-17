@@ -57,7 +57,7 @@ registry doing nothing.
 
 ## Revert
 
-`nos revert update.store-auto-download-off` removes the value and the Store resumes its normal
+Reverting it (the **Revert** button on its row in the app, or the History tab) removes the value and the Store resumes its normal
 schedule.
 
 Verified on a machine that had never had the key: apply created

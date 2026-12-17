@@ -88,7 +88,7 @@ Three consequences worth knowing when you add one:
 - **Every category must contain at least one tweak**, and every group must be non-empty. If you
   are the last one out of a category, that is a conversation to have in the pull request, not
   something to leave as an empty filter.
-- **The app and the CLI both list Performance & Gaming, then Security, then Windows** and print a band between them, so a
+- **The app lists Performance & Gaming, then Security, then Windows** and draws a band between them, so a
   misfiled tweak is visible rather than buried.
 
 If a tweak genuinely helps two categories, pick the one you can defend with a mechanism and say
@@ -140,10 +140,10 @@ Rules, all enforced by `CatalogIntegrityTests`:
 
 Say what an option **costs**, not just what it sets. If an option is a bad idea but people set
 it anyway, offer it and say so plainly — doing it here means the prior value is captured and
-`nos revert` works, which is better than them editing the registry by hand. See the `none`
+**Revert** works, which is better than them editing the registry by hand. See the `none`
 option on `mmcss.system-responsiveness` for the tone.
 
-Document the options in the tweak's docs page as a table, and check `nos show <id>` reads well.
+Document the options in the tweak's docs page as a table, and check the options read well in the app's detail pane.
 
 For a native (C#) tweak, declare the same thing as `TweakChoice` objects in `Metadata.Choices`
 and read the selection with `context.GetString("<choice id>")`. `GameProcessTuningTweak` is the
@@ -159,7 +159,7 @@ This is the part of the project that matters most. Be honest, and be conservativ
 | `Plausible` | Documented mechanism, plausible effect, **no data yet**. Most good tweaks start here. |
 There used to be a third rating, `Folklore`, for changes that are widely repeated with no
 demonstrated effect. It was removed: it had become a label the UI repeated on half the catalog
-without telling anyone what to do about it, and the `nos list` filter built on it hid entries
+without telling anyone what to do about it, and the list filter built on it hid entries
 from the exact people who had come looking for them.
 
 **The argument it carried has not been dropped — it moved to where it is read.** `gpu.tdr-delay`
@@ -300,8 +300,8 @@ seconds because it is a plain folder build, not the ahead-of-time one.
 
 Do not test a catalog change by running `dotnet run --project src/Nostos.App` on a
 machine that has the service installed — see the next section for why it will lie to you.
-`scripts\dev.ps1` runs the same thing directly out of `bin\` and can drive the CLI
-(`-Cli list --all`), which is quicker when you only need to see whether an entry reads.
+`scripts\dev.ps1` runs the same thing directly out of `bin\`, which is quicker when you only
+need to see whether an entry reads.
 
 ## Testing the service path
 
@@ -353,15 +353,12 @@ apply throws mid-mutation, revert throws too, a torn journal line, drift after W
 
 ## Testing tweaks on a real machine
 
-Use a VM with a checkpoint, or at minimum:
+Use a VM with a checkpoint, or at minimum, in the app:
 
-```
-nos apply <id> --dry-run     # see what would change
-nos apply <id>
-nos status <id>              # confirm it reads back
-nos revert <id>
-nos status <id>              # confirm the machine is genuinely back
-```
+1. Apply the tweak from the Tweaks tab.
+2. Check its row reads back as applied.
+3. Click **Revert** on the row.
+4. Check the row reads back as not applied - that the machine is genuinely back.
 
 The last step is the one people skip. A tweak whose revert does not restore the original state
 is a bug in the same class as a tweak that bluescreens.

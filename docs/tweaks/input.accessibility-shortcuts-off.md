@@ -64,6 +64,6 @@ screen.
 
 ## Revert
 
-`nos revert input.accessibility-shortcuts-off` restores the three exact strings that were there
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the three exact strings that were there
 before, which matters because these are `REG_SZ` and not numbers - a machine that had already
 been altered gets its own value back, not the Windows default.

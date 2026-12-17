@@ -34,5 +34,5 @@ apps, files, settings - is completely unaffected.
 
 ## Revert
 
-`nos revert shell.search-highlights-off` restores the previous value, or removes it if it was
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value, or removes it if it was
 never set. **User-scoped.**

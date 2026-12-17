@@ -70,17 +70,6 @@ These are the signed-in user's own settings, so the window makes the change itse
 background service, running as SYSTEM, would write into its own registry hive instead, so it
 refuses these and leaves them out when it reverts everything; the window reverts them.
 
-## From the command line
-
-```
-nos games                                         # every game, its program, what is set, and the ids
-nos apply "game:gpu:C:\...\game.exe" --set value=2
-nos revert "game:gpu:C:\...\game.exe"
-```
-
-Values: `gpu` 1 or 2, `windowed` 1 or 0, `fullscreen` 1 (fullscreen optimizations off); any of
-them `default` to let Windows decide.
-
 ## What it does not do
 
 - **Microsoft Store and Xbox games.** Their programs live under `WindowsApps`, where the

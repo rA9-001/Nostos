@@ -71,10 +71,12 @@ which is why they are not reported as leftovers.
 
 ## Doing it by hand
 
-If the app will not start:
+If the app will not start, put the settings back first if you can: start `Nostos.exe` as
+administrator (right-click, **Run as administrator**; in safe mode if need be) and use **Revert
+everything**. Nothing else undoes the tweaks; failing that, `%ProgramData%\Nostos\journal.jsonl`
+records every prior value, so copy it somewhere before the next step deletes it. Then:
 
 ```powershell
-nos revert --all                     # put the settings back first
 Nostos.Service.exe remove            # elevated: service and %ProgramData%\Nostos
 ```
 

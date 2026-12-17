@@ -32,4 +32,4 @@ Old smart card drivers and sign-in add-ons that are not signed by Microsoft stop
 
 ## Revert
 
-`nos revert security.lsa-protection` puts back what was there before, including "not set".
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts back what was there before, including "not set".

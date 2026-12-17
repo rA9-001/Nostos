@@ -48,9 +48,10 @@ Hardware-accelerated video playback may use marginally more power.
 
 Needs a reboot: DWM reads this at start. Because it needs a reboot, a System Restore point is
 taken before it is applied. Nothing reverts it for you — if the desktop comes back wrong, boot
-into safe mode and run `nos revert gpu.mpo-off`, or roll back to that restore point.
+into safe mode, start Nostos.exe as administrator (right-click, **Run as administrator**) and
+revert it from the History tab, or roll back to that restore point.
 
 ## Revert
 
-`nos revert gpu.mpo-off`, then reboot. Revert deletes the value if it did not exist before,
+Click **Revert** on its row in the app (or undo it from the History tab), then reboot. Revert deletes the value if it did not exist before,
 which is the usual case.

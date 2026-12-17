@@ -59,5 +59,5 @@ You lose the widgets board. If you use it for the weather, do not do this.
 
 ## Revert
 
-`nos revert shell.widgets-off` restores the previous value, or removes it if it was never set.
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value, or removes it if it was never set.
 **User-scoped.** Explorer picks the change up within a few seconds.

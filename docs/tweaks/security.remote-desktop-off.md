@@ -31,4 +31,4 @@ front of it. It is not part of the Security profile for that reason.
 
 ## Revert
 
-`nos revert security.remote-desktop-off` puts back what was there before, including "not set".
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts back what was there before, including "not set".

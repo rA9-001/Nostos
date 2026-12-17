@@ -41,7 +41,7 @@ cannot, and pairing fails with no useful message.
 
 ## What "Manual" and "Disabled" actually mean
 
-`--set start=<option>`, or the radio buttons in the app.
+The radio buttons in the app.
 
 | Option | Start type | What it means |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ deciding you would rather it did not.
 
 ## What revert does
 
-`nos revert <id>` restores the **exact** start type captured before the change, including the
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the **exact** start type captured before the change, including the
 difference between `Automatic` and `Automatic (Delayed Start)` - two settings the SCM reports
 identically and that a "restore defaults" would collapse into one.
 

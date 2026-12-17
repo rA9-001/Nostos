@@ -35,4 +35,4 @@ the file's hash and address to Microsoft to check it, as it does by default.
 
 ## Revert
 
-`nos revert security.smartscreen-on` puts back what was there before, including "not set".
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts back what was there before, including "not set".

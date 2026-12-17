@@ -13,7 +13,7 @@ Same switch as Settings → Gaming → Game Mode.
 
 ## Options
 
-`--set state=<option>`, or the radio buttons in the app's detail pane.
+The radio buttons in the app's detail pane.
 
 | Option | Value | What it means |
 | --- | --- | --- |
@@ -57,12 +57,12 @@ Plausible in either direction.
 ## Trade-off
 
 Very little. A small number of titles have historically behaved worse with Game Mode on; if you
-are chasing a stutter and have ruled out everything else, `--set state=off` is a cheap thing to
+are chasing a stutter and have ruled out everything else, setting it to off is a cheap thing to
 test. Do not turn it off speculatively.
 
 ## Revert
 
-`nos revert shell.game-mode` restores whatever the value was before, including deleting it if it
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores whatever the value was before, including deleting it if it
 did not exist.
 
 **User-scoped**, so run it as the signed-in user rather than through the LocalSystem service.

@@ -31,7 +31,7 @@ removes exactly that many milliseconds. A stopwatch settles it.
 
 ## Options
 
-`--set delay=<option>`, or the radio buttons in the app.
+The radio buttons in the app.
 
 | Option | Value | What it means |
 | --- | --- | --- |
@@ -46,6 +46,6 @@ reads as noisy, `short` is the setting you want.
 
 ## Revert
 
-`nos revert shell.menu-show-delay` puts the previous string back, including removing the value
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts the previous string back, including removing the value
 entirely if it was never set. **User-scoped.** It applies to new menus straight away; an
 application that cached the value at start-up needs restarting.

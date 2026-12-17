@@ -23,7 +23,7 @@ that it is hard to notice either way.
 
 ## Options
 
-`--set mode=<option>`, or the radio buttons in the app.
+The radio buttons in the app.
 
 | Option | Value | What it means |
 | --- | --- | --- |
@@ -61,5 +61,5 @@ trade-off, because nothing has changed.
 
 ## Revert
 
-`nos revert memory.prefetch-tuning` restores the previous value and takes effect at the next
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value and takes effect at the next
 boot. **Machine-scoped**, needs elevation.

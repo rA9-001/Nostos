@@ -42,6 +42,6 @@ Nothing stops working. You stop being shown app suggestions and product tips.
 
 ## Revert
 
-`nos revert shell.suggestions-off` restores all six previous values, including deleting the ones
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores all six previous values, including deleting the ones
 that did not exist. **User-scoped**, because this is a per-account preference: applying it does
 not affect anybody else who signs in to the same PC.

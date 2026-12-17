@@ -52,5 +52,5 @@ Machine-scoped policy: it applies to every account on the PC.
 
 ## Revert
 
-`nos revert privacy.activity-history-off` removes all three values, since absent is what was
+Reverting it (the **Revert** button on its row in the app, or the History tab) removes all three values, since absent is what was
 captured.

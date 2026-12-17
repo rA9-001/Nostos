@@ -38,4 +38,4 @@ None known. It is Windows' default.
 
 ## Revert
 
-`nos revert network.congestion-cubic`, or undo it from History.
+Click **Revert** on its row in the app, or undo it from the History tab.

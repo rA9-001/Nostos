@@ -13,7 +13,7 @@ Default is `2` seconds. **You choose the value.**
 
 ## Options
 
-`--set delay=<option>`, or the radio buttons in the app's detail pane.
+The radio buttons in the app's detail pane.
 
 | Option | Value | What it means |
 | --- | --- | --- |
@@ -39,8 +39,8 @@ exceed the timeout. For gaming, a machine that hits TDR at all has a real proble
 overclock, failing card, driver bug — and extending the timeout hides the symptom.
 
 It is in the catalog because people apply it anyway, and journaled-and-revertible is better
-than a hand-edited registry with no record. It is hidden unless you pass `--all`.
+than a hand-edited registry with no record. The app lists it below the safer tweaks in its category.
 
 ## Revert
 
-`nos revert gpu.tdr-delay`, then reboot.
+Click **Revert** on its row in the app (or undo it from the History tab), then reboot.

@@ -51,4 +51,4 @@ use of them.
 
 ## Revert
 
-`nos revert power.fast-startup-off`.
+Click **Revert** on its row in the app, or undo it from the History tab.

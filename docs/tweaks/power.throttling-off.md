@@ -54,5 +54,5 @@ is a few watts and some fan noise.
 
 ## Revert
 
-`nos revert power.throttling-off`. Takes effect for processes started after the change; already
+Click **Revert** on its row in the app, or undo it from the History tab. Takes effect for processes started after the change; already
 running processes keep whatever throttling state they had.

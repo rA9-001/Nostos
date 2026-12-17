@@ -57,7 +57,7 @@ They are complementary rather than alternatives, and nothing here conflicts.
 
 ## Revert
 
-`nos revert update.active-hours` restores the previous three values, including
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous three values, including
 `SmartActiveHoursState`, so Windows goes back to guessing. If they were never set - the usual
 case for `SmartActiveHoursState` only, since Windows writes the two hours itself - revert
 removes them.

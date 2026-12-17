@@ -70,6 +70,6 @@ trades a little of that throughput away.
 
 ## Revert
 
-`nos revert network.interrupt-moderation-off` restores the exact prior string on every adapter it
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the exact prior string on every adapter it
 changed, including deleting nothing -- absent keywords were never written, so there is
 nothing to clean up. Takes effect at the next boot, like the apply.

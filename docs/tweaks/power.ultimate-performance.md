@@ -27,8 +27,7 @@ lightly-threaded workloads is well established.
 ## Trade-off, and why laptops are refused
 
 Idle power draw goes up substantially. On a battery-powered machine this is a straight
-regression, so `CheckApplicability` refuses to run it when a battery is present. Override with
-`--set allowOnBattery=true` if you know what you are doing.
+regression, so `CheckApplicability` refuses to run it when a battery is present.
 
 ## What revert does
 
@@ -41,4 +40,4 @@ so, rather than leaving the machine on Ultimate Performance.
 
 ## Revert
 
-`nos revert power.ultimate-performance`.
+Click **Revert** on its row in the app, or undo it from the History tab.

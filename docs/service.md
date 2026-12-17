@@ -1,8 +1,8 @@
 # The service
 
 `Nostos.Service.exe` is the privileged half. It exists for one reason: **applying a
-tweak mid-session must not raise a UAC prompt.** Elevate once at install; after that the CLI
-and the UI are ordinary unprivileged clients.
+tweak mid-session must not raise a UAC prompt.** Elevate once at install; after that the app
+is an ordinary unprivileged client.
 
 ## Install
 
@@ -23,12 +23,7 @@ next launch replace it the way the first one installed it, with the one prompt. 
 deletes that folder too.
 The folder download keeps the service beside the app, as below.
 
-```
-nos service install     # install and start, raises the UAC prompt for you
-nos service status
-```
-
-Or directly, from an elevated prompt:
+To install it by hand, from an elevated prompt:
 
 ```
 Nostos.Service.exe setup
@@ -69,16 +64,10 @@ through the ordinary path. It takes no arguments deliberately; see
 
 ## Using it
 
-Add `--service` to any command to route it through the daemon instead of the local engine:
-
-```
-nos apply graphics.hags --service      # machine scope, from an ordinary shell, no prompt
-nos status --service
-nos revert --all --service
-```
-
-Without `--service`, the CLI drives the engine directly and machine-scope tweaks need an
-elevated shell. Both paths write the same journal, so they interoperate.
+The app uses it whenever it can reach it, so machine-scope tweaks apply from an ordinary,
+unelevated window with no prompt. Without the service (portable mode, or the prompt declined)
+the app drives the engine directly and machine-scope tweaks need an elevated launch. Both paths
+write the same journal, so they interoperate.
 
 ## What it does in the background
 
@@ -150,11 +139,11 @@ That is a contained change to `Core`, not a redesign.
 **User-scoped tweaks are refused over IPC.** A LocalSystem service writing to `HKCU` writes to
 SYSTEM's own hive: the change would appear to succeed, verify would even pass, and the user's
 setting would be untouched. The daemon detects that it is running as SYSTEM and refuses these
-with an explanation rather than misapplying them. Run them from the CLI as the signed-in user.
+with an explanation rather than misapplying them. The app applies them itself, as the signed-in user.
 
 Reads have the same problem and are more dangerous, because they do not fail: asking the
 service about a user-scoped tweak returns SYSTEM's answer, which is usually "not set". The
-desktop app and the CLI both avoid this by doing user-scoped work in their own process, where
+desktop app avoids this by doing user-scoped work in their own process, where
 the correct hive is already loaded — see `SplitBackend` in the app.
 
 The real fix is impersonating the console session — `WTSQueryUserToken` on the active session,
@@ -164,9 +153,9 @@ then `ImpersonateLoggedOnUser` around the read and the write. Not implemented ye
 
 | Symptom | Cause |
 | --- | --- |
-| `nos --service` says the service is not running | Not installed, or stopped. `nos service status`. |
+| The app says the service is not running | Not installed, or stopped. Check `services.msc`, or use **Enable** or **Repair** in the app's banner. |
 | "refused this account" | The caller's SID is not in `allowedSids`. Reinstall from that account, or add the SID. |
-| Protocol mismatch | The CLI and the installed service are different builds. Reinstall the service. |
+| Protocol mismatch | The app and the installed service are different builds. Reinstall the service. |
 | Service was running, then stopped after a reboot | Its registered path no longer exists. Re-run `setup` from the current folder. |
 | Publish or build fails with a file lock | The service is running from the folder being written. Stop it first. |
 | Games are not detected automatically | By design; there is no process watcher. Apply a profile before you launch. |

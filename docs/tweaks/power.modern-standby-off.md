@@ -54,5 +54,5 @@ Needs a reboot to take effect, and another to undo.
 
 ## Revert
 
-`nos revert power.modern-standby-off`, then reboot. Revert removes the value rather than writing
+Click **Revert** on its row in the app (or undo it from the History tab), then reboot. Revert removes the value rather than writing
 a `1`, because "absent" and "1" are not the same thing to the power manager.

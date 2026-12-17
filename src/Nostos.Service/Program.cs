@@ -58,7 +58,7 @@ switch (command)
             Console.WriteLine($"Uninstalled '{ServiceInstaller.ServiceName}'.");
             Console.WriteLine();
             Console.WriteLine("Tweaks already applied to this machine were NOT reverted -- removing the");
-            Console.WriteLine("service is not the same as undoing its changes. Run `nos revert --all`");
+            Console.WriteLine("service is not the same as undoing its changes. Use Revert everything in Nostos");
             Console.WriteLine("first if that is what you wanted; the journal is still on disk either way.");
             return 0;
         });

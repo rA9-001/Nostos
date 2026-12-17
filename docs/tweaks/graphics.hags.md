@@ -43,14 +43,15 @@ no picture, it stays that way until you act.
 
 In order of preference:
 
-1. Boot into **safe mode** and run `nos revert graphics.hags`, then reboot. Safe mode uses the
-   basic display driver, so you will have a picture.
+1. Boot into **safe mode**, start Nostos.exe as administrator (right-click, **Run as
+   administrator**), revert it from the History tab, then reboot. Safe mode uses the basic
+   display driver, so you will have a picture.
 2. If you cannot get that far, use the restore point taken before the change. Windows Recovery
    Environment appears on its own after two failed boots, or hold Shift while clicking Restart.
-3. `nos revert --all` from safe mode is the blunt version, and undoes everything this program
+3. **Revert everything** from the same safe-mode session is the blunt version, and undoes everything this program
    has ever applied. It always works, because the prior values were journaled before the change
    was made.
 
 ## Revert
 
-`nos revert graphics.hags`, then reboot.
+Click **Revert** on its row in the app (or undo it from the History tab), then reboot.

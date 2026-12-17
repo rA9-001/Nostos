@@ -56,9 +56,9 @@ the game better; the setting is per-user and instant, so try it.
 
 ## Revert
 
-`nos revert input.mouse-acceleration-off` restores all three prior values, including deleting
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores all three prior values, including deleting
 any it created.
 
 This is a **user-scoped** tweak. The LocalSystem service refuses it, because writing `HKCU` as
-SYSTEM would write to SYSTEM's own hive and leave your setting untouched. Run it from the CLI
-or the app as the signed-in user.
+SYSTEM would write to SYSTEM's own hive and leave your setting untouched. Apply it from the app
+as the signed-in user.

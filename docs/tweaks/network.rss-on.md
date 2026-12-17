@@ -33,4 +33,4 @@ None. On is Windows' default. A network card that does not support RSS ignores t
 
 ## Revert
 
-`nos revert network.rss-on`, or undo it from History.
+Click **Revert** on its row in the app, or undo it from the History tab.

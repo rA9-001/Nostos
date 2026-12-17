@@ -48,7 +48,7 @@ most often recommended.
 
 ## Revert
 
-`nos revert memory.paging-executive` restores the previous value, deleting it if it was not
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value, deleting it if it was not
 there. **Takes effect at the next boot**, like the apply.
 
 **Machine-scoped**, needs elevation. Because it needs a reboot, a System Restore point is taken

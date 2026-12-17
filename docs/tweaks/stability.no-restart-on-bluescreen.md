@@ -52,6 +52,6 @@ about the version of the information you can read without them.
 
 ## Revert
 
-`nos revert stability.no-restart-on-bluescreen` restores the previous value, deleting it if it
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value, deleting it if it
 was never set. Takes effect immediately - no reboot needed, since the value is read at crash
 time. **Machine-scoped**, needs elevation.

@@ -40,7 +40,7 @@ once a week. The tweak moves the decision to you; it does not remove it.
 
 ## Revert
 
-`nos revert update.no-auto-restart` restores the previous value, and removes it entirely if the
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value, and removes it entirely if the
 policy was never set - which is the usual case, so the usual revert leaves no trace in the
 policy key at all.
 

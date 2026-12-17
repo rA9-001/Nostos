@@ -40,4 +40,4 @@ None. `normal` is Windows' default.
 
 ## Revert
 
-`nos revert network.tcp-autotuning-normal`, or undo it from History.
+Click **Revert** on its row in the app, or undo it from the History tab.

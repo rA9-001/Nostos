@@ -356,7 +356,7 @@ Every removal is recorded, with what the sweep did:
 ```
 
 **Committed with no preceding intent**, exactly like a startup switch and for the same reason:
-the outstanding set `nos revert --all` works from is built out of intents carrying a snapshot, so
+the outstanding set **Revert everything** works from is built out of intents carrying a snapshot, so
 a committed-only line is visible in the history and is never something revert goes looking for.
 Reverting an unrelated tweak must not try to reinstall Discord.
 

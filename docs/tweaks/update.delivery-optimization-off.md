@@ -27,7 +27,7 @@ can see.
 
 ## Options
 
-`--set mode=<option>`, or the radio buttons in the app.
+The radio buttons in the app.
 
 | Option | `DODownloadMode` | What it means |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ neighbour. That is a cost paid once per update against a benefit paid every even
 
 ## Revert
 
-`nos revert update.delivery-optimization-off` restores the previous value, removing it if the
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value, removing it if the
 policy was never set. **Machine-scoped**, needs elevation.
 
 Related: [`services.delivery-optimization`](services.delivery-optimization.md) stops the service

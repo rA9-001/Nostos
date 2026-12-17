@@ -91,21 +91,6 @@ lists running programs, and the tweak takes the executable's name from the one y
 you point it at the game once, while it happens to be running, and every launch after that
 starts at the priority you picked.
 
-### On the command line
-
-`--set exe=` names an executable directly, which is the case the picker cannot cover: a game
-that is not running yet.
-
-```
-nos apply process.persistent-priority --set exe=cs2.exe
-nos apply process.persistent-priority --set exe=cs2.exe --set priority=High
-nos apply process.persistent-priority --process cs2
-nos revert process.persistent-priority
-```
-
-`--process` resolves a running process to its image name, exactly as the picker does. A full path
-is accepted and reduced to its file name, since that is all the loader matches on.
-
 ## Evidence
 
 **Plausible.** The mechanism is documented and the effect is the same one `process.game-tuning`

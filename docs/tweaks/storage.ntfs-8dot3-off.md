@@ -50,5 +50,5 @@ Needs a reboot.
 
 ## Revert
 
-`nos revert storage.ntfs-8dot3-off`, then reboot. Short names created while it was on stay
+Click **Revert** on its row in the app (or undo it from the History tab), then reboot. Short names created while it was on stay
 created; there is nothing to undo about them.

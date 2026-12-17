@@ -55,7 +55,7 @@ game starting. A background LocalSystem process that watches your programs is ha
 from something malicious, and the feature is not worth that.
 
 **Every change is captured before it is made.** The prior value is journaled to disk before the
-machine is touched, so a crash mid-apply still leaves `nos revert --all` able to undo it.
+machine is touched, so a crash mid-apply still leaves **Revert everything** able to undo it.
 
 **Nothing is undone automatically.** There is no timer that reverts changes on its own. What the
 program applies stays applied until a person reverts it.

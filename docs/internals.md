@@ -36,7 +36,7 @@ If you decline the prompt, it carries on in direct mode and never asks again; an
 button in the banner is there whenever you change your mind. Nothing else is required, and
 there is nothing to configure before it works.
 
-The setup looks like nothing happened, which is the point. To check, run `nos service status`.
+The setup looks like nothing happened, which is the point. To check, open `services.msc` and look for **Nostos**.
 
 Everything the app writes outside its own folder lives in one place,
 `%ProgramData%\Nostos`.
@@ -94,12 +94,7 @@ into it, with no prompt. That can be switched off in **Settings** (the gear, top
 banner offers the release and one click installs it. Settings also decides whether to check at
 all, and whether every launch, once a day or once a week. There is also a **Check now** button, which is the one
 place a failed check is reported rather than ignored — everywhere else, being offline is not
-news. From the CLI:
-
-```
-nos update              # check only
-nos update --install    # download, verify and install
-```
+news.
 
 **Every update is verified before it is installed.** Each release publishes a `SHA256SUMS.txt`
 and an ECDSA P-256 signature over it, and the public key is compiled into the application. The
@@ -144,11 +139,10 @@ anything is wrong. That applies to `dotnet run --project src/Nostos.App` too. Po
 mode ignores the service, and keeps the journal in `dev\data` instead of mixing test applies
 into the real record.
 
-`scripts\dev.ps1` does the same thing straight from `bin\` without publishing, and can run the
-CLI:
+`scripts\dev.ps1` does the same thing straight from `bin\` without publishing:
 
 ```
-.\scripts\dev.ps1 -Cli list --all               # check the catalog without opening the window
+.\scripts\dev.ps1                               # run the app
 .\scripts\dev.ps1 -Elevated                     # machine-scope tweaks can actually apply
 ```
 
@@ -169,7 +163,7 @@ elevated and is only ever started by the script itself. It runs this repository'
 script with your administrator rights, so only register it on a machine where nobody else edits
 the repository. Without it, every run asks for administrator rights instead.
 
-To produce a distributable folder with all three executables together:
+To produce a distributable folder with all the executables together:
 
 ```
 .\scripts\publish.ps1 -Zip                       # dist\ + dist.zip, about 128 MB / 51 MB
@@ -184,7 +178,7 @@ To produce a distributable folder with all three executables together:
 If PowerShell refuses to run the script, Windows is at its default execution policy:
 `powershell -ExecutionPolicy Bypass -File .\scripts\publish.ps1 -Zip`.
 
-All three executables share one set of runtime assemblies, so publishing them into a single
+All the executables share one set of runtime assemblies, so publishing them into a single
 folder costs barely more than publishing one. The script refuses to publish over an installed
 service that is currently running from the output folder, which would otherwise fail halfway
 and leave a mixed-version folder behind.
@@ -193,43 +187,6 @@ Self-contained is the default because a runtime download is a second thing for t
 install and a second thing to get wrong. The script publishes with `-r win-x64`; without a
 runtime identifier, publish pulls in Avalonia's native assets for every platform and the output
 balloons past half a gigabyte.
-
-### The CLI
-
-`nos.exe` does everything the window does, and a few things it does not.
-
-```
-nos list                        # the catalog, grouped by what it improves
-nos categories                  # the categories, by group, and what each one claims
-nos list --category ping        # only the tweaks that claim to help your ping
-nos list --all                  # everything, including the stuff that probably does nothing
-nos status                      # what is set on this machine right now
-nos apply mmcss.system-responsiveness --dry-run
-nos revert --all                # undo everything this tool has ever done here
-nos journal                     # the full change log
-nos doctor                      # environment report, for bug reports
-nos check                       # what this PC does that costs more than any tweak
-nos security                    # how well this PC is protected
-nos games                       # installed games, their program, their per-game settings
-```
-
-Tweaks that offer a choice:
-
-```
-nos show mmcss.system-responsiveness              # the options, and what each one costs
-nos apply mmcss.system-responsiveness --set reserve=balanced
-nos apply gpu.tdr-delay --set delay=windows-default
-```
-
-Against a running process, when you want it:
-
-```
-nos apply process.game-tuning --process cs2 --set priority=high --set qos=high
-nos revert process.game-tuning --process cs2
-```
-
-Add `--service` to route a command through the service, which avoids needing an elevated shell
-for machine-scope tweaks. See [docs/service.md](docs/service.md).
 
 ## How a tweak works
 
@@ -305,7 +262,7 @@ a filing cabinet. It says what the tweak does *for the
 player*, not which part of Windows it writes to, which is why two HKCU values can end up in
 different categories and a registry key and a power scheme can end up in the same one. An
 unrecognised category fails the build, and a docs page that never mentions its own category
-fails CI. `nos categories` prints what each one promises.
+fails CI.
 
 A Windows service is an entry in
 [`services.json`](src/Nostos.Tweaks/Catalog/services.json), and a per-adapter network setting
@@ -340,7 +297,6 @@ src/Nostos.Win32/    Registry, power schemes, process control, P/Invoke, NVIDIA 
                      the System check's reads (SMBIOS, display modes, PCIe link, drives).
 src/Nostos.Tweaks/   The catalog: three JSON files, plus the four tweaks that need code.
 src/Nostos.Service/  LocalSystem service: ACL'd pipe, reconciler.
-src/Nostos.Cli/      `nos`.
 src/Nostos.App/      Avalonia desktop app. Bootstraps itself on launch; talks to the service or the engine.
 tools/                        Maintainer tooling. Release signing. Never shipped.
 tests/                        1,678 tests, including catalog integrity rules enforced in CI.
@@ -360,15 +316,13 @@ change your machine is short enough to read in full.
 - [x] Tweak engine with capture/apply/revert/verify and a crash-safe journal
 - [x] System Restore integration before risky changes
 - [x] Declarative registry catalog + native tweaks
-- [x] CLI
 - [x] `Nostos.Service` — LocalSystem service, SID-ACL'd named-pipe API, drift
       reconciliation
 - [x] Desktop app (Avalonia), talking to the service so there is exactly one UAC prompt per install
 - [x] Single-file portable build, compiled ahead of time
-- [x] Latency benchmark with a bootstrap comparison (`nos bench`)
 - [x] Signed releases and an in-app updater that verifies them
 - [ ] Frametime capture via ETW, without injecting into anything — see docs/architecture.md
-- [x] Per-tweak options with an explanation of each choice, in the app and the CLI
+- [x] Per-tweak options with an explanation of each choice, in the app
 - [ ] Impersonate the console session so the service can apply user-scoped (HKCU) tweaks
 - [ ] Instance-keyed journal entries, so one tweak can be outstanding more than once
 - [ ] A target-process picker in the app, for process-scoped tweaks

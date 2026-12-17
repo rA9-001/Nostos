@@ -7,8 +7,6 @@ tweaks** on the Tweaks page that closes things most people never use.
 account control or processor mitigations to gain a few frames. None of that is in the catalog,
 and a test in CI fails if a tweak touches those settings.
 
-The check runs in a terminal too: `nos security`, or `nos security --details`.
-
 ## What it checks
 
 Reading changes nothing and needs no administrator rights. Something that could not be read is

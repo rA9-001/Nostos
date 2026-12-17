@@ -52,7 +52,7 @@ direction.
 
 ## Revert
 
-`nos revert shell.transparency-off` restores the previous value, including deleting it if it did
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value, including deleting it if it did
 not exist.
 
 **User-scoped**, so run it as the signed-in user rather than through the LocalSystem service.

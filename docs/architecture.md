@@ -2,13 +2,12 @@
 
 ## The shape
 
-Three processes, one privilege boundary.
+Two processes, one privilege boundary.
 
 ```
-Nostos.App (user, unelevated)  ─┐
-                                ├─ named pipe, ACL'd to the installing user's SID
-Nostos.Cli (user)              ─┘
+Nostos.App (user, unelevated)
                                    │
+                                   │  named pipe, ACL'd to the installing user's SID
                                    ▼
 Nostos.Service (LocalSystem, auto-start)
    ├── TweakEngine       apply / revert / verify / journal
@@ -54,9 +53,8 @@ FullControl, because `CreateNewInstance` is only included in that right. Without
 *first* pipe instance can be created and every additional listener fails with access-denied —
 silently capping the service at one concurrent client.
 
-The CLI talks to the engine **directly** rather than through the service. That keeps the engine
-usable and auditable standalone, and it is how integration tests drive real tweaks without
-installing anything.
+The engine does not need the service. It is usable and auditable standalone, which is how
+integration tests drive real tweaks without installing anything.
 
 ## Projects
 
@@ -67,7 +65,6 @@ installing anything.
 | `Tweaks` | `net10.0-windows` | The catalog. Declarative JSON entries plus native tweaks. |
 | `Ipc` | `net10.0` | Control-pipe contract and client. Portable, so the wire format is testable anywhere. |
 | `Service` | `net10.0-windows` | LocalSystem host, ACL'd pipe server, reconciler. No process watcher. |
-| `Cli` | `net10.0-windows` | `nos`. Thin shell over the engine, or over the pipe with `--service`. |
 | `App` | `net10.0-windows` | Avalonia desktop app. The only project with a third-party dependency. |
 
 ## The ordering guarantee
@@ -105,12 +102,11 @@ something before it threw, and a failed revert certainly has not finished undoin
 ## Safety machinery
 
 **System Restore point** before any batch containing a `Risky` or reboot-requiring machine-scope
-tweak. If one cannot be created, the batch is refused unless `--no-restore-point` is passed.
+tweak. If one cannot be created, the batch is refused.
 
 **Nothing auto-reverts.** There used to be a second net here: a marker written after a risky
 batch, and a timer that undid the listed tweaks unless somebody confirmed the machine still
-worked. It is gone. A change this program makes stays made until a person undoes it, in the app
-or with `nos revert`.
+worked. It is gone. A change this program makes stays made until a person undoes it, in the app.
 
 The trade is deliberate and worth stating. What the watchdog bought was the headless case - a
 machine that comes back with no picture cannot be told that everything is fine, so the change
@@ -133,7 +129,7 @@ Some tweaks live in `HKCU`. A service running as `LocalSystem` that writes to `H
 The catalog therefore marks these `"scope": "User"`, and a CI test enforces that a User-scoped
 registry tweak only ever touches `HKCU`. When the service applies one it must first impersonate
 the console user (`WTSQueryUserToken` on the active session, then `ImpersonateLoggedOnUser`).
-The CLI, running as the user already, has no such problem.
+The desktop app, running as the user already, has no such problem.
 
 ## Anti-cheat compatibility
 
@@ -191,8 +187,8 @@ writes with an explanation; reads were the sharper edge, because they succeeded 
 wrong answer — a tweak the user had applied showed as off because SYSTEM's hive did not have it.
 
 `SplitBackend` routes around this: the app runs as the signed-in user, so it does user-scoped
-work in-process and sends only machine and process scope over the pipe. The CLI does the same by
-default, and `--service` on a user-scoped tweak is still refused rather than misapplied.
+work in-process and sends only machine and process scope over the pipe. A user-scoped tweak that does
+reach the service is still refused rather than misapplied.
 
 The real fix is for the service to impersonate the console session (`WTSQueryUserToken`, then
 `ImpersonateLoggedOnUser` around the write). Until that exists, the work happens where the right
@@ -422,7 +418,7 @@ that appeared when it happened are recognisably the same thing.
 ## The history tab is a translation, not a dump
 
 The journal on disk is a machine record: an action enum, a tweak id, a free-form origin tag and
-a registry fragment. That is exactly the right shape for the thing `nos revert --all` reads, and
+a registry fragment. That is exactly the right shape for the thing **Revert everything** reads, and
 exactly the wrong shape for somebody asking "what has this program done to my computer".
 `ApplyCommitted / mmcss.system-responsiveness / gui` is not an answer to that question.
 
@@ -446,10 +442,8 @@ what it changed does not get to hide the proof; it just does not get to lead wit
 
 ## Measuring: why ping is in and FPS is not
 
-`nos bench` measures network latency. See [benchmark.md](benchmark.md) for what it reports and
-what it refuses to claim.
-
-Framerate is the obvious companion and it is deliberately absent, because the normal way to get
+Ping is measured on the Network page; see [network.md](network.md). Framerate is deliberately
+absent, because the normal way to get
 it is closed to this project by its own rules.
 
 **The usual way is an overlay.** RTSS, MSI Afterburner, Steam's counter and every in-game FPS
@@ -567,8 +561,8 @@ Consequences in the code:
 - **`TweakMetadata.Category` validates on the way in.** An unrecognised value throws at
   construction. Left unchecked, a typo surfaces as a plausible-looking extra bucket in the
   sidebar with one tweak in it, which nobody would question.
-- **Ordering is declared, not alphabetical.** `TweakCategory.Order` drives the sidebar, `nos
-  list` and `nos status`, so the listing opens on FPS rather than on "Crashes & Freezes".
+- **Ordering is declared, not alphabetical.** `TweakCategory.Order` drives the sidebar and
+  the tweak list, so the listing opens on FPS rather than on "Crashes & Freezes".
 - **Categories carry search synonyms.** `TweakCategory.Keywords` holds the words people
   actually type — "hitching", "framerate", "rubber-banding", "flicker" — none of which appear
   in any tweak's title. Without them the search box answers a reasonable question with an empty
@@ -660,8 +654,7 @@ reserve for background work, how long to wait before resetting a hung GPU driver
 For those the tweak declares a `TweakChoice` — a named setting with a list of options, each
 carrying its own description of what it does and what it costs. The UI renders them as radio
 buttons with the descriptions visible (not a dropdown: collapsing the explanations behind a
-click turns a choice back into a quiz), the CLI prints them under `nos show <id>` and accepts
-`--set <choice>=<option>`, and profiles record the selection next to the tweak id.
+click turns a choice back into a quiz), and profiles record the selection next to the tweak id.
 
 The selection travels through `TweakContext.Options`, which already existed for parameterised
 tweaks. Three consequences worth knowing:
@@ -673,5 +666,5 @@ tweaks. Three consequences worth knowing:
   Otherwise applying one option and then another would leave the first option's writes outside
   the snapshot, and revert would miss them.
 - **An unrecognised option throws** rather than falling back to the default. It means a profile
-  or a command line named something that no longer exists, and quietly applying a different
+  named something that no longer exists, and quietly applying a different
   value is precisely the behaviour this project exists to avoid.

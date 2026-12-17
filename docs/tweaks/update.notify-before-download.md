@@ -43,7 +43,7 @@ promise.
 
 One caveat worth stating plainly: on **Windows 11 Home** these legacy `AU` policies are only
 partially honoured. Home has never respected the full Automatic Update policy set, and Microsoft
-has narrowed what it accepts over time. Verify with `nos status update.notify-before-download`
+has narrowed what it accepts over time. Check its status in the Tweaks tab
 after a reboot and do not assume it took.
 
 ## If your machine already has `NoAutoUpdate = 1`
@@ -56,7 +56,7 @@ This tweak writes `0`. It has to: `AUOptions` is only consulted when the update 
 enabled, so leaving `NoAutoUpdate = 1` would make the notify setting dead text.
 
 So on a machine in that state, applying this is a move *towards* updating, not away from it. If
-that is not what you want, do not apply it - `nos status update.notify-before-download` shows
+that is not what you want, do not apply it - its status in the Tweaks tab shows
 what the machine currently says, and revert restores it exactly.
 
 ## Trade-off
@@ -70,5 +70,5 @@ act on the prompts.
 
 ## Revert
 
-`nos revert update.notify-before-download` removes both values, returning Windows Update to
+Reverting it (the **Revert** button on its row in the app, or the History tab) removes both values, returning Windows Update to
 whatever Settings says.

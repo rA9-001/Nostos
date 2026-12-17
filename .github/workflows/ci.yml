@@ -32,9 +32,6 @@ jobs:
         # evidence rating, machine scope implies elevation, reboot implies >= Moderate risk.
         run: dotnet test Nostos.slnx --no-build --configuration Release --verbosity normal
 
-      - name: Verify the CLI runs
-        run: dotnet run --project src/Nostos.Cli --configuration Release --no-build -- list --all
-
       - name: Verify the release signing chain round-trips
         # The update mechanism refuses anything it cannot verify, so a break here would not
         # produce a bad update -- it would produce releases that silently reach nobody, which is

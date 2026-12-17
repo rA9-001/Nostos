@@ -107,7 +107,7 @@ public sealed class TweakEngine
             if (tweak is null)
             {
                 results.Add(new TweakOperationResult(
-                    selection.TweakId, Outcome.Failed, "unknown tweak id; run `nos list`"));
+                    selection.TweakId, Outcome.Failed, "unknown tweak id"));
                 continue;
             }
             resolved.Add((tweak, baseContext.With(selection.EffectiveOptions)));

@@ -42,4 +42,4 @@ None, unless one of these was set on purpose, for example a TTL a network admini
 
 ## Revert
 
-`nos revert network.legacy-tcp-cleanup`, or undo it from History.
+Click **Revert** on its row in the app, or undo it from the History tab.

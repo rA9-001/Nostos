@@ -28,5 +28,5 @@ Recommendations in Windows become generic. Nothing stops working.
 
 ## Revert
 
-`nos revert privacy.tailored-experiences-off` puts back the values that were there before, or removes them where there were
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts back the values that were there before, or removes them where there were
 none, which returns the setting to Windows' default.

@@ -27,4 +27,4 @@ question, and unhit caps make no difference. Measure before believing.
 
 ## Revert
 
-`nos revert mmcss.network-throttling-off`.
+Click **Revert** on its row in the app, or undo it from the History tab.

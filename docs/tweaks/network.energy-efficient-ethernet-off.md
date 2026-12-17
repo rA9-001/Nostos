@@ -70,6 +70,6 @@ If you deliberately run a low-power always-on machine, this is a real if small r
 
 ## Revert
 
-`nos revert network.energy-efficient-ethernet-off` restores the exact prior string on every adapter it
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the exact prior string on every adapter it
 changed, including deleting nothing -- absent keywords were never written, so there is
 nothing to clean up. Takes effect at the next boot, like the apply.

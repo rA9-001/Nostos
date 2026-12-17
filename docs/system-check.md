@@ -14,13 +14,6 @@ fix is a setting this program already has ("Game Mode is off") links to that row
 tab, where the change is journalled and can be undone like any other. Everything else links to
 the Windows page where the switch is, or explains the BIOS setting or cable that is the fix.
 
-The same check runs in a terminal:
-
-```
-nos check              # every check, with what to do for anything not fine
-nos check --details    # and why each one matters
-```
-
 ## What it checks
 
 Listed worst first: **Fix** (costing performance now, and fixable), **Consider** (a trade-off,

@@ -44,5 +44,5 @@ start clicking, you will feel this as a regression, not an improvement.
 
 ## Revert
 
-`nos revert shell.startup-delay-off`. The captured state includes "the value was not there",
+Click **Revert** on its row in the app, or undo it from the History tab. The captured state includes "the value was not there",
 so revert removes it rather than writing a guessed default back.

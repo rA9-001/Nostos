@@ -31,4 +31,4 @@ bundles offers. It can be allowed from Protection history.
 
 ## Revert
 
-`nos revert security.pua-protection` puts back what was there before, including "not set".
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts back what was there before, including "not set".

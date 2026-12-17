@@ -208,7 +208,7 @@ From that point each is an ordinary tweak:
   taken off again, and a profile Nostos created goes with it once nothing is left on it.
 - **Changing the same setting twice still undoes to the original.** The journal keeps the
   oldest snapshot.
-- **`nos revert --all` and *Revert everything* include these changes,** newest first, so
+- ***Revert everything* includes these changes,** newest first, so
   settings changed on a profile Nostos created are put back before the profile goes. History
   lists them as *NVIDIA: Power management mode (Base Profile)* and *NVIDIA: mygame.exe on 'My
   Game'*, and they count towards the window's *changes managed by this app*.
@@ -219,15 +219,6 @@ From that point each is an ordinary tweak:
 Only programs Nostos attached can be taken off. A program NVIDIA attached can carry matching
 rules (a launcher, a file that must sit beside it) that a re-add by name would lose, so there is
 no honest way to put it back.
-
-From the CLI, the same ids work with `--set`:
-
-```
-nos apply "nvidia:Base Profile:1057EB71" --set value=0x1
-nos apply "nvidia:Counter-strike 2:1057EB71" --set value=reset
-nos apply "nvidia-app:My Game|mygame.exe" --set create=true
-nos revert "nvidia-app:My Game|mygame.exe"
-```
 
 ### Run by the app, not the service
 

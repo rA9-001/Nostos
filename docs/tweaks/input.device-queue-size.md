@@ -42,7 +42,7 @@ journaled, revertible, and accompanied by this paragraph.
 
 ## Options
 
-`--set size=<option>`.
+The radio buttons in the app's detail pane.
 
 | Option | Value | What it means |
 | --- | --- | --- |
@@ -58,5 +58,5 @@ still gets you where you were aiming.
 
 ## Revert
 
-`nos revert input.device-queue-size` restores both previous values, deleting either if it did
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores both previous values, deleting either if it did
 not exist. Takes effect at the next boot. **Machine-scoped**, needs elevation.

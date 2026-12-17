@@ -3,8 +3,9 @@
     Builds a folder you can hand to somebody else.
 
 .DESCRIPTION
-    Publishes the desktop app, the service and the CLI into a single folder. They share one set
-    of runtime assemblies, so all three cost barely more than one.
+    Publishes the desktop app and the service into a single folder. They share one set of
+    runtime assemblies, so both cost barely more than one. Releases use -SingleFile; the folder
+    is for development.
 
     Self-contained by default. A .NET runtime is a second thing to install and a second thing to
     get wrong, and "download this, then download that" is how a free tool loses the person you
@@ -32,9 +33,6 @@
     Write a portable.txt marker into the output, so the app keeps its data beside itself and
     never installs the service.
 
-.PARAMETER Zip
-    Also produce a .zip beside the output folder, ready to attach to a release.
-
 .PARAMETER Version
     Stamp this version into the binaries instead of the 0.1.0 in Directory.Build.props. The
     release workflow passes the git tag. The updater compares the running assembly's version
@@ -42,7 +40,7 @@
     itself the update it already is.
 
 .EXAMPLE
-    .\scripts\publish.ps1 -Zip
+    .\scripts\publish.ps1 -Portable -Output dev
 
 .EXAMPLE
     .\scripts\publish.ps1 -SingleFile -Output portable
@@ -53,7 +51,6 @@ param(
     [switch]  $SingleFile,
     [switch]  $FrameworkDependent,
     [switch]  $Portable,
-    [switch]  $Zip,
     [string]  $Version,
     [string]  $Configuration = 'Release'
 )
@@ -182,27 +179,19 @@ try {
         $mb = '{0:N0} MB' -f ((Get-Item $exe).Length / 1MB)
         Write-Host ""
         Write-Host "$exe  ($mb, self-contained)" -ForegroundColor Green
-
-        if ($Zip) {
-            $archive = "$Output.zip"
-            if (Test-Path $archive) { Remove-Item $archive -Force }
-            Compress-Archive -Path $exe -DestinationPath $archive
-            Write-Host "$archive  ($('{0:N0} MB' -f ((Get-Item $archive).Length / 1MB)))" -ForegroundColor Green
-        }
         return
     }
 
     $projects = @(
         'src\Nostos.App\Nostos.App.csproj'
         'src\Nostos.Service\Nostos.Service.csproj'
-        'src\Nostos.Cli\Nostos.Cli.csproj'
     )
 
     foreach ($project in $projects) {
         $name = [System.IO.Path]::GetFileNameWithoutExtension($project)
         Write-Host "publishing $name" -ForegroundColor Cyan
 
-        # The window is compiled ahead of time; the service and the CLI are not.
+        # The window is compiled ahead of time; in this folder build the service is not.
         #
         # This is the difference between a window that appears in a quarter of a second and one
         # that takes over a second, and it was measured rather than assumed: the same build is
@@ -210,9 +199,9 @@ try {
         # Nearly all of the saving is JIT compiling Avalonia on the way to the first frame.
         #
         # Only the window, because only the window is something a person waits in front of. The
-        # service starts once at boot and nobody watches it, the CLI is measured in the time it
-        # takes to type the next command, and ahead-of-time compilation costs several minutes of
-        # build time and a C++ linker on the build machine for each of them.
+        # service starts once at boot and nobody watches it, and ahead-of-time compilation costs
+        # several minutes of build time. (The one-file build compiles the service ahead of time
+        # too, because there it has to stand alone.)
         $aot = $name -eq 'Nostos.App' -and -not $FrameworkDependent
 
         $arguments = @(
@@ -245,14 +234,6 @@ Delete it to go back to a normal installation.
     $size = '{0:N0} MB' -f ((Get-ChildItem $Output -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
     Write-Host ""
     Write-Host "$Output  ($size, $(if ($selfContained) { 'self-contained' } else { 'needs the .NET 10 runtime' }))" -ForegroundColor Green
-
-    if ($Zip) {
-        $archive = "$Output.zip"
-        if (Test-Path $archive) { Remove-Item $archive -Force }
-        Compress-Archive -Path (Join-Path $Output '*') -DestinationPath $archive
-        $zipSize = '{0:N0} MB' -f ((Get-Item $archive).Length / 1MB)
-        Write-Host "$archive  ($zipSize)" -ForegroundColor Green
-    }
 }
 finally {
     Pop-Location

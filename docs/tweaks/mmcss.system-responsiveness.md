@@ -14,15 +14,13 @@ app shows the trade-off next to each one.
 
 ## Options
 
-`--set reserve=<option>`, or the radio buttons in the app's detail pane.
+The radio buttons in the app's detail pane.
 
 | Option | Value | What it means |
 | --- | --- | --- |
 | `windows-default` | 20 | The shipped value, written explicitly. Useful for pinning it so drift reconciliation catches a Windows update that changes the default. |
 | `balanced` | 10 | **Default and recommended.** Halves the reservation. Leaves enough for the audio engine while giving MMCSS-registered game threads more room. |
 | `none` | 0 | Reserves nothing for non-multimedia work. See below. |
-
-`nos show mmcss.system-responsiveness` prints the same thing with the full descriptions.
 
 ## Mechanism
 
@@ -43,7 +41,7 @@ crackling or dropouts under load. It is **not** the default here and it is not r
 
 It is offered anyway, for the same reason `gpu.tdr-delay` is in the catalog at all: people set
 it regardless, and setting it here means the prior value is captured, the change is journaled,
-and `nos revert` puts it back. The alternative is that they set it by hand in regedit with no
+and **Revert** puts it back. The alternative is that they set it by hand in regedit with no
 record of what it was before.
 
 If you stream, encode, or run anything else while playing, use `balanced` or
@@ -51,5 +49,5 @@ If you stream, encode, or run anything else while playing, use `balanced` or
 
 ## Revert
 
-`nos revert mmcss.system-responsiveness` restores the exact prior value, including deleting
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the exact prior value, including deleting
 the value entirely if it did not exist before.

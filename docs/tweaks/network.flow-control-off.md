@@ -71,6 +71,6 @@ lossless fabric and both are unhappy without it. Neither is likely on a gaming P
 
 ## Revert
 
-`nos revert network.flow-control-off` restores the exact prior string on every adapter it
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores the exact prior string on every adapter it
 changed, including deleting nothing -- absent keywords were never written, so there is
 nothing to clean up. Takes effect at the next boot, like the apply.

@@ -31,7 +31,7 @@ public sealed class TweakRegistry
     public ITweak? Find(string id) => _byId.GetValueOrDefault(id) ?? _resolve?.Invoke(id);
 
     public ITweak Get(string id) => Find(id)
-        ?? throw new KeyNotFoundException($"Unknown tweak '{id}'. Run `nos list` to see the catalog.");
+        ?? throw new KeyNotFoundException($"Unknown tweak '{id}'.");
 
     public IEnumerable<ITweak> Query(
         string? category = null,

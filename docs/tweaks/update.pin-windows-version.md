@@ -58,7 +58,7 @@ it apply and verify cleanly while changing nothing.
 
 ## Revert
 
-`nos revert update.pin-windows-version` removes all three values, and the machine becomes
+Reverting it (the **Revert** button on its row in the app, or the History tab) removes all three values, and the machine becomes
 eligible for the next feature update again on its normal schedule.
 
 **Machine-scoped**, so it needs elevation: through the background service that costs no prompt,

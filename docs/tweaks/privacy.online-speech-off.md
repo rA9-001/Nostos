@@ -28,5 +28,5 @@ Dictation (Win+H) and voice access fall back to the offline recogniser, which un
 
 ## Revert
 
-`nos revert privacy.online-speech-off` puts back the values that were there before, or removes them where there were
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts back the values that were there before, or removes them where there were
 none, which returns the setting to Windows' default.

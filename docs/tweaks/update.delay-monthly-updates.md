@@ -38,7 +38,7 @@ edition and reports the tweak as not applicable there.
 
 ## Revert
 
-`nos revert update.delay-monthly-updates` puts both values back as they were, which normally means removing them.
+Reverting it (the **Revert** button on its row in the app, or the History tab) puts both values back as they were, which normally means removing them.
 
 **Machine-scoped**, so it needs elevation: through the background service that costs no prompt,
 from a portable copy it needs an elevated launch.

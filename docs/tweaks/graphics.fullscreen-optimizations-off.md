@@ -67,7 +67,7 @@ If you stream, record, or rely on an overlay, this one is likely to cost you mor
 
 ## Revert
 
-`nos revert graphics.fullscreen-optimizations-off` restores whatever the four values were
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores whatever the four values were
 before, including deleting the ones that did not exist.
 
 **User-scoped**, so run it as the signed-in user rather than through the LocalSystem service.

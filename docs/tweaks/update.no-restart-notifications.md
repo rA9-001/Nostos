@@ -58,7 +58,7 @@ neither of those removes on its own.
 
 ## Revert
 
-`nos revert update.no-restart-notifications` restores both values, and removes them entirely if
+Reverting it (the **Revert** button on its row in the app, or the History tab) restores both values, and removes them entirely if
 they were never set - which is the usual case for the policy value. Notifications resume the
 next time an update is staged.
 
