@@ -306,7 +306,7 @@ public sealed class SystemCheckTabTests : IDisposable
         var tabs = Regex.Matches(markup, @"<TabItem Header=""\{loc:Tr tab\.(\w+)\}""([^>]*)>").ToList();
 
         Assert.Equal(
-            ["welcome", "problems", "check", "tweaks", "profiles", "startup", "network", "security", "privacy", "games", "nvidia", "updates", "apps", "cleanup", "history"],
+            ["home", "problems", "check", "tweaks", "profiles", "startup", "network", "securityprivacy", "privacy", "games", "nvidia", "updates", "appsstorage", "cleanup", "history"],
             tabs.Select(t => t.Groups[1].Value));
         Assert.Equal("problems", tabs[MainWindowViewModel.ProblemsTab].Groups[1].Value);
         Assert.Equal("check", tabs[MainWindowViewModel.SystemCheckTab].Groups[1].Value);
@@ -314,12 +314,12 @@ public sealed class SystemCheckTabTests : IDisposable
         Assert.Equal("profiles", tabs[MainWindowViewModel.ProfilesTab].Groups[1].Value);
         Assert.Equal("startup", tabs[MainWindowViewModel.StartupTab].Groups[1].Value);
         Assert.Equal("network", tabs[MainWindowViewModel.NetworkTab].Groups[1].Value);
-        Assert.Equal("security", tabs[MainWindowViewModel.SecurityTab].Groups[1].Value);
+        Assert.Equal("securityprivacy", tabs[MainWindowViewModel.SecurityTab].Groups[1].Value);
         Assert.Equal("privacy", tabs[MainWindowViewModel.PrivacyTab].Groups[1].Value);
         Assert.Equal("games", tabs[MainWindowViewModel.GamesTab].Groups[1].Value);
         Assert.Equal("nvidia", tabs[MainWindowViewModel.NvidiaTab].Groups[1].Value);
         Assert.Equal("updates", tabs[MainWindowViewModel.UpdatesTab].Groups[1].Value);
-        Assert.Equal("apps", tabs[MainWindowViewModel.AppsTab].Groups[1].Value);
+        Assert.Equal("appsstorage", tabs[MainWindowViewModel.AppsTab].Groups[1].Value);
         Assert.Equal("cleanup", tabs[MainWindowViewModel.CleanupTab].Groups[1].Value);
 
         // Bound, the first page was deselected at startup and came up empty.

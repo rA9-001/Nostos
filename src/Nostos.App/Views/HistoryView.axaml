@@ -15,13 +15,18 @@
       <!-- Capped like every other tab's blurb. Uncapped it ran the full width of the window,
            which at this size is a line of prose about two hundred characters long: the eye
            loses its place on the way back to the left. -->
-      <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="14,2,14,16"
-                  MaxWidth="980" HorizontalAlignment="Left">
-        <TextBlock Classes="title"
-                   Text="{loc:Tr history.title}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="20"
-                   Text="{loc:Tr history.intro}" />
-      </StackPanel>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,2,14,16">
+        <StackPanel Spacing="4" MaxWidth="980" HorizontalAlignment="Left">
+          <TextBlock Classes="title"
+                     Text="{loc:Tr history.title}" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="20"
+                     Text="{loc:Tr history.intro}" />
+        </StackPanel>
+        <!-- Here rather than in the window's header: it acts on this list, and a red button
+             above every page was one misclick from undoing everything. -->
+        <Button Grid.Column="1" Classes="danger" VerticalAlignment="Top" Margin="20,0,0,0"
+                Content="{loc:Tr app.revert.all}" Command="{Binding RevertAllCommand}" />
+      </Grid>
 
       <!-- An interrupted change is the one entry that asks the reader to do something, so it
            gets a banner instead of being a differently coloured row halfway down. -->

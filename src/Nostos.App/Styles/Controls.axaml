@@ -234,6 +234,11 @@
       <Setter Property="Background" Value="{DynamicResource AccentFill}" />
       <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
+    <!-- A page of this entry's group is open: the entry stays lit, as though it were. -->
+    <Style Selector="^.groupselected">
+      <Setter Property="Background" Value="{DynamicResource AccentFill}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
   </ControlTheme>
 
   <!-- ==================================================================== list rows ==

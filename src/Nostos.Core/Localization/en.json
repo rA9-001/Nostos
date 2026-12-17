@@ -20,11 +20,14 @@
 
   // ================================================================ tabs
   "tab.tweaks": "Tweaks",
-  "tab.profiles": "Profiles",
+  "tab.profiles": "Presets",
   "tab.cleanup": "Cleanup",
   "tab.history": "History",
   "tab.startup": "Startup",
   "tab.apps": "Apps",
+  "tab.home": "Home",
+  "tab.securityprivacy": "Security & privacy",
+  "tab.appsstorage": "Apps & storage",
 
   // ================================================== administrator rights
   //
@@ -411,7 +414,7 @@
   "nvidia.undone": "{0} is back to what it was before.",
   "nvidia.error.nobackend": "Not connected yet. Wait for the window to finish starting up, then try again.",
   "nvidia.error.nothing": "The change came back without a result. Refresh to see what the driver has now.",
-  "nvidia.changedprofiles": "Only profiles with changes ({0})",
+  "nvidia.showall": "Show all {0} profiles",
   "nvidia.profile.changed": "{0} changed",
   "nvidia.profile.globalnamed": "Global ({0})",
   "nvidia.show": "Show",
@@ -965,7 +968,7 @@
 
 
   // ==== system check: facts about the machine that cost more than any tweak
-  "tab.welcome": "Welcome",
+  "tab.welcome": "Overview",
   "welcome.heading": "Welcome to Nostos",
   "welcome.blurb": "This is how your PC is doing. Click anything to see more.",
   "welcome.card.system": "Performance check",

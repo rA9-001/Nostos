@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nostos.App.ViewModels"
+             xmlns:views="using:Nostos.App.Views"
+             x:Class="Nostos.App.Views.SubNav"
+             x:DataType="vm:MainWindowViewModel">
+
+  <!-- The pages of one sidebar entry, as switches above them: what the Apps page has always
+       done for its own views, done the same way for every group. -->
+  <Border Classes="subtabs" HorizontalAlignment="Left" Margin="0,0,0,12">
+    <ItemsControl ItemsSource="{Binding $parent[views:SubNav].Pages}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" Spacing="4" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:SubPage">
+          <Button Classes="modetab subtab" Classes.selected="{Binding IsSelected}"
+                  IsVisible="{Binding IsShown}" Content="{Binding Label}"
+                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenPageCommand}"
+                  CommandParameter="{Binding}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </Border>
+</UserControl>

@@ -90,11 +90,12 @@
             </Grid>
           </Border>
 
-          <!-- Profile Inspector's most-used view: which profiles hold values NVIDIA did not put
-               there. Usually the answer to "why does this one game behave oddly". -->
+          <!-- The list opens on what matters here: the global profile, the installed games'
+               and any created or changed. The driver ships thousands more for games this PC
+               has never seen; they are one tick away, and a search always looks at all. -->
           <CheckBox DockPanel.Dock="Top" Margin="2,0,0,8"
-                    IsChecked="{Binding OnlyChangedProfiles, Mode=TwoWay}"
-                    Content="{Binding ChangedProfilesText}" />
+                    IsChecked="{Binding ShowAllProfiles, Mode=TwoWay}"
+                    Content="{Binding ShowAllProfilesText}" />
 
           <!-- A profile for a game NVIDIA has never heard of. Undone from the profile's own
                header, which removes the profile again once nothing is attached to it. -->

@@ -120,6 +120,15 @@ public sealed class DriverProfilesViewModel : ObservableObject
     private IReadOnlyList<DriverSuggestionRow>? _suggestions;
 
     private IReadOnlyList<DriverProfileRow> _allProfiles = [];
+    private HashSet<string> _gameExes = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _gameNames = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The games on this PC, by name and the programs that could be each one. Read when the
+    /// tab loads, so the list can open on the profiles that matter here instead of the
+    /// thousands the driver ships for games this PC has never seen.
+    /// </summary>
+    public Func<IReadOnlyList<(string Name, IReadOnlyList<string> Exes)>> Games { get; set; } = () => [];
     private IReadOnlyDictionary<uint, DriverSettingInfo> _known = new Dictionary<uint, DriverSettingInfo>();
     private HashSet<string> _changed = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _createdProfiles = new(StringComparer.OrdinalIgnoreCase);
@@ -273,7 +282,7 @@ public sealed class DriverProfilesViewModel : ObservableObject
             if (value)
                 SuggestionsLoaded = LoadSuggestionsAsync();
         }
-    }
+    } = true;
 
     public bool ShowSettings => !ShowSuggestions;
 
@@ -460,6 +469,25 @@ public sealed class DriverProfilesViewModel : ObservableObject
 
     public bool IsUnavailable => UnavailableText is not null;
 
+    /// <summary>
+    /// Asks only whether there is an NVIDIA driver to talk to, without reading any profile, so
+    /// the window can leave the page out on a PC that has none.
+    /// </summary>
+    public async Task ProbeAsync()
+    {
+        if (_loaded)
+            return;
+        try
+        {
+            if (await Task.Run(() => _source.Unavailable).ConfigureAwait(true) is { } reason)
+                UnavailableText = Strings.Format("nvidia.unavailable", reason);
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or InvalidOperationException)
+        {
+            UnavailableText = Strings.Format("nvidia.unavailable", e.Message);
+        }
+    }
+
     public bool IsAvailable => _loaded && UnavailableText is null;
 
     /// <summary>A refused or failed change, shown as a banner above the lists.</summary>
@@ -506,8 +534,11 @@ public sealed class DriverProfilesViewModel : ObservableObject
         }
     } = "";
 
-    /// <summary>Narrows the list to profiles holding values NVIDIA did not put there.</summary>
-    public bool OnlyChangedProfiles
+    /// <summary>
+    /// Every profile the driver has, rather than the ones that matter on this PC: the global
+    /// one, the installed games', and any created or changed. A search always looks at all.
+    /// </summary>
+    public bool ShowAllProfiles
     {
         get;
         set
@@ -517,8 +548,17 @@ public sealed class DriverProfilesViewModel : ObservableObject
         }
     }
 
-    public string ChangedProfilesText => Strings.Format(
-        "nvidia.changedprofiles", _allProfiles.Count(p => p.HasChanges));
+    public string ShowAllProfilesText => Strings.Format("nvidia.showall", _allProfiles.Count);
+
+    /// <summary>Whether a profile belongs in the short list: see <see cref="ShowAllProfiles"/>.</summary>
+    public bool IsRelevant(DriverProfileRow profile)
+        => profile.IsGlobal || profile.IsBase || profile.HasChanges || !profile.IsPredefined
+           || _gameNames.Contains(Simplify(profile.Name))
+           || profile.Applications.Any(app => _gameExes.Contains(Path.GetFileName(app)));
+
+    /// <summary>"Counter-Strike 2" and "counter strike 2" are the same game.</summary>
+    private static string Simplify(string name)
+        => string.Concat(name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
 
     /// <summary>
     /// The profiles matching the filter. Replaced as a whole list rather than edited in place:
@@ -819,8 +859,11 @@ public sealed class DriverProfilesViewModel : ObservableObject
                 return;
             }
 
-            var (profiles, known) = await Task.Run(() => (_source.ListProfiles(), _source.ListKnownSettings()))
+            var (profiles, known, games) = await Task.Run(() => (_source.ListProfiles(), _source.ListKnownSettings(), ReadGames()))
                 .ConfigureAwait(true);
+            _gameNames = games.Select(g => Simplify(g.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _gameExes = games.SelectMany(g => g.Exes).Select(Path.GetFileName).OfType<string>()
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             _changed = await ReadChangedAsync().ConfigureAwait(true);
 
             _known = known.GroupBy(k => k.Id).ToDictionary(g => g.Key, g => g.First());
@@ -829,17 +872,22 @@ public sealed class DriverProfilesViewModel : ObservableObject
             UnavailableText = null;
             Raise(nameof(IsAvailable));
             Raise(nameof(ProfileCountText));
-            Raise(nameof(ChangedProfilesText));
+            Raise(nameof(ShowAllProfilesText));
 
             var keep = SelectedProfile?.Name;
             FilterProfiles();
             var reselect = _allProfiles.FirstOrDefault(p => string.Equals(p.Name, keep, StringComparison.OrdinalIgnoreCase))
-                           ?? _allProfiles.FirstOrDefault();
+                           ?? Profiles.FirstOrDefault(p => p.IsGlobal)
+                           ?? Profiles.FirstOrDefault();
 
             // A refresh lands on the same profile, which the setter would treat as no change;
             // its settings still have to be read again.
             if (ReferenceEquals(reselect, SelectedProfile) || reselect is null)
+            {
                 SettingsLoaded = LoadSettingsAsync();
+                if (ShowSuggestions)
+                    SuggestionsLoaded = LoadSuggestionsAsync();
+            }
             else
                 SelectedProfile = reselect;
             await SettingsLoaded.ConfigureAwait(true);
@@ -851,6 +899,18 @@ public sealed class DriverProfilesViewModel : ObservableObject
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    private IReadOnlyList<(string Name, IReadOnlyList<string> Exes)> ReadGames()
+    {
+        try
+        {
+            return Games();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return [];
         }
     }
 
@@ -958,13 +1018,9 @@ public sealed class DriverProfilesViewModel : ObservableObject
     private void FilterProfiles()
     {
         var filter = ProfileFilter.Trim();
-        IEnumerable<DriverProfileRow> shown = _allProfiles;
-        if (OnlyChangedProfiles)
-            shown = shown.Where(p => p.HasChanges);
-        if (filter.Length > 0)
-            shown = shown.Where(p => p.Matches(filter));
-
-        Profiles = filter.Length == 0 && !OnlyChangedProfiles ? _allProfiles : [.. shown];
+        Profiles = filter.Length > 0 ? [.. _allProfiles.Where(p => p.Matches(filter))]
+            : ShowAllProfiles ? _allProfiles
+            : [.. _allProfiles.Where(IsRelevant)];
     }
 
     private void FilterSettings()
@@ -1098,7 +1154,6 @@ public sealed class DriverProfilesViewModel : ObservableObject
         NewProfileName = "";
         NewProfileApp = "";
         ProfileFilter = "";
-        OnlyChangedProfiles = false;
         SelectedProfile = _allProfiles.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
                           ?? SelectedProfile;
         await SettingsLoaded.ConfigureAwait(true);
@@ -1288,7 +1343,7 @@ public sealed class DriverProfilesViewModel : ObservableObject
         var fresh = await Task.Run(() => _source.ReadProfile(row.Name)).ConfigureAwait(true);
         if (fresh is not null)
             row.Update(fresh);
-        Raise(nameof(ChangedProfilesText));
+        Raise(nameof(ShowAllProfilesText));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -1322,7 +1377,7 @@ public sealed class DriverProfilesViewModel : ObservableObject
             UnavailableText = Strings.Format("nvidia.unavailable", reason);
 
         Raise(nameof(ProfileCountText));
-        Raise(nameof(ChangedProfilesText));
+        Raise(nameof(ShowAllProfilesText));
         Raise(nameof(EmptyText));
         Raise(nameof(PredefinedText));
         Raise(nameof(DefaultText));

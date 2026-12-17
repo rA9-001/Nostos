@@ -247,18 +247,32 @@ public sealed class NvidiaTabTests
     }
 
     [Fact]
-    public async Task Only_profiles_with_changes_narrows_the_list_and_says_how_many()
+    public async Task The_list_opens_on_the_profiles_that_matter_on_this_PC()
     {
-        var (tab, _, _) = await Loaded();
-        Assert.Equal("Only profiles with changes (2)", tab.ChangedProfilesText);
+        // The driver ships thousands of profiles for games this PC has never seen. The list
+        // shows the global one, the installed games' (by program or by name), and any created
+        // or changed; the rest are one tick away, and a search always looks at all of them.
+        var (tab, driver, _) = Build();
+        driver.Profiles.Add(new DriverProfile("Elden Ring", false, false, true, 4, ["eldenring.exe"]));
+        driver.Profiles.Add(new DriverProfile("Hollow Knight: Silksong", false, false, true, 2, ["unrelated.exe"]));
+        driver.Profiles.Add(new DriverProfile("Some Old Game", false, false, true, 5, ["old.exe"]));
+        tab.Games = () => [("ELDEN RING", [@"D:\Games\ELDEN RING\Game\eldenring.exe"]), ("Hollow Knight Silksong", [])];
 
-        tab.OnlyChangedProfiles = true;
+        await tab.LoadAsync(force: false);
+        await tab.SettingsLoaded;
 
-        Assert.Equal(["Base Profile", "Counter-strike 2"], tab.Profiles.Select(p => p.Name));
-        Assert.Equal("1 changed", tab.Profiles[1].ChangedText);
+        Assert.Equal(
+            ["Base Profile", "Counter-strike 2", "Elden Ring", "Hollow Knight: Silksong", "Some Racing Game"],
+            tab.Profiles.Select(p => p.Name).Order());
+        Assert.True(tab.SelectedProfile!.IsGlobal);
+        Assert.Equal("Show all 6 profiles", tab.ShowAllProfilesText);
 
-        tab.ProfileFilter = "cs2";
-        Assert.Equal("Counter-strike 2", Assert.Single(tab.Profiles).Name);
+        tab.ProfileFilter = "old";
+        Assert.Equal("Some Old Game", Assert.Single(tab.Profiles).Name);
+
+        tab.ProfileFilter = "";
+        tab.ShowAllProfiles = true;
+        Assert.Equal(6, tab.Profiles.Count);
     }
 
     // ---------------------------------------------------------------- settings
@@ -779,7 +793,7 @@ public sealed class NvidiaTabTests
     public async Task Suggested_lists_the_three_changes_with_their_ratings_and_where_each_stands()
     {
         var (tab, _, _) = await Loaded();
-        Assert.True(tab.ShowSettings);
+        Assert.True(tab.ShowSuggestions);   // what most people came for, so it opens first
 
         await Suggest(tab, "Some Racing Game", "lowlatency");
 

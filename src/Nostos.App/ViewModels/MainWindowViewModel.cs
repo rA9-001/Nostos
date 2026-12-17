@@ -245,6 +245,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
                 ? null
                 : _ => Task.FromResult<IReadOnlyCollection<OutstandingChange>>([]));
         Nvidia.ChangesMade += OnDriverChangesMadeAsync;
+        Nvidia.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DriverProfilesViewModel.IsUnavailable))
+                SyncNvidiaPage();
+        };
+        if (_injectedNvidia is null && _injectedBackend is null)
+            Nvidia.Games = () => InstalledGamesForNvidia(Settings.AddedGames);
 
         // Under an injected backend -- a test -- an empty Windows Update, so nothing that opens
         // the tab ever asks Microsoft anything.
@@ -397,6 +404,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
     /// </summary>
     private void OnLanguageChanged()
     {
+        RefreshNavigationText();
+
         // The backend names itself, and that name is on screen, so it has to be re-read too.
         if (_backend is not null)
             ConnectionText = _backend.Description;
@@ -598,7 +607,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         set
         {
             if (SetField(ref field, value))
+            {
                 Raise(nameof(CanGoToActivity));
+                SyncNavigation();
+            }
         }
     }
 
@@ -2192,6 +2204,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
     /// Moves one of this account's startup programs to a minute after sign-in, or back. Its own
     /// scheduled task and Run switch, so no administrator and no service.
     /// </summary>
+    /// <summary>Each installed game with the programs that could be it, for the NVIDIA list.</summary>
+    private static IReadOnlyList<(string Name, IReadOnlyList<string> Exes)> InstalledGamesForNvidia(IEnumerable<string> added)
+        => [.. Nostos.Win32.Games.InstalledGames.List(added).Select(g => (g.Name, (IReadOnlyList<string>)(g.Executable is { } exe
+            ? [exe]
+            : [.. Nostos.Win32.Games.InstalledGames.Candidates(g.Folder, g.Name, limit: 40).Select(c => c.Path)])))];
+
     private async Task StartLaterAsync(StartupItemViewModel row)
     {
         StartupError = null;
@@ -2385,6 +2403,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
     public async Task InitialiseAsync()
     {
         IsBusy = true;
+        if (_injectedBackend is null)
+            _ = Nvidia.ProbeAsync();
 
         // How long the setup checklist should stay up. Started while the reads run rather than
         // before them, and already finished for the ordinary case: a launch that fixed nothing.

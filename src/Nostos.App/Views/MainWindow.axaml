@@ -90,8 +90,10 @@
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
                     VerticalAlignment="Center">
           <Button Content="{loc:Tr app.refresh}" Command="{Binding RefreshCommand}" />
-          <Button Classes="danger" Content="{loc:Tr app.revert.all}"
-                  Command="{Binding RevertAllCommand}" />
+          <!-- History, and Revert everything with it, open from here: they are about the
+               whole PC rather than one page, so they are not a page in the list. -->
+          <Button Content="{loc:Tr tab.history}" Classes.selected="{Binding HistorySelected}"
+                  Command="{Binding OpenHistoryCommand}" />
           <Button Classes="icon ghost" Command="{Binding OpenSettingsCommand}"
                   ToolTip.Tip="{loc:Tr app.settings.tip}">
             <Path Data="{DynamicResource GearIcon}" Stretch="Uniform"
@@ -212,23 +214,34 @@
              be selected, and would shift the positions MainWindowViewModel.*Tab name. -->
         <!-- No IsSelected binding on the first page. It is selected before bindings run, and one
              from a view model that starts out false takes that away again. -->
-        <TabItem Header="{loc:Tr tab.welcome}" Tag="{loc:Tr nav.overview}">
-          <views:WelcomeView DataContext="{Binding Welcome}" />
+        <TabItem Header="{loc:Tr tab.home}" Tag="{loc:Tr nav.overview}" Classes.groupselected="{Binding HomeGroupSelected}">
+          <DockPanel>
+            <views:SubNav DockPanel.Dock="Top" Pages="{Binding HomePages}" />
+            <views:WelcomeView DataContext="{Binding Welcome}" />
+          </DockPanel>
         </TabItem>
 
         <TabItem Header="{loc:Tr tab.problems}" IsSelected="{Binding Problems.IsActive, Mode=TwoWay}">
           <views:SystemCheckView DataContext="{Binding Problems}" />
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.check}" IsSelected="{Binding SystemCheck.IsActive, Mode=TwoWay}">
-          <views:SystemCheckView DataContext="{Binding SystemCheck}" />
+        <TabItem Header="{loc:Tr tab.check}" IsVisible="False" IsSelected="{Binding SystemCheck.IsActive, Mode=TwoWay}">
+          <DockPanel>
+            <views:SubNav DockPanel.Dock="Top" Pages="{Binding HomePages}" />
+            <views:SystemCheckView DataContext="{Binding SystemCheck}" />
+          </DockPanel>
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.tweaks}" Tag="{loc:Tr nav.optimize}">
-          <views:TweaksView />
+        <TabItem Header="{loc:Tr tab.tweaks}" Tag="{loc:Tr nav.optimize}" Classes.groupselected="{Binding TweaksGroupSelected}">
+          <DockPanel>
+            <views:SubNav DockPanel.Dock="Top" Pages="{Binding TweakPages}" />
+            <views:TweaksView />
+          </DockPanel>
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.profiles}">
+        <TabItem Header="{loc:Tr tab.profiles}" IsVisible="False">
+          <DockPanel>
+          <views:SubNav DockPanel.Dock="Top" Pages="{Binding TweakPages}" />
           <ScrollViewer>
             <ItemsControl ItemsSource="{Binding Profiles}">
               <ItemsControl.ItemTemplate>
@@ -418,6 +431,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
+          </DockPanel>
         </TabItem>
 
         <TabItem Header="{loc:Tr tab.startup}">
@@ -428,35 +442,54 @@
           <views:SystemCheckView DataContext="{Binding Network}" />
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.security}" Tag="{loc:Tr nav.security}" IsSelected="{Binding Security.IsActive, Mode=TwoWay}">
-          <views:SystemCheckView DataContext="{Binding Security}" />
+        <TabItem Header="{loc:Tr tab.securityprivacy}" Classes.groupselected="{Binding SecurityGroupSelected}" IsSelected="{Binding Security.IsActive, Mode=TwoWay}">
+          <DockPanel>
+            <views:SubNav DockPanel.Dock="Top" Pages="{Binding SecurityPages}" />
+            <views:SystemCheckView DataContext="{Binding Security}" />
+          </DockPanel>
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.privacy}" IsSelected="{Binding Privacy.IsActive, Mode=TwoWay}">
-          <views:SystemCheckView DataContext="{Binding Privacy}" />
+        <TabItem Header="{loc:Tr tab.privacy}" IsVisible="False" IsSelected="{Binding Privacy.IsActive, Mode=TwoWay}">
+          <DockPanel>
+            <views:SubNav DockPanel.Dock="Top" Pages="{Binding SecurityPages}" />
+            <views:SystemCheckView DataContext="{Binding Privacy}" />
+          </DockPanel>
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.games}" Tag="{loc:Tr nav.gaming}" IsSelected="{Binding Games.IsActive, Mode=TwoWay}">
-          <views:GamesView DataContext="{Binding Games}" />
+        <TabItem Header="{loc:Tr tab.games}" Classes.groupselected="{Binding GamesGroupSelected}" IsSelected="{Binding Games.IsActive, Mode=TwoWay}">
+          <DockPanel>
+            <views:SubNav DockPanel.Dock="Top" Pages="{Binding GamePages}" />
+            <views:GamesView DataContext="{Binding Games}" />
+          </DockPanel>
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.nvidia}" IsSelected="{Binding Nvidia.IsActive, Mode=TwoWay}">
-          <views:NvidiaView DataContext="{Binding Nvidia}" />
+        <TabItem Header="{loc:Tr tab.nvidia}" IsVisible="False" IsSelected="{Binding Nvidia.IsActive, Mode=TwoWay}">
+          <DockPanel>
+            <views:SubNav DockPanel.Dock="Top" Pages="{Binding GamePages}" />
+            <views:NvidiaView DataContext="{Binding Nvidia}" />
+          </DockPanel>
         </TabItem>
 
         <TabItem Header="{loc:Tr tab.updates}" Tag="{loc:Tr nav.system}">
           <views:UpdatesView />
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.apps}" IsSelected="{Binding AppsActive, Mode=TwoWay}">
-          <views:AppsView />
+        <TabItem Header="{loc:Tr tab.appsstorage}" Classes.groupselected="{Binding AppsGroupSelected}" IsSelected="{Binding AppsActive, Mode=TwoWay}">
+          <DockPanel>
+            <views:SubNav DockPanel.Dock="Top" Pages="{Binding AppPages}" />
+            <views:AppsView />
+          </DockPanel>
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.cleanup}">
-          <views:CleanupView />
+        <TabItem Header="{loc:Tr tab.cleanup}" IsVisible="False">
+          <DockPanel>
+            <views:SubNav DockPanel.Dock="Top" Pages="{Binding AppPages}" />
+            <views:CleanupView />
+          </DockPanel>
         </TabItem>
 
-        <TabItem Header="{loc:Tr tab.history}">
+        <!-- Opened from the header, beside the count of changes it lists. -->
+        <TabItem Header="{loc:Tr tab.history}" IsVisible="False">
           <views:HistoryView />
         </TabItem>
 
