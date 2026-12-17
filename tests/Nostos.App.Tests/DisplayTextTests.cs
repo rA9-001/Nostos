@@ -34,7 +34,7 @@ public sealed class DisplayTextTests : IDisposable
     [Fact]
     public void A_shipped_profile_is_described_in_the_readers_language()
     {
-        var basic = new ProfileSummary("basic", "whatever the file says", 21);
+        var basic = new ProfileSummary("recommended", "whatever the file says", 14);
 
         Strings.Language = Language.English;
         var english = Describe(basic);

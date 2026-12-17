@@ -18,8 +18,8 @@ public sealed class MainWindowViewModelTests
         {
             FakeBackend.Tweak("perf.measured", TweakCategories.Performance, evidence: Evidence.Measured, applied: true, managed: true),
             FakeBackend.Tweak("perf.plausible", TweakCategories.Performance),
-            FakeBackend.Tweak("unused.one", TweakCategories.Unused),
-            FakeBackend.Tweak("unused.two", TweakCategories.Unused),
+            FakeBackend.Tweak("unused.one", TweakCategories.Interruptions),
+            FakeBackend.Tweak("unused.two", TweakCategories.Interruptions),
             FakeBackend.Tweak("ping.one", TweakCategories.Ping),
         },
     };
@@ -29,7 +29,7 @@ public sealed class MainWindowViewModelTests
     {
         var backend = Catalog();
         backend.Statuses.Add(FakeBackend.Tweak(
-            "unused.absent", TweakCategories.Unused, applied: true, applicable: false));
+            "unused.absent", TweakCategories.Interruptions, applied: true, applicable: false));
         return backend;
     }
 
@@ -96,7 +96,7 @@ public sealed class MainWindowViewModelTests
                 ("Performance & Gaming", "Performance", "perf.measured"),
                 (null, null, "perf.plausible"),
                 (null, "Ping", "ping.one"),
-                ("Windows", "Unused Features", "unused.one"),
+                ("Windows", "Interruptions", "unused.one"),
                 (null, null, "unused.two"),
             ],
             viewModel.Tweaks.Select(t => (t.SuperHeader, t.GroupHeader, t.Id)));
@@ -138,7 +138,7 @@ public sealed class MainWindowViewModelTests
         string[] categories =
         [
             TweakCategories.Performance, TweakCategories.Ping,
-            TweakCategories.Interruptions, TweakCategories.Unused,
+            TweakCategories.Interruptions, TweakCategories.Telemetry,
         ];
 
         foreach (var category in categories)
@@ -234,10 +234,10 @@ public sealed class MainWindowViewModelTests
         // Otherwise picking a category puts something unclickable back in the middle of the
         // list, which is the behaviour the sinking was meant to remove.
         var backend = WithUnavailable();
-        backend.Statuses.Add(FakeBackend.Tweak("unused.three", TweakCategories.Unused));
+        backend.Statuses.Add(FakeBackend.Tweak("unused.three", TweakCategories.Interruptions));
         var viewModel = await LoadedAsync(backend);
 
-        viewModel.SelectedCategory = TweakCategories.Unused;
+        viewModel.SelectedCategory = TweakCategories.Interruptions;
 
         Assert.Equal("unused.absent", viewModel.Tweaks[^1].Id);
     }
@@ -261,7 +261,7 @@ public sealed class MainWindowViewModelTests
         var viewModel = await LoadedAsync();
 
         Assert.Equal(
-            ["Performance", "Ping", "Unused Features"],
+            ["Performance", "Ping", "Interruptions"],
             viewModel.Tweaks.Where(t => t.HasGroupHeader).Select(t => t.GroupHeader));
 
         Assert.Equal(
@@ -289,7 +289,7 @@ public sealed class MainWindowViewModelTests
     {
         var viewModel = await LoadedAsync();
 
-        viewModel.SelectedCategory = TweakCategories.Unused;
+        viewModel.SelectedCategory = TweakCategories.Interruptions;
 
         Assert.Equal(
             ["unused.one", "unused.two"],
@@ -315,13 +315,13 @@ public sealed class MainWindowViewModelTests
         var viewModel = await LoadedAsync();
 
         // Not alphabetical, and the Gaming categories come first. Sorted A-Z the sidebar would
-        // open on "Unused Features", which is the least interesting thing the tool does.
+        // open on "Interruptions", which is not the first thing anyone comes for.
         Assert.Equal(
             [
                 MainWindowViewModel.AllCategories,
                 TweakCategories.Performance,
                 TweakCategories.Ping,
-                TweakCategories.Unused,
+                TweakCategories.Interruptions,
             ],
             viewModel.Categories);
     }
@@ -356,12 +356,12 @@ public sealed class MainWindowViewModelTests
     {
         var backend = Catalog();
         var viewModel = await LoadedAsync(backend);
-        viewModel.SelectedCategory = TweakCategories.Unused;
+        viewModel.SelectedCategory = TweakCategories.Interruptions;
 
         viewModel.RefreshCommand.Execute(null);
         await Task.Delay(50);
 
-        Assert.Equal(TweakCategories.Unused, viewModel.SelectedCategory);
+        Assert.Equal(TweakCategories.Interruptions, viewModel.SelectedCategory);
         Assert.Equal(2, viewModel.Tweaks.Count);
     }
 
@@ -410,7 +410,7 @@ public sealed class MainWindowViewModelTests
     {
         // Otherwise the detail panel keeps describing a tweak that is no longer in the list.
         var viewModel = await LoadedAsync();
-        viewModel.SelectedTweak = viewModel.Tweaks.First(t => t.Category == TweakCategories.Unused);
+        viewModel.SelectedTweak = viewModel.Tweaks.First(t => t.Category == TweakCategories.Interruptions);
 
         viewModel.SelectedCategory = TweakCategories.Performance;
 

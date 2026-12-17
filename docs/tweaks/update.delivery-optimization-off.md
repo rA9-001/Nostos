@@ -54,6 +54,6 @@ neighbour. That is a cost paid once per update against a benefit paid every even
 Reverting it (the **Revert** button on its row in the app, or the History tab) restores the previous value, removing it if the
 policy was never set. **Machine-scoped**, needs elevation.
 
-Related: [`services.delivery-optimization`](services.delivery-optimization.md) stops the service
-that does the work. Either is enough on its own. The policy is the gentler of the two, since it
-leaves the service in place for anything else that wants it.
+Stopping the Delivery Optimization service as well used to be offered separately; it was retired
+in 0.8.0, because this policy is enough on its own and leaves the service for anything else that
+wants it.

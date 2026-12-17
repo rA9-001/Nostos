@@ -17,7 +17,7 @@ There is no installer and nothing appears in Programs and Features. The one thin
 installed is the background service, and the app registers that itself on first launch.
 
 Windows will warn you on first run, because the build is not code-signed yet — see
-[docs/distribution.md](docs/distribution.md) for why, and
+[docs/distribution.md](distribution.md) for why, and
 [SECURITY.md](SECURITY.md) for what the program does and does not do. Every release publishes
 SHA-256 hashes and a build attestation, so you can check what you downloaded:
 
@@ -44,7 +44,7 @@ Everything the app writes outside its own folder lives in one place,
 To get rid of it, open **Settings** — the gear in the top right — and choose **Remove Nostos
 from this PC**. It undoes every change it made, deletes the service and the data folder, and
 then tells you the one folder you still have to delete. See
-[docs/uninstall.md](docs/uninstall.md), including how to do it by hand if the app will not
+[docs/uninstall.md](uninstall.md), including how to do it by hand if the app will not
 start.
 
 ### Giving it to someone else
@@ -59,7 +59,7 @@ assemblies beside it.
 
 Either way the build is self-contained, so the recipient needs nothing installed. They will get
 a SmartScreen warning on first launch because it is unsigned; see
-[docs/distribution.md](docs/distribution.md) for why, and for what is being done about it.
+[docs/distribution.md](distribution.md) for why, and for what is being done about it.
 
 ### Portable, in one file
 
@@ -286,7 +286,7 @@ currently carries the default route. Anything
 that needs to call an API, or whose revert is not "put the old value back", becomes a class in
 `src/Nostos.Tweaks/Native/` — and that friction is deliberate.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Layout
 
@@ -301,7 +301,7 @@ src/Nostos.App/      Avalonia desktop app. Bootstraps itself on launch; talks to
 tools/                        Maintainer tooling. Release signing. Never shipped.
 tests/                        1,769 tests, including catalog integrity rules enforced in CI.
 docs/tweaks/                  One page per tweak. Required.
-profiles/                     The three shipped profiles: Basic, Intermediate, Expert.
+profiles/                     The two shipped presets: Recommended and Security.
 ```
 
 `Core` deliberately has no Windows dependency and no NuGet packages, so the logic that decides
@@ -333,7 +333,7 @@ change your machine is short enough to read in full.
 - [x] Security: a check of the PC's protections, and a category of revertible hardening
 - [x] System check: refresh rate, memory channels and speed, GPU slot and more, read without WMI
 - [ ] Signed releases via [SignPath Foundation](https://signpath.org/) — see
-      [docs/distribution.md](docs/distribution.md)
+      [docs/distribution.md](distribution.md)
 
 ## A word on expectations
 

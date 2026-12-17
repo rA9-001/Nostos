@@ -286,9 +286,10 @@ public sealed class ProfileViewModel : ObservableObject
     [
         .. Tweaks
             .GroupBy(t => t.Category)
-            .OrderBy(g => TweakCategories.OrderOf(
-                TweakCategories.All.FirstOrDefault(c =>
-                    string.Equals(c.Name, g.Key, StringComparison.OrdinalIgnoreCase))?.Id ?? g.Key))
+            // By the category's id, read from the tweak: the heading is the translated name,
+            // and matching that against the English one sorted every German card A-Z.
+            .OrderBy(g => _lookup(g.First().Id) is { } t ? TweakCategories.GroupOf(t.Category) : TweakGroup.Windows)
+            .ThenBy(g => _lookup(g.First().Id) is { } t ? TweakCategories.OrderOf(t.Category) : int.MaxValue)
             .ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
             .Select(g => new ProfileCategoryGroup(
                 g.Key.Length == 0 ? Strings.Get("profiles.unknown") : g.Key, [.. g])),

@@ -596,12 +596,8 @@
   "profiles.progress": "{0} of {1}",
   "profiles.unknown": "not in this build",
   "profiles.applied": "{0} of {1} already applied",
-  "profile.basic.name": "Basic",
-  "profile.intermediate.name": "Intermediate",
-  "profile.expert.name": "Expert",
-  "profile.basic.description": "The uncontroversial set. Every change here is rated Safe, needs no reboot, and switches nothing off that you might be using: it stops background recording, hands the foreground game the CPU Windows was holding back, and gets notifications and update restarts out of your way. Apply it and forget it.",
-  "profile.intermediate.description": "Everything in Basic, plus the changes whose cost is a reboot or a trade-off worth naming: the kernel stays in RAM, the network card stops batching packets, Windows Update stops replacing your drivers, and the telemetry and advertising identifiers are turned off. Still nothing that switches a Windows feature off outright.",
-  "profile.expert.description": "Everything in Intermediate, plus turning Windows features off: services for hardware this PC does not have, the Xbox and Game Pass stack, search indexing, SysMain, and NTFS bookkeeping. Read the list before applying this one — if you use Game Pass, Bluetooth or file-content search, it will take them away.",
+  "profile.recommended.name": "Recommended",
+  "profile.recommended.description": "Changes nearly everyone is better off with, all rated Safe and none needing a restart: Windows stops recording gameplay in the background, stops suggesting and installing apps, stops restarting for updates while you are signed in and stops uploading updates to other PCs; menus open at once, Sticky Keys no longer pops up mid-game, and the advertising ID and feedback requests are off. Nothing you use is switched off.",
 
   // The three profiles this build ships. Keyed by profile name, and looked up with a fallback
   // to the text in the .json file itself, so a profile somebody wrote shows their own words.
@@ -671,7 +667,7 @@
 
   // =================== categories: the name and the claim each one makes
   "category.performance.name": "Performance",
-  "category.performance.promise": "Raises the FPS and evens out frametimes, by giving the game CPU, GPU or memory that Windows was spending on something else.",
+  "category.performance.promise": "Gives the program in front of you, games above all, the CPU and GPU time Windows was spending on background work. Expect fewer dips on a busy or modest PC, not more FPS on a fast one.",
   "category.input-lag.name": "Input Lag & Aim",
   "category.input-lag.promise": "Shortens or steadies the path from your mouse and keyboard to the screen, so the same movement always produces the same result.",
   "category.ping.name": "Ping",
@@ -684,12 +680,6 @@
   "category.telemetry.promise": "Stops Windows collecting, identifying and uploading what you do. Nothing here is about speed, and none of it is a substitute for the privacy settings Windows already offers.",
   "category.startup.name": "Startup & Boot",
   "category.startup.promise": "Shortens the gap between signing in and a machine that is actually ready, by removing work Windows schedules for itself in those first minutes.",
-  "category.unused.name": "Unused Features",
-  "category.unused.promise": "Turns off features this PC has but you do not use -- Bluetooth, printing, Xbox and Game Pass, Fax. You already know which of these you need; each one names what stops working.",
-  "category.services.name": "Background Services",
-  "category.services.promise": "Stops Windows services that run for nothing you use. Unlike the features above, these have no name you would recognise, so each one says what it is actually for. Frees a little memory and boot time; does not, on its own, promise you frames.",
-  "category.storage.name": "Disk & Filesystem",
-  "category.storage.promise": "Removes bookkeeping NTFS does on every file operation for the sake of software that is no longer here.",
 
   // ================================== update policy when checking is off
   "settings.policy.off": "Nostos will not check for updates. You can still check by hand, here.",
@@ -1736,7 +1726,7 @@
   "category.security.name": "Security",
   "category.security.promise": "Closes a way into this PC that most people never use, or turns on a protection Windows has and leaves off. Costs no speed and gains none.",
   "profile.security.name": "Security",
-  "profile.security.description": "Hardening that costs nothing you are likely to notice: SmartScreen and unwanted-program blocking on, programs on USB sticks kept from starting, LLMNR and Remote Assistance off, file extensions shown. Separate from the other three, so it goes with any of them. Remote Desktop and sign-in protection are left for you to decide on the Tweaks page.",
+  "profile.security.description": "Hardening that costs nothing you are likely to notice: SmartScreen and unwanted-program blocking on, programs on USB sticks kept from starting, LLMNR and Remote Assistance off, file extensions shown. Separate from Recommended, so it can be applied on its own. Remote Desktop and sign-in protection are left for you to decide on the Tweaks page.",
   "security.heading": "Security",
   "security.blurb": "How well this PC is protected, as Windows itself reports it, and which doors are open. Reading changes nothing, and Nostos never turns a protection off.",
   "check.action.security": "Open Windows Security",

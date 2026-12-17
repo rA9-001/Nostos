@@ -1,0 +1,58 @@
+{
+  "name": "recommended",
+  "description": "Changes nearly everyone is better off with, all rated Safe and none needing a restart: Windows stops recording gameplay in the background, stops suggesting and installing apps, stops restarting for updates while you are signed in and stops uploading updates to other PCs; menus open at once, Sticky Keys no longer pops up mid-game, and the advertising ID and feedback requests are off. Nothing you use is switched off.",
+  "order": 0,
+  "tweaks": [
+    {
+      "tweakId": "gamedvr.user-capture-off"
+    },
+    {
+      "tweakId": "shell.game-mode",
+      "options": {
+        "state": "on"
+      }
+    },
+    {
+      "tweakId": "shell.background-apps-off"
+    },
+    {
+      "tweakId": "shell.menu-show-delay",
+      "options": {
+        "delay": "instant"
+      }
+    },
+    {
+      "tweakId": "shell.startup-delay-off"
+    },
+    {
+      "tweakId": "shell.search-highlights-off"
+    },
+    {
+      "tweakId": "shell.suggestions-off"
+    },
+    {
+      "tweakId": "shell.widgets-off"
+    },
+    {
+      "tweakId": "input.accessibility-shortcuts-off"
+    },
+    {
+      "tweakId": "update.no-auto-restart"
+    },
+    {
+      "tweakId": "update.delivery-optimization-off",
+      "options": {
+        "mode": "off"
+      }
+    },
+    {
+      "tweakId": "privacy.advertising-id-off"
+    },
+    {
+      "tweakId": "privacy.tailored-experiences-off"
+    },
+    {
+      "tweakId": "privacy.feedback-requests-off"
+    }
+  ]
+}

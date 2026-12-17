@@ -26,10 +26,9 @@ No performance claim is attached.
 
 ## Trade-off
 
-New Windows features arrive up to a year later. Unlike
-[update.pin-windows-version](update.pin-windows-version.md) there is no date to remember: the delay
-runs out for each release by itself, well before the installed one stops being supported. If both
-are on, the pinned version wins.
+New Windows features arrive up to a year later. Unlike pinning a version (retired, see
+[retired tweaks](retired.md)) there is no date to remember: the delay runs out for each release by
+itself, well before the installed one stops being supported.
 
 ## Editions
 

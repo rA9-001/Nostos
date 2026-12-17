@@ -200,32 +200,21 @@ public sealed class CatalogIntegrityTests
     }
 
     /// <summary>
-    /// Basic, Intermediate and Expert are a ladder, and each rung contains the one below it.
-    ///
-    /// That is the whole claim the names make. If Intermediate could drop something Basic
-    /// applies, "everything in Basic, plus..." would be a lie, and somebody moving up a rung
-    /// would silently have a change reverted out from under them.
+    /// Recommended promises changes nearly everyone is better off with: every one rated Safe,
+    /// none needing a restart, none from the retired list. Its card says so in those words.
     /// </summary>
-    [Theory]
-    [InlineData("basic", "intermediate")]
-    [InlineData("intermediate", "expert")]
-    public void Each_profile_contains_the_one_below_it(string lower, string higher)
+    [Fact]
+    public void The_recommended_preset_is_safe_and_needs_no_restart()
     {
-        var below = Shipped.Single(p => p.Name == lower);
-        var above = Shipped.Single(p => p.Name == higher);
+        var recommended = Shipped.Single(p => p.Name == "recommended");
+        var byId = All.ToDictionary(t => t.Metadata.Id, t => t.Metadata, StringComparer.OrdinalIgnoreCase);
 
-        var missing = below.Tweaks
-            .Select(t => t.TweakId)
-            .Except(above.Tweaks.Select(t => t.TweakId), StringComparer.OrdinalIgnoreCase)
-            .OrderBy(id => id, StringComparer.Ordinal)
-            .ToList();
-
-        Assert.True(
-            missing.Count == 0,
-            $"'{higher}' says it contains everything in '{lower}' and is missing: "
-            + string.Join(", ", missing));
-
-        Assert.True(above.Tweaks.Count > below.Tweaks.Count, $"'{higher}' adds nothing to '{lower}'.");
+        foreach (var entry in recommended.Tweaks)
+        {
+            var tweak = byId[entry.TweakId];
+            Assert.True(tweak.Risk == Risk.Safe, $"{tweak.Id} is {tweak.Risk}");
+            Assert.False(tweak.RequiresReboot, $"{tweak.Id} needs a restart");
+        }
     }
 
     /// <summary>
@@ -380,7 +369,7 @@ public sealed class CatalogIntegrityTests
     [Fact]
     public void Every_pro_only_tweak_documents_the_edition_it_needs()
     {
-        foreach (var definition in RegistryTweakCatalog.LoadEmbedded().Where(d => d.ProOnly))
+        foreach (var definition in RegistryTweakCatalog.LoadEmbedded().Where(d => d.ProOnly && !CatalogFactory.RetiredIds.Contains(d.Id)))
         {
             var text = File.ReadAllText(
                 Path.Combine(RepoRoot, "docs", "tweaks", $"{definition.Id}.md"));

@@ -19,7 +19,7 @@ public sealed class ServiceTweakTests
             serviceName: serviceName,
             title: "Test",
             summary: "Test",
-            category: TweakCategories.Unused,
+            category: TweakCategories.Interruptions,
             evidence: Evidence.Plausible);
 
     [Theory]

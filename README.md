@@ -10,7 +10,7 @@ and can undo its changes wherever Windows allows it.
 
 | | |
 | --- | --- |
-| **Optimize** | A catalog of tweaks for performance, input lag, network and boot, with ready-made profiles; what starts with Windows; a network check that measures the line and fixes what old tuning tools left behind |
+| **Optimize** | A catalog of tweaks for performance, input lag, network and boot, with a Recommended preset; what starts with Windows; a network check that measures the line and fixes what old tuning tools left behind |
 | **Protect** | A security check of the PC -- antivirus, firewall, encryption, Secure Boot, remote access -- and hardening you can switch on and off |
 | **Gaming** | Per-game graphics settings for every installed game, and NVIDIA driver profiles |
 | **Windows** | Updates installed from one place, a table of what fills your drives, programs removed with what they leave behind, disk space reclaimed, a history of every change |
@@ -46,18 +46,18 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
   journal on disk *before* the machine is touched, so a crash, a bluescreen or a power cut
   still leaves **Revert everything** able to undo every tweak. What cannot be undone -- an
   installed update, a deleted cache -- says so before you do it.
-- **Every tweak carries an honest evidence rating** — `Measured` or `Plausible` — and every one
-  is listed, always. Several are documented as probably doing nothing on your machine, because
-  that is the truth.
+- **Every tweak carries an honest evidence rating** — `Measured` or `Plausible` — and the ones
+  that did nothing measurable on a current Windows were taken out rather than left in to pad the
+  list. Where one is still applied from an older version, the Tweaks page offers to undo it.
 - **Nothing touches a running game's memory.** No kernel driver, no injection, no hooking —
   only documented Win32 APIs from outside the process, so there is nothing for EAC, BattlEye or
   Vanguard to object to.
 - **Nothing runs while you play.** No process watcher, nothing reacting to a game starting. The
-  one background helper, the connection watcher, is optional, installed only if you ask for it,
-  and only ever writes down what it sees.
+  one background helper, the watcher, is optional, installed only if you ask for it, and only
+  fixes what you allowed it to.
 - **It never trades your security for speed.** No tweak turns off Defender, SmartScreen, account
   control or a processor mitigation, and a test in CI keeps it that way.
-- **Performance, security and Windows changes are kept apart.** Turning off the Fax service is a
+- **Performance, security and Windows changes are kept apart.** Turning off the print spooler is a
   reasonable thing to do and a dishonest thing to sell as a framerate tweak.
 - **Risky changes take a System Restore point first**, and services move to *Manual* rather than
   Disabled, so anything that turns out to need one still works.
@@ -72,7 +72,7 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 
 ## Status
 
-Early, but usable end to end. The engine, journal, safety machinery, a catalog of 111
+Early, but usable end to end. The engine, journal, safety machinery, a catalog of about 50
 tweaks, the LocalSystem service and the desktop app are all done and tested. 1,769 tests, no
 manual steps in CI.
 

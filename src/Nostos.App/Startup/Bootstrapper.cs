@@ -113,6 +113,7 @@ public sealed class Bootstrapper
             Directory.CreateDirectory(target);
 
             RetireSupersededProfiles(target);
+            RetireUneditedProfiles(target, ShippedState.Load());
 
             var assembly = Assembly.GetExecutingAssembly();
             var bundled = assembly.GetManifestResourceNames()
@@ -207,6 +208,33 @@ public sealed class Bootstrapper
     /// exists.
     /// </summary>
     private static readonly string[] SupersededProfiles = ["conservative", "competitive", "streaming"];
+
+    /// <summary>
+    /// The 0.7 ladder, replaced in 0.8 by one Recommended preset: most of what the upper rungs
+    /// added did nothing measurable and is retired from the catalog.
+    /// </summary>
+    private static readonly string[] RetiredProfiles = ["basic", "intermediate", "expert"];
+
+    /// <summary>
+    /// Moves aside a retired preset only when it is still exactly what this program wrote. One
+    /// the user edited is theirs now, and stays as their own preset.
+    /// </summary>
+    private static void RetireUneditedProfiles(string directory, ShippedState state)
+    {
+        foreach (var name in RetiredProfiles)
+        {
+            var path = Path.Combine(directory, name + ".json");
+            try
+            {
+                if (File.Exists(path) && state.WasWrittenByUs(name + ".json", ShippedState.HashOf(File.ReadAllBytes(path))))
+                    File.Move(path, path + ".superseded", overwrite: true);
+            }
+            catch (IOException)
+            {
+                // The worst case is an extra card, which the user can delete.
+            }
+        }
+    }
 
     /// <summary>
     /// Moves a superseded profile aside rather than deleting it.

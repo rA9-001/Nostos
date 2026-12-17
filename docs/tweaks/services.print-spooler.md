@@ -1,8 +1,8 @@
 # services.print-spooler
 
-**Group:** Windows · **Improves:** Unused Features · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** no
+**Group:** Windows · **Improves:** Startup & Boot · **Risk:** Moderate · **Evidence:** Plausible · **Scope:** Machine · **Reboot:** no
 
-> Turns off features this PC has but you do not use -- Bluetooth, printing, Xbox and Game Pass, Fax. You already know which of these you need; each one names what stops working.
+> Shortens the gap between signing in and a machine that is actually ready, by removing work Windows schedules for itself in those first minutes. On a PC that never prints, the spooler is such work, and a long-standing way in for attacks (PrintNightmare).
 
 ## What it changes
 

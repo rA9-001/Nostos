@@ -58,17 +58,15 @@ The tweaks on this page sit in **three different categories**, on purpose:
 | Tweak | Category |
 |---|---|
 | `stability.driver-search-off` | Crashes & Freezes |
-| `update.active-hours` | Interruptions |
-| `update.no-restart-notifications` | Interruptions |
-| `update.pin-windows-version` | Interruptions |
 | `update.delay-feature-updates` | Interruptions |
 | `update.delay-monthly-updates` | Interruptions |
 | `update.no-auto-restart` | Interruptions |
-| `update.notify-before-download` | Interruptions |
 | `update.delivery-optimization-off` | Ping |
-| `update.store-auto-download-off` | Ping |
-| `services.delivery-optimization` | Background Services |
-| `services.windows-insider` | Background Services |
+
+Five more were retired in 0.8.0 (see [retired tweaks](tweaks/retired.md)): pinning the Windows
+version, fixed active hours, silencing the restart notice, asking before every download, and
+stopping Store updates. Each either went stale, hid something that should be seen, or held back
+security fixes.
 
 That spread is not an accident to be tidied up. A category in this program is **a claim about
 what a tweak does for the player**, and "which
@@ -130,7 +128,7 @@ page.
 
 | Group | What is in it |
 |---|---|
-| **Recommended** | What suits almost every PC: the same two the Basic profile turns on. |
+| **Recommended** | What suits almost every PC: the same two the Recommended preset turns on. |
 | **Optional** | Safe, and worth it only to somebody the thing bothers. |
 | **Advanced** | Folded away. Can leave a PC without updates or drivers it needed, or does nothing on most PCs. |
 
@@ -159,14 +157,11 @@ stop the parts that interrupt you.**
 
 ## Editions
 
-Four of these are policies that **Windows Home ignores outright**: `update.pin-windows-version`,
-`update.delay-feature-updates`, `update.delay-monthly-updates` and `update.store-auto-download-off`. They are marked `proOnly` in
+Two of these are policies that **Windows Home ignores outright**:
+`update.delay-feature-updates` and `update.delay-monthly-updates`. They are marked `proOnly` in
 the catalog and report themselves not applicable on Home rather than writing a value that would
-sit in the registry doing nothing.
-
-See [update.pin-windows-version](tweaks/update.pin-windows-version.md) for why that matters more
-than it sounds: those policies are the one class of registry value where every observable sign
-says the change worked and nothing happened.
+sit in the registry doing nothing. That matters more than it sounds: those policies are the one
+class of registry value where every observable sign says the change worked and nothing happened.
 
 ## Ordinary tweaks
 

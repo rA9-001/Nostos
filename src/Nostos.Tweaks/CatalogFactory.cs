@@ -26,9 +26,83 @@ public static class CatalogFactory
     /// </summary>
     public static readonly IReadOnlySet<string> RetiredIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
+        // ---- 0.7.1
         // Goes stale: a pinned version stops getting security updates once it is out of
         // service. "Wait a year before the big Windows upgrade" does the job without that.
         "update.pin-windows-version",
+
+        // ---- 0.8.0: the catalog cut to what does something a person can notice.
+
+        // Nothing measurable on a current Windows: values the scheduler, the memory manager or
+        // NTFS already handle, or that only matter on hardware nobody games on any more.
+        "mmcss.system-responsiveness",
+        "mmcss.network-throttling-off",
+        "mmcss.games-task-priority",
+        "network.qos-reserved-bandwidth",
+        "network.tcp-latency",
+        "input.device-queue-size",
+        "cpu.priority-separation",
+        "memory.paging-executive",
+        "memory.prefetch-tuning",
+        "memory.svchost-split-threshold",
+        "storage.ntfs-last-access-off",
+        "storage.ntfs-8dot3-off",
+        "power.throttling-off",
+        "process.game-tuning",
+        "process.persistent-priority",
+
+        // The same as another entry, or one click in Windows' own Settings.
+        "gamedvr.policy-off",
+        "services.delivery-optimization",
+        "shell.notifications-off",
+        "shell.transparency-off",
+        "update.active-hours",
+        "update.no-restart-notifications",
+
+        // Costs more than it gives: hides what should be seen, holds back security fixes,
+        // or breaks sleep, games or the network on some PCs.
+        "graphics.fullscreen-optimizations-off",
+        "gpu.tdr-delay",
+        "stability.no-restart-on-bluescreen",
+        "power.modern-standby-off",
+        "network.ipv6-components",
+        "update.notify-before-download",
+        "update.store-auto-download-off",
+        "network.receive-coalescing-off",
+        "network.flow-control-off",
+
+        // Services Windows does not start on its own anyway (Manual or trigger start), so
+        // "stop it starting at boot" changes nothing; or that other parts of Windows need.
+        "services.error-reporting",
+        "services.diagnostic-policy",
+        "services.program-compatibility",
+        "services.remote-registry",
+        "services.fax",
+        "services.bluetooth",
+        "services.touch-keyboard",
+        "services.payments-nfc",
+        "services.geolocation",
+        "services.downloaded-maps",
+        "services.retail-demo",
+        "services.windows-insider",
+        "services.xbox-accessory",
+        "services.xbox-live-auth",
+        "services.xbox-game-save",
+        "services.xbox-networking",
+        "services.push-notifications",
+        "services.printer-notifications",
+        "services.smart-card",
+        "services.sensors",
+        "services.phone",
+        "services.wallet",
+        "services.parental-controls",
+        "services.offline-files",
+        "services.windows-backup",
+        "services.wmp-network-sharing",
+        "services.internet-sharing",
+        "services.netbios-helper",
+        "services.link-tracking",
+        "services.alljoyn-router",
     };
 
     /// <summary>What the catalog offers.</summary>

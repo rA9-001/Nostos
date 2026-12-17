@@ -2,7 +2,7 @@
 
 **Group:** Performance & Gaming · **Improves:** Performance · **Risk:** Safe · **Evidence:** Plausible · **Scope:** User · **Reboot:** no
 
-> Raises the FPS and evens out frametimes, by giving the game CPU, GPU or memory that Windows was spending on something else.
+> Gives the program in front of you, games above all, the CPU and GPU time Windows was spending on background work. Expect fewer dips on a busy or modest PC, not more FPS on a fast one.
 ## What it changes
 
 | Key | Value | To |

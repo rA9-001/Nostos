@@ -204,7 +204,7 @@ public sealed class UpdatesTabTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_what_the_Basic_profile_turns_on_is_recommended_and_the_rest_that_can_harm_is_folded_away()
+    public async Task Only_what_the_Recommended_profile_turns_on_is_recommended_and_the_rest_that_can_harm_is_folded_away()
     {
         var (window, _) = await WholePageAsync();
 
@@ -363,9 +363,8 @@ public sealed class UpdatesTabTests : IDisposable
         Assert.NotEmpty(byName);
         Assert.All(byName, id => Assert.Contains(id, tagged));
 
-        // And the two that would be easy to miss, because their ids say something else.
+        // And the one that would be easy to miss, because its id says something else.
         Assert.Contains("stability.driver-search-off", tagged);
-        Assert.Contains("services.delivery-optimization", tagged);
     }
 
     /// <summary>

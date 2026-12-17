@@ -140,7 +140,7 @@ public sealed class CatalogParsingTests
                 "service": "TestSvc",
                 "title": "Stop the test service starting at boot",
                 "summary": "Exists only in this test.",
-                "category": "unused",
+                "category": "startup",
                 "evidence": "Plausible"
               }
             ]
@@ -188,7 +188,7 @@ public sealed class CatalogParsingTests
         Assert.All(definitions, d => Assert.StartsWith("services.", d.Id, StringComparison.Ordinal));
         Assert.Equal(
             definitions.Count,
-            CatalogFactory.CreateAll().OfType<Nostos.Tweaks.Native.WindowsServiceTweak>().Count());
+            CatalogFactory.Everything().OfType<Nostos.Tweaks.Native.WindowsServiceTweak>().Count());
     }
 
     // --------------------------------------------------------- adapters.json
@@ -223,6 +223,6 @@ public sealed class CatalogParsingTests
         Assert.All(definitions, d => Assert.NotEmpty(d.Keywords));
         Assert.Equal(
             definitions.Count,
-            CatalogFactory.CreateAll().OfType<Nostos.Tweaks.Native.NetworkAdapterTweak>().Count());
+            CatalogFactory.Everything().OfType<Nostos.Tweaks.Native.NetworkAdapterTweak>().Count());
     }
 }

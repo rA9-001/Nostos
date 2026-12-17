@@ -590,12 +590,8 @@
   "profiles.progress": "{0} von {1}",
   "profiles.unknown": "in dieser Version nicht enthalten",
   "profiles.applied": "{0} von {1} bereits angewendet",
-  "profile.basic.name": "Basic",
-  "profile.intermediate.name": "Intermediate",
-  "profile.expert.name": "Expert",
-  "profile.basic.description": "Der unstrittige Satz. Jede Änderung hier ist als Sicher eingestuft, braucht keinen Neustart und schaltet nichts ab, was Sie vielleicht nutzen: Sie beendet die Hintergrundaufzeichnung, gibt dem Spiel im Vordergrund die CPU, die Windows zurückgehalten hat, und schafft Benachrichtigungen und Update-Neustarts aus dem Weg. Anwenden und vergessen.",
-  "profile.intermediate.description": "Alles aus Basic, dazu die Änderungen, deren Preis ein Neustart oder ein benennbarer Kompromiss ist: Der Kernel bleibt im RAM, die Netzwerkkarte bündelt keine Pakete mehr, Windows Update ersetzt Ihre Treiber nicht mehr, und die Telemetrie- und Werbekennungen werden abgeschaltet. Immer noch nichts, was eine Windows-Funktion ganz abschaltet.",
-  "profile.expert.description": "Alles aus Intermediate, dazu das Abschalten von Windows-Funktionen: Dienste für Hardware, die dieser PC nicht hat, der Xbox- und Game-Pass-Unterbau, die Suchindizierung, SysMain und die NTFS-Buchführung. Lesen Sie die Liste, bevor Sie dieses Profil anwenden — wenn Sie Game Pass, Bluetooth oder die Suche in Dateiinhalten nutzen, nimmt es sie Ihnen weg.",
+  "profile.recommended.name": "Empfohlen",
+  "profile.recommended.description": "Änderungen, von denen fast jeder profitiert, alle als Sicher eingestuft und ohne Neustart: Windows zeichnet nicht mehr im Hintergrund auf, schlägt keine Apps mehr vor und installiert sie nicht, startet nicht mehr für Updates neu, während Sie angemeldet sind, und lädt keine Updates mehr an andere PCs hoch; Menüs öffnen sofort, Einrastfunktion springt nicht mehr mitten im Spiel auf, und Werbe-ID und Feedback-Anfragen sind aus. Nichts, was Sie nutzen, wird abgeschaltet.",
 
   // Die drei mitgelieferten Profile. Der Name selbst wird nicht übersetzt: Er ist die Kennung,
   // die die Kommandozeile und der Dateiname verwenden.
@@ -661,7 +657,7 @@
 
   // =================== categories: the name and the claim each one makes
   "category.performance.name": "Performance",
-  "category.performance.promise": "Erhöht die FPS und glättet die Frametimes, indem dem Spiel CPU, GPU oder Arbeitsspeicher überlassen wird, den Windows anderweitig verbraucht hat.",
+  "category.performance.promise": "Überlässt dem Programm im Vordergrund, vor allem Spielen, die CPU- und GPU-Zeit, die Windows für Hintergrundarbeit verbraucht hat. Weniger Einbrüche auf einem ausgelasteten oder schwächeren PC, nicht mehr FPS auf einem schnellen.",
   "category.input-lag.name": "Input Lag & Aim",
   "category.input-lag.promise": "Verkürzt oder stabilisiert den Weg von Maus und Tastatur zum Bildschirm, sodass dieselbe Bewegung immer dasselbe Ergebnis liefert.",
   "category.ping.name": "Ping",
@@ -674,12 +670,6 @@
   "category.telemetry.promise": "Verhindert, dass Windows aufzeichnet, zuordnet und hochlädt, was Sie tun. Nichts davon betrifft die Geschwindigkeit, und keines ersetzt die Datenschutzeinstellungen, die Windows ohnehin anbietet.",
   "category.startup.name": "Startup & Boot",
   "category.startup.promise": "Verkürzt die Zeit zwischen der Anmeldung und einem Rechner, der wirklich bereit ist, indem Arbeit entfällt, die Windows sich für diese ersten Minuten selbst vornimmt.",
-  "category.unused.name": "Unused Features",
-  "category.unused.promise": "Schaltet Funktionen ab, die dieser PC zwar hat, die Sie aber nicht nutzen — Bluetooth, Drucken, Xbox und Game Pass, Fax. Sie wissen selbst, welche davon Sie brauchen; bei jeder steht, was danach nicht mehr funktioniert.",
-  "category.services.name": "Background Services",
-  "category.services.promise": "Beendet Windows-Dienste, die für nichts laufen, das Sie verwenden. Anders als bei den Funktionen darüber trägt keiner davon einen Namen, den man kennt — deshalb steht bei jedem, wofür er tatsächlich da ist. Gibt etwas Arbeitsspeicher und Startzeit frei; verspricht für sich genommen aber keine zusätzlichen FPS.",
-  "category.storage.name": "Disk & Filesystem",
-  "category.storage.promise": "Entfernt Buchführung, die NTFS bei jedem Dateizugriff für Software erledigt, die es längst nicht mehr gibt.",
 
   // ================================== update policy when checking is off
   "settings.policy.off": "Nostos sucht nicht nach Updates. Von Hand prüfen können Sie hier weiterhin.",
@@ -1725,8 +1715,8 @@
   "group.security.description": "Änderungen, die diesen PC schwerer angreifbar machen.",
   "category.security.name": "Security",
   "category.security.promise": "Schließt einen Zugang zu diesem PC, den die meisten nie nutzen, oder schaltet einen Schutz ein, den Windows hat und auslässt. Kostet kein Tempo und bringt keines.",
-  "profile.security.name": "Security",
-  "profile.security.description": "Absicherung, die Sie im Alltag kaum bemerken: SmartScreen und das Blockieren unerwünschter Programme an, Programme auf USB-Sticks starten nicht mehr, LLMNR und Remoteunterstützung aus, Dateiendungen sichtbar. Unabhängig von den anderen drei und mit jedem davon kombinierbar. Remotedesktop und der Schutz der Anmeldedaten bleiben Ihre Entscheidung auf der Tweaks-Seite.",
+  "profile.security.name": "Sicherheit",
+  "profile.security.description": "Absicherung, die Sie im Alltag kaum bemerken: SmartScreen und das Blockieren unerwünschter Programme an, Programme auf USB-Sticks starten nicht mehr, LLMNR und Remoteunterstützung aus, Dateiendungen sichtbar. Unabhängig von „Empfohlen“ und auch allein anwendbar. Remotedesktop und der Schutz der Anmeldedaten bleiben Ihre Entscheidung auf der Tweaks-Seite.",
   "security.heading": "Sicherheit",
   "security.blurb": "Wie gut dieser PC geschützt ist, so wie Windows selbst es meldet, und welche Türen offen stehen. Das Lesen ändert nichts, und Nostos schaltet nie einen Schutz ab.",
   "check.action.security": "Windows-Sicherheit öffnen",

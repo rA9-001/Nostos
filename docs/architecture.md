@@ -489,12 +489,12 @@ Neither has been started.
 
 ## Categories are claims, not folders
 
-A tweak's `category` names the thing a person would notice if it worked. There are eleven, they
+A tweak's `category` names the thing a person would notice if it worked. There are eight, they
 live in `TweakCategories`, the set is closed, and each one sits in one of three **groups**:
 
 | Group | Id | Shown as | What filing a tweak here claims |
 | --- | --- | --- | --- |
-| Performance & Gaming | `performance` | Performance | Raises the FPS *and* evens out frametimes, by freeing CPU, GPU or memory Windows was spending elsewhere |
+| Performance & Gaming | `performance` | Performance | Gives the program in front of you the CPU and GPU time Windows was spending on background work: fewer dips, not more FPS on a fast PC |
 | Performance & Gaming | `input-lag` | Input Lag & Aim | Shortens or steadies the path from mouse and keyboard to screen |
 | Performance & Gaming | `ping` | Ping | Cuts round-trip network latency, or stops Windows adding delay of its own |
 | Performance & Gaming | `stability` | Crashes & Freezes | Fixes a specific fault that shows up while playing, rather than making a working machine faster |
@@ -502,26 +502,12 @@ live in `TweakCategories`, the set is closed, and each one sits in one of three 
 | Windows | `telemetry` | Telemetry & Privacy | Stops Windows collecting, identifying and uploading what you do. **Not about speed.** |
 | Windows | `startup` | Startup & Boot | Shortens the gap between signing in and a machine that is actually ready |
 | Windows | `interruptions` | Interruptions | Stops things appearing over what you are doing, stealing focus, or restarting the machine |
-| Windows | `unused` | Unused Features | Turns off a feature you can recognise and do not use — Bluetooth, printing, Xbox, Fax. **Does not promise frames.** |
-| Windows | `services` | Background Services | Stops a service with no user-visible feature attached, where the reader has no basis for an opinion. **Does not promise frames.** |
-| Windows | `storage` | Disk & Filesystem | Removes NTFS bookkeeping done for software that is no longer here |
 
-`unused` and `services` are worth a paragraph, because the pair replaced a category that was
-not one. `unused` held twenty tweaks and every one of them was a service, so "Unused Features"
-described nothing: there was no distinction being drawn, only a name implying one. The line
-between them now is **who is qualified to decide**. Everything in `unused` names something the
-reader recognises — Bluetooth, printing, Xbox, Fax — and can settle in a second, from facts
-about their own life this program has no access to. Everything in `services` names something
-almost nobody has heard of, where the reader has no basis for an opinion and the tweak has to
-supply one. That is a real difference in how the two lists get read, which is what a category is
-for; "is it a service?" would not have been, because they are all services.
+Three more, `unused`, `services` and `storage`, held services Windows does not start on its own
+and NTFS bookkeeping nothing measurable came of. They went with those tweaks in 0.8.0; the
+four services that remain are filed under `startup`.
 
-The Xbox services sit in `unused` rather than in a category of their own. They were separated
-on the argument that they are one decision rather than four — true, and equally true of
-printing, of Bluetooth and of Fax. "Do you use Game Pass?" is the same shape of question as
-"do you have a printer?", so it belongs in the same list, not in a fourth sidebar entry.
-
-The five Windows categories were one bucket, `background`, until it held 38 of the 84 tweaks —
+The Windows categories were one bucket, `background`, until it held 38 of the 84 tweaks —
 nearly half the catalog under a single heading, thirty of them the same sentence with a
 different service name in it. A bucket that large is not a category, it is the absence of one:
 nothing in it could be found except by reading all of it, and its promise had to stay vague
@@ -608,11 +594,10 @@ deliberately narrower than it used to be, and the line it draws is between a *pr
 *fault*.
 
 A preference is a service whose absence is a decision somebody can weigh up in advance: no Xbox
-controller, no Bluetooth, no printer, no Game Pass. Those are in the catalog now, with pages
-that say plainly which one breaks the controller. `XboxGipSvc` used to be protected on the
-grounds that disabling it is the most common way these tools break the exact thing they were
-run for — which is true, and is now the first paragraph of
-[its docs page](tweaks/services.xbox-accessory.md) instead of a refusal.
+controller, no Bluetooth, no printer, no Game Pass. Since 0.8.0 the catalog offers only the four
+services Windows really does start at boot (search indexing, SysMain, the print spooler and the
+telemetry collector); the rest started on demand anyway, so switching them to Manual changed
+nothing. See [retired tweaks](tweaks/retired.md).
 
 A fault is a service whose absence is an outcome nobody wanted and nobody connects back to a
 program they ran once: no sound, no sign-in, no DHCP lease, no boot. Those stay refused. So does

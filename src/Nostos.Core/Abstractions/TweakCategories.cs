@@ -87,9 +87,6 @@ public static class TweakCategories
     public const string Interruptions = "interruptions";
     public const string Telemetry = "telemetry";
     public const string Startup = "startup";
-    public const string Unused = "unused";
-    public const string Services = "services";
-    public const string Storage = "storage";
 
     public static IReadOnlyList<TweakCategory> All { get; } =
     [
@@ -110,8 +107,9 @@ public static class TweakCategories
             // then had to guess at.
             // "FPS", not "framerate": it is what this audience says in both languages, and the
             // German table is held to the same glossary. See StringTableTests.
-            Promise = "Raises the FPS and evens out frametimes, by giving the game CPU, "
-                    + "GPU or memory that Windows was spending on something else.",
+            Promise = "Gives the program in front of you, games above all, the CPU and GPU time "
+                    + "Windows was spending on background work. Expect fewer dips on a busy or "
+                    + "modest PC, not more FPS on a fast one.",
         },
         new()
         {
@@ -193,73 +191,11 @@ public static class TweakCategories
         {
             Id = Startup,
             Group = TweakGroup.Windows,
-            Keywords = ["startup", "boot", "start-up", "login", "sign-in", "prefetch", "superfetch", "indexing"],
+            Keywords = ["startup", "boot", "start-up", "login", "sign-in", "prefetch", "superfetch", "indexing", "printer", "print spooler", "services"],
             Name = "Startup & Boot",
             Order = 7,
             Promise = "Shortens the gap between signing in and a machine that is actually ready, "
                     + "by removing work Windows schedules for itself in those first minutes.",
-        },
-        // These two were one bucket, and the bucket was called Unused Features while holding
-        // twenty tweaks that were all services. So the label described nothing: there was no
-        // distinction being drawn, only a name that implied one.
-        //
-        // The line between them is who is qualified to decide. Everything in Unused Features
-        // names something the reader recognises -- Bluetooth, printing, Xbox, Fax -- and can
-        // therefore settle in a second, from facts about their own life that this program has
-        // no access to. Everything in Services names something almost nobody has heard of, where
-        // the reader has no basis for an opinion and the tweak has to supply one.
-        //
-        // That is a real difference in how the two lists get read, which is what a category is
-        // for. "Is it a service?" would not have been: they are all services.
-        new()
-        {
-            Id = Unused,
-            Group = TweakGroup.Windows,
-            Keywords =
-            [
-                "unused", "bloat", "debloat", "cleanup", "fax", "bluetooth", "printer",
-                "smart card", "nfc", "sensors", "xbox", "game pass", "game bar", "gamebar",
-            ],
-            Name = "Unused Features",
-            Order = 8,
-            // The Xbox services live here rather than in a category of their own. They were
-            // separated on the argument that they are one decision rather than four, which is
-            // true -- and it is equally true of printing, of Bluetooth and of Fax. "Do you use
-            // Game Pass?" is the same shape of question as "do you have a printer?", so it
-            // belongs in the same list as those, not in a fourth sidebar entry of its own.
-            Promise = "Turns off features this PC has but you do not use -- Bluetooth, printing, "
-                    + "Xbox and Game Pass, Fax. You already know which of these you need; each "
-                    + "one names what stops working.",
-        },
-        new()
-        {
-            Id = Services,
-            Group = TweakGroup.Windows,
-            Keywords =
-            [
-                "services", "background", "netbios", "alljoyn", "remote registry",
-                "link tracking", "offline files", "backup", "plumbing",
-            ],
-            Name = "Background Services",
-            Order = 9,
-            // The honest home for a service with no user-visible feature attached. Turning off
-            // Distributed Link Tracking is a reasonable thing to do and a dishonest thing to
-            // sell as a framerate tweak, and this bucket is what lets the catalog offer it
-            // without making that claim.
-            Promise = "Stops Windows services that run for nothing you use. Unlike the features "
-                    + "above, these have no name you would recognise, so each one says what it "
-                    + "is actually for. Frees a little memory and boot time; does not, on its "
-                    + "own, promise you frames.",
-        },
-        new()
-        {
-            Id = Storage,
-            Group = TweakGroup.Windows,
-            Keywords = ["disk", "ssd", "hdd", "ntfs", "filesystem", "file system", "storage", "writes"],
-            Name = "Disk & Filesystem",
-            Order = 10,
-            Promise = "Removes bookkeeping NTFS does on every file operation for the sake of "
-                    + "software that is no longer here.",
         },
     ];
 
