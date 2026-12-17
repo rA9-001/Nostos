@@ -229,7 +229,7 @@ public sealed class OptimizerDaemon
         return new TweakSummary(
             m.Id, m.Title, m.Summary, m.Category, m.Scope, m.Lifetime,
             m.Risk, m.Evidence, m.RequiresReboot, m.RequiresElevation, m.Choices,
-            m.TakesTargetProcess, m.Tags);
+            m.TakesTargetProcess, m.Tags, m.Retired);
     }
 
     private async Task<List<TweakStatusSummary>> StatusAsync(ChangeRequest? request, CancellationToken ct)
@@ -247,7 +247,7 @@ public sealed class OptimizerDaemon
                 s.Metadata.Id, s.Metadata.Title, s.Metadata.Summary, s.Metadata.Category,
                 s.Metadata.Scope, s.Metadata.Lifetime, s.Metadata.Risk, s.Metadata.Evidence,
                 s.Metadata.RequiresReboot, s.Metadata.RequiresElevation, s.Metadata.Choices,
-                s.Metadata.TakesTargetProcess, s.Metadata.Tags),
+                s.Metadata.TakesTargetProcess, s.Metadata.Tags, s.Metadata.Retired),
             s.State.IsApplied,
             s.IsManagedByUs,
             s.State.Description,

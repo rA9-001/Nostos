@@ -33,15 +33,29 @@ public static class ReinstallGuard
     ];
 
     /// <summary>
+    /// Folders named after a publisher rather than a program. "Microsoft Visual Studio Code"
+    /// starts with "Microsoft", and %APPDATA%\Microsoft holds the state of Windows itself;
+    /// moving it aside for a reinstall would break every other program that keeps data there.
+    /// </summary>
+    private static readonly HashSet<string> Publishers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft", "Google", "Mozilla", "Adobe", "Apple", "Intel", "NVIDIA", "AMD", "Realtek",
+        "Logitech", "Razer", "Corsair", "Steam", "Valve", "Epic", "Oracle", "Sun", "Packages",
+        "Programs", "Temp", "Windows", "JetBrains", "Electronic", "Ubisoft", "Riot", "Blizzard",
+        "Autodesk", "Dell", "Lenovo", "HP", "ASUS", "Acer", "Samsung", "Sony", "Canon", "Brother",
+        "Mullvad", "Proton",
+    };
+
+    /// <summary>
     /// The folders in this account's profile that hold the program's data. Wider than the
     /// uninstaller's search on purpose: "Docker Desktop" keeps its data under "Docker" and
     /// ".docker". That is safe here and only here, because nothing found is deleted, only moved
-    /// and put back.
+    /// and put back -- and only for a first word that is not a publisher's name.
     /// </summary>
     public static IReadOnlyList<string> DataFolders(InstalledApp app)
     {
-        var names = Leftovers.NameVariants(app.Name).ToList();
-        if (Leftovers.Clean(app.Name).Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var first, _, ..] && first.Length >= 4)
+        var names = Leftovers.NameVariants(app.Name).Where(n => !Publishers.Contains(n)).ToList();
+        if (FirstWord(app) is { } first)
             names.Add(first);
 
         var install = app.InstallLocation is { Length: > 0 } location ? Full(location) : null;
@@ -100,8 +114,7 @@ public static class ReinstallGuard
             }
         }
 
-        var first = Leftovers.Clean(app.Name).Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        if (first is { Length: >= 4 })
+        if (FirstWord(app) is { } first)
         {
             foreach (var distro in await WslDistrosAsync().ConfigureAwait(false))
             {
@@ -213,6 +226,13 @@ public static class ReinstallGuard
 
         return recovered;
     }
+
+    /// <summary>The program's first word when it names the program, not its publisher.</summary>
+    private static string? FirstWord(InstalledApp app)
+        => Leftovers.Clean(app.Name).Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var first, _, ..]
+           && first.Length >= 4 && !Publishers.Contains(first)
+            ? first
+            : null;
 
     private static string Full(string path) => Path.GetFullPath(path).TrimEnd('\\');
 

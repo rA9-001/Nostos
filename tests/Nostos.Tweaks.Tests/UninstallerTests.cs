@@ -67,6 +67,14 @@ public sealed class UninstallerTests
         Assert.False(RecycleBin.IsProtected(Path.Combine(profile, "SomeProgram")));
     }
 
+    [Fact]
+    public void A_network_share_has_no_recycle_bin_and_is_refused_rather_than_deleted()
+    {
+        // "Recycling" on a share is a permanent delete; the shell does not say so.
+        Assert.False(RecycleBin.HasRecycleBin(@"\\server\share\folder"));
+        Assert.True(RecycleBin.HasRecycleBin(Path.GetTempPath()));
+    }
+
     // ------------------------------------------------------------------ what is scanned at all
 
     [Theory]
@@ -199,8 +207,12 @@ public sealed class UninstallerTests
 
         Assert.Equal("msiexec.exe", file);
         Assert.Contains("/x {2A3F1B44-8E7C-4C0A-9A21-1C1B4E3D5F60}", arguments, StringComparison.Ordinal);
-        Assert.Contains("/qn", arguments, StringComparison.Ordinal);
+        // Installed for every account: /qn could not ask for administrator rights and would fail.
+        Assert.Contains("/passive", arguments, StringComparison.Ordinal);
         Assert.True(silent);
+
+        var perUser = App(source: AppSource.User, uninstall: "MsiExec.exe /I{2A3F1B44-8E7C-4C0A-9A21-1C1B4E3D5F60}");
+        Assert.Contains("/qn", AppRemoval.CommandFor(perUser).Arguments, StringComparison.Ordinal);
     }
 
     [Fact]

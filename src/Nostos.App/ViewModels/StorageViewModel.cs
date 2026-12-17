@@ -252,7 +252,7 @@ public sealed class StorageViewModel : ObservableObject
     public AsyncCommand CancelRecycleAllCommand { get; }
     public AsyncCommand ConfirmRecycleAllCommand { get; }
 
-    private IEnumerable<LookRow> BinRows => Looks.Where(l => l.IsFile);
+    private IEnumerable<LookRow> BinRows => Looks.Where(l => l.IsFile && l.Item.IsSure);
 
     /// <summary>More than one item can go to the bin, so a button for all of them is worth its place.</summary>
     public bool CanRecycleAll => BinRows.Count() > 1;
@@ -436,9 +436,10 @@ public sealed class StorageViewModel : ObservableObject
             _drive = _facts.FirstOrDefault(d => d.IsSystem)?.Root ?? _facts.FirstOrDefault()?.Root;
             Rebuild();
 
-            await _appsMeasured().ConfigureAwait(true);
-            var looks = await Task.Run(() => _source.WorthALook(DateTime.UtcNow), cancel.Token).ConfigureAwait(true);
-            Looks = [.. looks.Select(Row)];
+            // Worth a look alongside the scan rather than before it: it reads Downloads, the
+            // game libraries and Prefetch, and the drive's table should not wait for any of it.
+            var appsReady = _appsMeasured();
+            var looks = LoadLooksAsync(appsReady, cancel.Token);
             var places = await Task.Run(_source.Places, cancel.Token).ConfigureAwait(true);
 
             // The drive being looked at first, so its table is not waiting for a backup disk.
@@ -459,10 +460,13 @@ public sealed class StorageViewModel : ObservableObject
                 }
 
                 var tree = await scan.ConfigureAwait(true);
+                await appsReady.ConfigureAwait(true);
                 cancel.Token.ThrowIfCancellationRequested();
                 _maps[drive.Root] = new StorageMap(tree, _apps().Select(a => a.Location?.Path).OfType<string>(), places, used);
                 Rebuild();
             }
+
+            await looks.ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
@@ -474,6 +478,14 @@ public sealed class StorageViewModel : ObservableObject
     }
 
     public void Stop() => _cancel?.Cancel();
+
+    private async Task LoadLooksAsync(Task appsReady, CancellationToken cancel)
+    {
+        await appsReady.ConfigureAwait(true);
+        var found = await Task.Run(() => _source.WorthALook(DateTime.UtcNow), cancel).ConfigureAwait(true);
+        cancel.ThrowIfCancellationRequested();
+        Looks = [.. found.Select(Row)];
+    }
 
     private void Rebuild()
     {
@@ -697,7 +709,8 @@ public sealed class StorageRow(StorageEntry entry, AppItemViewModel? app, long l
 /// <summary>One item on the "worth a look" card.</summary>
 public sealed record LookRow(LookCandidate Item, string Name, string Detail, string SizeText)
 {
-    public bool IsGame => Item.Kind == LookKind.Game;
+    /// <summary>A Steam game, which Steam's own uninstall link can remove; other launchers have none.</summary>
+    public bool IsGame => Item.Kind == LookKind.Game && Item.Id?.StartsWith("steam:", StringComparison.Ordinal) == true;
 
     /// <summary>Goes to the Recycle Bin: every file and folder except what only Windows may remove.</summary>
     public bool IsFile => Item.GoesToBin;

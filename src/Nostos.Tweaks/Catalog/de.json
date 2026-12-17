@@ -809,10 +809,6 @@
           "25h2": {
             "title": "Windows 11 25H2",
             "description": "Die zum Redaktionsschluss aktuelle Ausgabe. Für Pro bis Ende 2027 mit Updates versorgt; danach muss diese Festlegung weiterwandern, sonst bekommt der Rechner keine Sicherheitsupdates mehr."
-          },
-          "24h2": {
-            "title": "Windows 11 24H2",
-            "description": "Die vorherige Ausgabe. Nur wählen, wenn der Rechner sie tatsächlich hat, und vorher prüfen, wie lange sie noch mit Updates versorgt wird."
           }
         }
       }

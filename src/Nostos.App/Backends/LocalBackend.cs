@@ -128,7 +128,7 @@ public sealed class LocalBackend : ILocalBackend
             s.Metadata.Id, s.Metadata.Title, s.Metadata.Summary, s.Metadata.Category,
             s.Metadata.Scope, s.Metadata.Lifetime, s.Metadata.Risk, s.Metadata.Evidence,
             s.Metadata.RequiresReboot, s.Metadata.RequiresElevation, s.Metadata.Choices,
-            s.Metadata.TakesTargetProcess, s.Metadata.Tags),
+            s.Metadata.TakesTargetProcess, s.Metadata.Tags, s.Metadata.Retired),
         s.State.IsApplied,
         s.IsManagedByUs,
         s.State.Description,

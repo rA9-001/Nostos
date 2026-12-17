@@ -179,6 +179,9 @@ public sealed class TweakItemViewModel : ObservableObject
 
     public bool IsApplied => _status.IsApplied;
     public bool IsManaged => _status.IsManagedByUs;
+
+    /// <summary>No longer offered; listed only because it is still applied here.</summary>
+    public bool IsRetired => _status.Tweak.Retired;
     public bool IsApplicable => _status.IsApplicable;
     /// <summary>
     /// The raw read, e.g. <c>HwSchMode = 2 [Mode: Aggressive]</c>.

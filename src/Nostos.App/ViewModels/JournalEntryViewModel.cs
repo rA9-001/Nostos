@@ -214,6 +214,7 @@ public sealed class JournalEntryViewModel
             "watchdog" => Strings.Get("journal.origin.watchdog"),
             "reconcile" or "reconciler" => Strings.Get("journal.origin.reconcile"),
             "service" => Strings.Get("journal.origin.service"),
+            "watcher" => Strings.Get("journal.origin.watcher"),
             _ => Strings.Format("journal.origin.unknown", origin),
         };
     }

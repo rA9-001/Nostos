@@ -395,7 +395,8 @@ public sealed class CatalogIntegrityTests
     [Fact]
     public void Choices_are_internally_consistent()
     {
-        foreach (var definition in RegistryTweakCatalog.LoadEmbedded())
+        // Retired entries are only ever read and undone, never chosen from.
+        foreach (var definition in RegistryTweakCatalog.LoadEmbedded().Where(d => !CatalogFactory.RetiredIds.Contains(d.Id)))
         {
             foreach (var choice in definition.Choices)
             {
@@ -470,5 +471,27 @@ public sealed class CatalogIntegrityTests
         // rating is the warning.
         foreach (var tweak in All.Where(t => t.Metadata.RequiresReboot))
             Assert.True(tweak.Metadata.Risk >= Risk.Moderate, tweak.Metadata.Id);
+    }
+}
+
+public sealed class RetiredCatalogTests
+{
+    [Fact]
+    public void Every_retired_id_names_a_definition_that_still_exists()
+    {
+        // The definition is what undoes it. Deleting one strands every PC that applied it.
+        var defined = CatalogFactory.Everything().Select(t => t.Metadata.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Equal("", string.Join(", ", CatalogFactory.RetiredIds.Where(id => !defined.Contains(id))));
+    }
+
+    [Fact]
+    public void Retired_tweaks_are_not_offered_but_can_be_found_to_undo()
+    {
+        var registry = CatalogFactory.CreateRegistry();
+        foreach (var id in CatalogFactory.RetiredIds)
+        {
+            Assert.DoesNotContain(registry.All, t => t.Metadata.Id == id);
+            Assert.True(registry.Find(id)?.Metadata.Retired, id);
+        }
     }
 }

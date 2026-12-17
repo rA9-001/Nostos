@@ -11,13 +11,25 @@ namespace Nostos.App.ViewModels;
 /// <summary>
 /// Taking Nostos to another PC: one click writes everything chosen here to a zip in Downloads,
 /// and one file picked on the other PC (and one "apply") puts it back. Every tweak goes through
-/// the same journal as a click on the Tweaks page, so History can undo all of it there.
+/// the same journal as a click on the Tweaks page, so Revert everything undoes them; startup
+/// changes are switched back on the Startup page.
 /// </summary>
 public sealed partial class MainWindowViewModel
 {
     public AsyncCommand ExportSettingsCommand => field ??= new AsyncCommand(ExportSettingsAsync);
 
-    public AsyncCommand ConfirmImportCommand => field ??= new AsyncCommand(ImportSettingsAsync);
+    public AsyncCommand ConfirmImportCommand => field ??= new AsyncCommand(ImportSettingsAsync, () => !IsImporting);
+
+    /// <summary>True while an import is being set up, which takes a while with many tweaks.</summary>
+    public bool IsImporting
+    {
+        get;
+        private set
+        {
+            if (SetField(ref field, value))
+                ConfirmImportCommand.RaiseCanExecuteChanged();
+        }
+    }
 
     public AsyncCommand CancelImportCommand => field ??= new AsyncCommand(() =>
     {
@@ -67,7 +79,7 @@ public sealed partial class MainWindowViewModel
             IReadOnlyList<string> tweaks = [];
             if (_backend is not null)
                 tweaks = [.. (await _backend.GetStatusAsync(_shutdown.Token).ConfigureAwait(true))
-                    .Where(s => s.IsApplied && s.IsManagedByUs).Select(s => s.Tweak.Id).Order()];
+                    .Where(s => s.IsApplied && s.IsManagedByUs && !s.Tweak.Retired).Select(s => s.Tweak.Id).Order()];
 
             var path = await Task.Run(() =>
             {
@@ -94,26 +106,44 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>The file the user picked: read it, and ask before applying anything.</summary>
-    public void PrepareImport(string path)
+    public void PrepareImport(string? path)
     {
         TransferNotice = null;
-        PendingImport = SettingsTransfer.Read(path);
+        PendingImport = path is null ? null : SettingsTransfer.Read(path);
         if (PendingImport is null)
             TransferNotice = Strings.Get("transfer.notafile");
     }
 
     private async Task ImportSettingsAsync()
     {
-        if (PendingImport is not { } bundle)
+        if (PendingImport is not { } bundle || IsImporting)
             return;
         PendingImport = null;
+        IsImporting = true;
+        TransferNotice = Strings.Get("transfer.importing");
+        try
+        {
+            await ApplyImportAsync(bundle).ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
+                                      or TimeoutException or System.Security.SecurityException)
+        {
+            TransferNotice = Strings.Format("transfer.importfailed", e.Message);
+        }
+        finally
+        {
+            IsImporting = false;
+        }
+    }
 
+    private async Task ApplyImportAsync(SettingsBundle bundle)
+    {
         var applied = 0;
         if (_backend is not null)
         {
             var status = await _backend.GetStatusAsync(_shutdown.Token).ConfigureAwait(true);
             var already = status.Where(s => s.IsApplied).Select(s => s.Tweak.Id).ToHashSet(StringComparer.Ordinal);
-            var known = status.Where(s => s.IsApplicable).Select(s => s.Tweak.Id).ToHashSet(StringComparer.Ordinal);
+            var known = status.Where(s => s.IsApplicable && !s.Tweak.Retired).Select(s => s.Tweak.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var id in bundle.Tweaks.Where(id => known.Contains(id) && !already.Contains(id)))
             {
                 var results = await _backend.ApplyAsync(id, ct: _shutdown.Token).ConfigureAwait(true);
@@ -147,7 +177,14 @@ public sealed partial class MainWindowViewModel
             FileWatchSettingsStore.Instance.Write(watch with { Language = Strings.CodeOf(Strings.Language) });
 
         TransferNotice = Strings.Format("transfer.imported", applied, bundle.Tweaks.Count, switchedOff, later);
-        await ReloadAsync().ConfigureAwait(true);
-        await ReloadStartupAsync().ConfigureAwait(true);
+        try
+        {
+            await ReloadAsync().ConfigureAwait(true);
+            await ReloadStartupAsync().ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException)
+        {
+            // Done either way; the pages catch up on their next read.
+        }
     }
 }

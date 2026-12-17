@@ -105,6 +105,7 @@ public static class BootTimes
             using var process = Process.Start(start);
             if (process is null)
                 return "";
+            _ = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEnd();
             process.WaitForExit(10_000);
             return output;

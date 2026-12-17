@@ -37,7 +37,8 @@ public sealed record RemovalReport(
     int KeysRemoved,
     long BytesReclaimed,
     IReadOnlyList<Leftover> Left,
-    IReadOnlyList<string> Problems)
+    IReadOnlyList<string> Problems,
+    int Kept = 0)
 {
     public bool IsClean => Left.Count == 0 && Problems.Count == 0;
 }
@@ -127,12 +128,24 @@ public static class AppRemoval
 
         var folders = 0;
         var keys = 0;
+        var kept = 0;
         long bytes = 0;
         var left = new List<Leftover>();
 
         foreach (var leftover in found)
         {
             ct.ThrowIfCancellationRequested();
+
+            // A folder that looks like it holds saves, screenshots or edited settings is the
+            // one guess too costly to make without asking. It stays, and the row says where it
+            // is; the details panel can still remove it on its own.
+            if (leftover.HoldsUserData)
+            {
+                left.Add(leftover);
+                kept++;
+                continue;
+            }
+
             await Report(onProgress, RemovalStage.Sweeping, leftover.Path).ConfigureAwait(false);
 
             if (leftover.Kind == LeftoverKind.Folder)
@@ -166,7 +179,7 @@ public static class AppRemoval
 
         await Report(onProgress, RemovalStage.Finished, app.Name).ConfigureAwait(false);
 
-        return new RemovalReport(app.Id, app.Name, ran, neededUser, folders, keys, bytes, left, problems);
+        return new RemovalReport(app.Id, app.Name, ran, neededUser, folders, keys, bytes, left, problems, kept);
     }
 
     /// <summary>
@@ -279,12 +292,24 @@ public static class AppRemoval
 
         var folders = 0;
         var keys = 0;
+        var kept = 0;
         long bytes = 0;
         var left = new List<Leftover>();
 
         foreach (var leftover in found)
         {
             ct.ThrowIfCancellationRequested();
+
+            // A folder that looks like it holds saves, screenshots or edited settings is the
+            // one guess too costly to make without asking. It stays, and the row says where it
+            // is; the details panel can still remove it on its own.
+            if (leftover.HoldsUserData)
+            {
+                left.Add(leftover);
+                kept++;
+                continue;
+            }
+
             await Report(onProgress, RemovalStage.Sweeping, leftover.Path).ConfigureAwait(false);
 
             if (leftover.Kind == LeftoverKind.Folder)
@@ -327,7 +352,7 @@ public static class AppRemoval
 
         await Report(onProgress, RemovalStage.Finished, app.Name).ConfigureAwait(false);
 
-        return new RemovalReport(app.Id, app.Name, false, false, folders, keys, bytes, left, problems);
+        return new RemovalReport(app.Id, app.Name, false, false, folders, keys, bytes, left, problems, kept);
     }
 
     /// <summary>
@@ -453,8 +478,11 @@ public static class AppRemoval
                 return ("cmd.exe", $"/c choco uninstall {Quote(app.Id.Split(':', 2)[^1])} -y", true);
         }
 
+        // /qn has no user interface at all, and so no way to ask for administrator rights: a
+        // program installed for every account then fails to uninstall without a word. /passive
+        // is just as unattended, shows a progress bar, and lets Windows ask.
         if (app.MsiProductCode is { } code)
-            return ("msiexec.exe", $"/x {code} /qn /norestart", true);
+            return ("msiexec.exe", app.IsMachineWide ? $"/x {code} /passive /norestart" : $"/x {code} /qn /norestart", true);
 
         if (app.QuietUninstallCommand is { Length: > 0 } quiet)
         {

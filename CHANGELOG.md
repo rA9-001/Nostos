@@ -3,6 +3,39 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## 0.7.1 - 2026-12-17
+
+### Fixed
+- **Nothing is deleted for good when it was meant to go to the Recycle Bin.** A file too big for
+  the bin used to be deleted permanently while Nostos said it was recycled; now Windows asks
+  first, and drives without a Recycle Bin (network shares, USB sticks) are refused.
+- **Removing a program asks once more on its row**, and folders that look like they hold saves or
+  settings are kept; the row says where they are.
+- **Programs installed for every account uninstall without administrator rights failing
+  silently**: Windows Installer now asks for them.
+- **Reinstalling a program no longer moves a publisher's whole folder aside** (for example
+  `%APPDATA%\Microsoft` for Visual Studio Code).
+- **Worth a look**: "Move all" takes only copies, installers already used and what was already
+  unpacked; large downloads are decided one at a time. Driver leftovers (C:\NVIDIA, C:\AMD) open in
+  Explorer, which asks for the administrator rights deleting them needs. Uninstall is offered for
+  Steam games, the only launcher with an uninstall link. Programs with long names are no longer
+  called unused. The drive's table no longer waits for the list.
+- **The weekly clean no longer empties shader caches**, which made games stutter while rebuilding
+  them every week.
+- **The presets no longer switch off fullscreen optimizations**, which the Games page itself says
+  to leave on.
+- **Start later**: kept per account rather than shared by every account on the PC; a program can
+  no longer end up starting twice; Remove Nostos puts these programs back in the normal startup
+  list.
+- **Import** reports a failure instead of stopping half way without a word, and says honestly
+  what History can and cannot undo.
+- History names the watcher's own changes, and says it shows the latest 80.
+
+### Removed
+- **"Stay on this Windows version"**: it pinned the PC to a version that eventually stops getting
+  security updates. Where it is applied, the Tweaks page offers to undo it; *Wait a year before
+  the big Windows upgrade* does the same job. See [docs/tweaks/retired.md](docs/tweaks/retired.md).
+
 ## 0.7.0 - 2026-12-17
 
 ### Added

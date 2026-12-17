@@ -21,7 +21,8 @@ public static class DelayedStart
 
     public static readonly TimeSpan Delay = TimeSpan.FromMinutes(1);
 
-    private static string RecordPath => Path.Combine(AppPaths.Root, "start-later.json");
+    // Per account: the tasks are, and another account must not see or undo this one's.
+    private static string RecordPath => Path.Combine(AppPaths.IsPortable ? AppPaths.Root : AppPaths.LocalStateRoot, "start-later.json");
 
     /// <summary>Only this account's own Run entries: their task needs no administrator, and their switch neither.</summary>
     public static bool CanDelay(StartupItem item) => item.Source == StartupSource.UserRun;
@@ -59,17 +60,65 @@ public static class DelayedStart
             try { File.Delete(xml); } catch (IOException) { }
         }
 
-        StartupItems.SetEnabled(item, false);
+        // The task exists now. If the entry cannot be switched off, the program would start
+        // twice at every sign-in, so the task goes again and nothing has changed.
+        try
+        {
+            StartupItems.SetEnabled(item, false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException)
+        {
+            Schtasks("/Delete", "/TN", TaskName(item), "/F");
+            return false;
+        }
+
         Record(item.Id, add: true);
         return true;
     }
 
-    /// <summary>Deletes the task and switches the entry back on.</summary>
-    public static void Undo(StartupItem item)
+    /// <summary>
+    /// Deletes the task and switches the entry back on. When the task cannot be deleted the
+    /// entry stays off, for the same reason: a program started twice is worse than one started
+    /// a minute late.
+    /// </summary>
+    public static bool Undo(StartupItem item)
     {
-        Schtasks("/Delete", "/TN", TaskName(item), "/F");
+        if (!Schtasks("/Delete", "/TN", TaskName(item), "/F") && Schtasks("/Query", "/TN", TaskName(item)))
+            return false;
+
         StartupItems.SetEnabled(item, true);
         Record(item.Id, add: false);
+        return true;
+    }
+
+    /// <summary>
+    /// Puts every entry this account started later back the way it was, for removing Nostos:
+    /// the tasks would otherwise outlive it with nothing left that knows they are there.
+    /// Returns how many were put back.
+    /// </summary>
+    public static int UndoAll()
+    {
+        var ids = Delayed();
+        if (ids.Count == 0)
+            return 0;
+
+        var undone = 0;
+        foreach (var item in StartupItems.List(tasksAndServices: false).Where(i => ids.Contains(i.Id)))
+        {
+            try
+            {
+                if (Undo(item))
+                    undone++;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException)
+            {
+                // Left as it is; the entry still starts, a minute late.
+            }
+        }
+
+        // The folder the tasks lived in, once it is empty. Fails harmlessly when it is not.
+        Schtasks("/Delete", "/TN", Folder.TrimEnd('\\'), "/F");
+        return undone;
     }
 
     public static string TaskName(StartupItem item)

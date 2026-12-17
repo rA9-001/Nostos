@@ -241,6 +241,7 @@ public sealed class AppsTabTests : IDisposable
 
         var row = window.Apps[0];
         await window.RemoveAppCommand.ExecuteAsync(row);
+        await window.RemoveAppCommand.ExecuteAsync(row);
 
         Assert.Equal([row.Id], backend.AppsRemoved);
         Assert.Equal(RemovalRowState.Removed, row.State);
@@ -442,6 +443,7 @@ public sealed class AppsTabTests : IDisposable
             Problems: ["still listed as installed afterwards, so nothing was swept up"]);
 
         await window.RemoveAppCommand.ExecuteAsync(row);
+        await window.RemoveAppCommand.ExecuteAsync(row);
 
         Assert.Equal(RemovalRowState.Failed, row.State);
         Assert.Contains("still listed", row.StatusText, StringComparison.Ordinal);
@@ -459,11 +461,54 @@ public sealed class AppsTabTests : IDisposable
             row.Id, row.Name, true, false, 3, 2, 1024L * 1024 * 700, [], []);
 
         await window.RemoveAppCommand.ExecuteAsync(row);
+        await window.RemoveAppCommand.ExecuteAsync(row);
 
         Assert.Equal(RemovalRowState.Removed, row.State);
         Assert.Contains("3", row.StatusText, StringComparison.Ordinal);
         Assert.Contains("2", row.StatusText, StringComparison.Ordinal);
         Assert.Contains("700 MB", row.StatusText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task One_press_of_remove_only_asks()
+    {
+        var backend = new FakeBackend();
+        var window = new MainWindowViewModel(backend);
+        await window.InitialiseAsync();
+
+        var row = window.Apps[0];
+        await window.RemoveAppCommand.ExecuteAsync(row);
+
+        Assert.Empty(backend.AppsRemoved);
+        Assert.True(row.IsConfirming);
+        Assert.False(row.ShowsButtons);
+
+        await window.CancelRemoveCommand.ExecuteAsync(row);
+
+        Assert.False(row.IsConfirming);
+        Assert.True(row.ShowsButtons);
+        Assert.Empty(backend.AppsRemoved);
+    }
+
+    [Fact]
+    public async Task A_removal_that_kept_a_folder_with_saves_says_where_it_is()
+    {
+        var backend = new FakeBackend();
+        var window = new MainWindowViewModel(backend);
+        await window.InitialiseAsync();
+
+        var row = window.Apps[0];
+        backend.RemovalResults[row.Id] = new RemovalReport(
+            row.Id, row.Name, true, false, 1, 0, 1024L * 1024,
+            [new Leftover(LeftoverKind.Folder, @"C:\Users\x\Saved Games\Thing", 10, HoldsUserData: true)],
+            [], Kept: 1);
+
+        await window.RemoveAppCommand.ExecuteAsync(row);
+        await window.RemoveAppCommand.ExecuteAsync(row);
+
+        Assert.Equal(RemovalRowState.Removed, row.State);
+        Assert.Contains(@"Saved Games\Thing", row.StatusText, StringComparison.Ordinal);
+        Assert.Contains("Kept 1", row.StatusText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -474,6 +519,7 @@ public sealed class AppsTabTests : IDisposable
         await window.InitialiseAsync();
 
         var row = window.Apps[0];
+        await window.RemoveAppCommand.ExecuteAsync(row);
         await window.RemoveAppCommand.ExecuteAsync(row);
 
         Assert.Equal("Removed. Nothing was left behind.", row.StatusText);

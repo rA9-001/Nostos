@@ -61,6 +61,18 @@ public sealed class ReinstallGuardTests : IDisposable
     }
 
     [Fact]
+    public void A_publishers_folder_is_never_moved_aside_for_one_of_its_programs()
+    {
+        // %APPDATA%\Microsoft exists on every PC and holds Windows' own state.
+        var app = new InstalledApp("user:code", "Microsoft Visual Studio Code", AppSource.User);
+        var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+        Assert.DoesNotContain(
+            ReinstallGuard.DataFolders(app),
+            f => string.Equals(f, Path.Combine(roaming, "Microsoft"), StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void A_programs_own_files_say_it_is_current_when_its_record_does_not()
     {
         var folder = Path.Combine(_root, "Program");

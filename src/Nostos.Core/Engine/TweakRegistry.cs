@@ -6,6 +6,7 @@ namespace Nostos.Core.Engine;
 public sealed class TweakRegistry
 {
     private readonly Dictionary<string, ITweak> _byId;
+    private readonly Dictionary<string, ITweak> _retired;
     private readonly Func<string, ITweak?>? _resolve;
 
     /// <param name="resolve">
@@ -15,7 +16,11 @@ public sealed class TweakRegistry
     /// an id such as <c>nvidia:Base Profile:1057EB71</c> names exactly one of them. Resolved
     /// tweaks are never part of <see cref="All"/>, so they do not appear in the catalog.
     /// </param>
-    public TweakRegistry(IEnumerable<ITweak> tweaks, Func<string, ITweak?>? resolve = null)
+    /// <param name="retired">
+    /// Tweaks taken out of the catalog that a PC may still have applied. Found by id, so they
+    /// can be undone, but never part of <see cref="All"/>.
+    /// </param>
+    public TweakRegistry(IEnumerable<ITweak> tweaks, Func<string, ITweak?>? resolve = null, IEnumerable<ITweak>? retired = null)
     {
         _resolve = resolve;
         _byId = new Dictionary<string, ITweak>(StringComparer.OrdinalIgnoreCase);
@@ -24,11 +29,24 @@ public sealed class TweakRegistry
             if (!_byId.TryAdd(tweak.Metadata.Id, tweak))
                 throw new InvalidOperationException($"Duplicate tweak id '{tweak.Metadata.Id}'.");
         }
+
+        _retired = new Dictionary<string, ITweak>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tweak in retired ?? [])
+        {
+            if (!tweak.Metadata.Retired)
+                throw new InvalidOperationException($"'{tweak.Metadata.Id}' is listed as retired but not marked so.");
+            if (_byId.ContainsKey(tweak.Metadata.Id) || !_retired.TryAdd(tweak.Metadata.Id, tweak))
+                throw new InvalidOperationException($"Duplicate tweak id '{tweak.Metadata.Id}'.");
+        }
     }
 
     public IReadOnlyCollection<ITweak> All => _byId.Values;
 
-    public ITweak? Find(string id) => _byId.GetValueOrDefault(id) ?? _resolve?.Invoke(id);
+    /// <summary>Tweaks no longer offered, which can still be read and undone.</summary>
+    public IReadOnlyCollection<ITweak> Retired => _retired.Values;
+
+    public ITweak? Find(string id)
+        => _byId.GetValueOrDefault(id) ?? _retired.GetValueOrDefault(id) ?? _resolve?.Invoke(id);
 
     public ITweak Get(string id) => Find(id)
         ?? throw new KeyNotFoundException($"Unknown tweak '{id}'.");

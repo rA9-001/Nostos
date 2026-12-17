@@ -37,7 +37,7 @@ public sealed class FakeTweak : ITweak
         };
     }
 
-    public TweakMetadata Metadata { get; init; }
+    public TweakMetadata Metadata { get; set; }
 
     /// <summary>Stands in for the registry value, power scheme, or process property.</summary>
     public string MachineValue { get; set; }

@@ -18,8 +18,9 @@ namespace Nostos.Tweaks.Tests;
 /// </summary>
 public sealed class CatalogTranslationTests
 {
+    // Retired entries included: they still have a title, shown where they are still applied.
     private static readonly IReadOnlyList<string> CatalogIds =
-        CatalogFactory.CreateAll().Select(t => t.Metadata.Id).ToList();
+        CatalogFactory.Everything().Select(t => t.Metadata.Id).ToList();
 
     [Fact]
     public void Every_translated_id_is_a_tweak_that_exists()

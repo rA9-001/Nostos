@@ -1187,14 +1187,6 @@
             "values": [
               { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "TargetReleaseVersionInfo", "kind": "String", "value": "25H2" }
             ]
-          },
-          {
-            "id": "24h2",
-            "title": "Windows 11 24H2",
-            "description": "The previous release. Choose this only if the machine is actually running it, and check its end-of-servicing date before relying on the pin for long.",
-            "values": [
-              { "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "TargetReleaseVersionInfo", "kind": "String", "value": "24H2" }
-            ]
           }
         ]
       }

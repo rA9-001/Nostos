@@ -304,6 +304,7 @@ public sealed class AppItemViewModel : ObservableObject
     [
         nameof(IsWorking),
         nameof(IsInteractive),
+        nameof(ShowsButtons),
         nameof(RowOpacity),
         nameof(StatusText),
         nameof(HasStatus),
@@ -341,6 +342,27 @@ public sealed class AppItemViewModel : ObservableObject
     public bool HasStatus => _state != RemovalRowState.Idle;
 
     public string RemoveLabel => Strings.Get("apps.remove");
+
+    private bool _isConfirming;
+
+    /// <summary>
+    /// True after the first press of Remove, while the row asks whether it meant it. An
+    /// uninstall plus a sweep is not something one stray click should start.
+    /// </summary>
+    public bool IsConfirming
+    {
+        get => _isConfirming;
+        set
+        {
+            if (SetField(ref _isConfirming, value))
+                Raise(nameof(ShowsButtons));
+        }
+    }
+
+    /// <summary>The ordinary buttons, hidden while the row asks.</summary>
+    public bool ShowsButtons => IsInteractive && !_isConfirming;
+
+    public string ConfirmText => Strings.Format("apps.remove.confirm", Name);
 
     public Task RemoveAsync() => IsInteractive ? _remove(this) : Task.CompletedTask;
 

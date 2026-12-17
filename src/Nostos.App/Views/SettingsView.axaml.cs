@@ -25,6 +25,15 @@ public partial class SettingsView : UserControl
         });
 
         if (picked.FirstOrDefault()?.TryGetLocalPath() is { } path)
-            window.PrepareImport(path);
+        {
+            try
+            {
+                window.PrepareImport(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                window.PrepareImport(null);
+            }
+        }
     }
 }

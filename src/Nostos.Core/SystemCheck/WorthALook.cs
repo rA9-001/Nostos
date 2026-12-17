@@ -44,8 +44,19 @@ public enum LookKind
 public sealed record LookCandidate(
     LookKind Kind, string Name, string Path, long Bytes, DateTime? LastUsedUtc, string? Id = null, string? About = null)
 {
-    /// <summary>Removed by moving it to the Recycle Bin.</summary>
-    public bool GoesToBin => Kind is not (LookKind.Game or LookKind.WindowsOld or LookKind.MemoryDump or LookKind.UnusedProgram);
+    /// <summary>
+    /// Removed by moving it to the Recycle Bin. Not a driver's leftovers: the installer ran as
+    /// administrator, so only an administrator can delete them, which Explorer asks for itself.
+    /// </summary>
+    public bool GoesToBin => Kind is not (LookKind.Game or LookKind.WindowsOld or LookKind.MemoryDump
+        or LookKind.UnusedProgram or LookKind.DriverLeftover);
+
+    /// <summary>
+    /// Certain to be unneeded, so "move all" may take it: a copy of another file, an installer
+    /// for a program that is installed, an archive already unpacked next to itself. A large
+    /// download is only probably unneeded, and is decided one at a time.
+    /// </summary>
+    public bool IsSure => Kind is LookKind.Duplicate or LookKind.Installed or LookKind.Unpacked;
 
     /// <summary>Only Windows' own Disk Cleanup may remove it: it needs administrator rights and Windows' own bookkeeping.</summary>
     public bool NeedsWindowsCleanup => Kind is LookKind.WindowsOld or LookKind.MemoryDump;
@@ -114,6 +125,13 @@ public static partial class WorthALook
     ];
 
     /// <summary>
+    /// The name as Prefetch records it: Windows keeps the first 29 characters of a program's
+    /// file name, so "SomeVeryLongLauncherName.exe" is filed under a cut-off name and would
+    /// otherwise never match, and a program used every day would be called unused.
+    /// </summary>
+    public static string PrefetchName(string exe) => exe.Length > 29 ? exe[..29] : exe;
+
+    /// <summary>
     /// Installed programs not opened for <see cref="UnusedAge"/>, by Windows' Prefetch: each
     /// program's executables against the last time Windows saw each run. A program Prefetch has
     /// no record of has not run since at least its oldest record, which is what the row says,
@@ -126,7 +144,7 @@ public static partial class WorthALook
 
         var last = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         foreach (var (exe, at) in runs)
-            last[exe] = last.TryGetValue(exe, out var seen) && seen > at ? seen : at;
+            last[PrefetchName(exe)] = last.TryGetValue(PrefetchName(exe), out var seen) && seen > at ? seen : at;
         var oldest = runs.Min(r => r.LastRunUtc);
 
         foreach (var p in programs)
@@ -134,7 +152,7 @@ public static partial class WorthALook
             if (p.Exes.Count == 0 || NeverUnused.Any(word => p.Name.Contains(word, StringComparison.OrdinalIgnoreCase)))
                 continue;
 
-            var ran = p.Exes.Select(e => last.TryGetValue(e, out var at) ? at : (DateTime?)null).Max();
+            var ran = p.Exes.Select(e => last.TryGetValue(PrefetchName(e), out var at) ? at : (DateTime?)null).Max();
             if (ran is { } when)
                 yield return new LookCandidate(LookKind.UnusedProgram, p.Name, p.Id, p.Bytes, when, p.Id, "ran");
             else if (p.InstalledOn is not { } installed || installed.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) < oldest)

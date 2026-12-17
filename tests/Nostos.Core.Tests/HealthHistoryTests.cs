@@ -152,7 +152,31 @@ public sealed class HealthHistoryTests
         var old = new LookCandidate(LookKind.WindowsOld, "Windows.old", @"C:\Windows.old", 20 * WorthALook.Gb, Now);
         Assert.True(old.NeedsWindowsCleanup);
         Assert.False(old.GoesToBin);
-        Assert.True(new LookCandidate(LookKind.DriverLeftover, @"C:\NVIDIA", @"C:\NVIDIA", WorthALook.Gb, null).GoesToBin);
+        // An installer running as administrator unpacked it, so Explorer deletes it, asking for rights.
+        Assert.False(new LookCandidate(LookKind.DriverLeftover, @"C:\NVIDIA", @"C:\NVIDIA", WorthALook.Gb, null).GoesToBin);
+    }
+
+    [Fact]
+    public void Move_all_takes_only_what_is_certainly_unneeded()
+    {
+        LookCandidate C(LookKind kind) => new(kind, "x", @"C:\x", WorthALook.Gb, Now);
+        Assert.True(C(LookKind.Duplicate).IsSure);
+        Assert.True(C(LookKind.Installed).IsSure);
+        Assert.True(C(LookKind.Unpacked).IsSure);
+        Assert.False(C(LookKind.LargeDownload).IsSure);
+        Assert.False(C(LookKind.Installer).IsSure);
+        Assert.False(C(LookKind.UnusedProgram).IsSure);
+    }
+
+    [Fact]
+    public void A_long_program_name_matches_the_name_prefetch_cut_short()
+    {
+        var name = "ThisLauncherHasAVeryLongName.exe";
+        var found = WorthALook.Unused(
+            [new ProgramUse("m:x", "Long", 2 * WorthALook.Gb, [name], new DateOnly(2025, 1, 1))],
+            Runs((name.ToUpperInvariant()[..29], 1)));
+        var ran = Assert.Single(found);
+        Assert.Equal(("ran", Now.AddDays(-1)), (ran.About, ran.LastUsedUtc!.Value));
     }
 
     // ------------------------------------------------------------------ unused programs

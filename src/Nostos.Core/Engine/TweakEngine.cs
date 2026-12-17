@@ -46,7 +46,11 @@ public sealed class TweakEngine
         var outstanding = await _journal.GetOutstandingAsync(ct).ConfigureAwait(false);
         var results = new List<TweakStatus>();
 
-        foreach (var tweak in subset ?? Registry.All)
+        // Retired tweaks are listed only where they are still applied, which is the one place
+        // anybody needs to see them: to undo them.
+        var listed = subset ?? Registry.All.Concat(Registry.Retired.Where(t => outstanding.ContainsKey(t.Metadata.Id)));
+
+        foreach (var tweak in listed)
         {
             ct.ThrowIfCancellationRequested();
             Applicability applicability;
@@ -108,6 +112,13 @@ public sealed class TweakEngine
             {
                 results.Add(new TweakOperationResult(
                     selection.TweakId, Outcome.Failed, "unknown tweak id"));
+                continue;
+            }
+
+            if (tweak.Metadata.Retired)
+            {
+                results.Add(new TweakOperationResult(
+                    selection.TweakId, Outcome.Skipped, "no longer offered; it can only be undone"));
                 continue;
             }
             resolved.Add((tweak, baseContext.With(selection.EffectiveOptions)));
@@ -359,6 +370,7 @@ public sealed class TweakEngine
         {
             var tweak = Registry.Find(tweakId);
             if (tweak is null
+                || tweak.Metadata.Retired
                 || tweak.Metadata.Lifetime != TweakLifetime.Persistent
                 || !tweak.Metadata.ReappliesOnDrift)
                 continue;

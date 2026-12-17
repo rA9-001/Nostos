@@ -126,6 +126,13 @@ public sealed record TweakMetadata
     /// </summary>
     public bool ReappliesOnDrift { get; init; } = true;
 
+    /// <summary>
+    /// No longer offered: taken out of the catalog because it did nothing measurable, did the
+    /// same as another entry, or went stale. Kept only so a PC where it is still applied can
+    /// undo it. Never applied, never re-applied on drift, and listed only while applied.
+    /// </summary>
+    public bool Retired { get; init; }
+
     /// <summary>Repo-relative docs page. CI fails if this file does not exist.</summary>
     public string DocsPath => $"docs/tweaks/{Id}.md";
 

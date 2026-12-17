@@ -66,6 +66,12 @@ public static class RecycleBin
     private const ushort FofNoErrorUi = 0x0400;
     private const ushort FofNoConfirmMkDir = 0x0200;
 
+    // "Partially overrides FOF_NOCONFIRMATION": when an item cannot go to the Recycle Bin (too
+    // large for its quota, recycling turned off on that drive), Windows asks before deleting it
+    // for good instead of quietly doing so. Without it, NOCONFIRMATION answers that question
+    // "yes" on the user's behalf, and the item is gone while this class reports it recycled.
+    private const ushort FofWantNukeWarning = 0x4000;
+
     /// <summary>
     /// Sends one file or folder to the Recycle Bin.
     ///
@@ -94,13 +100,18 @@ public static class RecycleBin
         if (IsProtected(full))
             return new RecycleResult(full, false, "refused: this is a Windows directory");
 
+        // Network shares and removable drives have no Recycle Bin: "recycling" there is a
+        // permanent delete. Refuse rather than rely on the warning below.
+        if (!HasRecycleBin(full))
+            return new RecycleResult(full, false, "refused: this drive has no Recycle Bin");
+
         // The API takes a list of paths terminated by an extra null. A single path still needs
         // the double terminator, and getting that wrong reads past the end of the string.
         var operation = new ShFileOpStruct
         {
             wFunc = FoDelete,
             pFrom = full + '\0' + '\0',
-            fFlags = FofAllowUndo | FofNoConfirmation | FofSilent | FofNoErrorUi | FofNoConfirmMkDir,
+            fFlags = FofAllowUndo | FofNoConfirmation | FofWantNukeWarning | FofSilent | FofNoErrorUi | FofNoConfirmMkDir,
         };
 
         int code;
@@ -125,6 +136,23 @@ public static class RecycleBin
         return File.Exists(full) || Directory.Exists(full)
             ? new RecycleResult(full, false, "reported success but it is still there")
             : new RecycleResult(full, true, "moved to the Recycle Bin");
+    }
+
+    /// <summary>True for a path on a local fixed drive, the only kind with a Recycle Bin.</summary>
+    public static bool HasRecycleBin(string fullPath)
+    {
+        if (fullPath.StartsWith(@"\\", StringComparison.Ordinal))
+            return false;
+
+        try
+        {
+            var root = Path.GetPathRoot(fullPath);
+            return !string.IsNullOrEmpty(root) && new DriveInfo(root).DriveType == DriveType.Fixed;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

@@ -19,7 +19,28 @@ namespace Nostos.Tweaks;
 /// </summary>
 public static class CatalogFactory
 {
+    /// <summary>
+    /// Entries taken out of the catalog. They stay defined, so a PC that applied one can still
+    /// read and undo it, but they are never offered, never part of a preset, and never put back
+    /// when Windows changes them. See docs/tweaks/retired.md for why each one went.
+    /// </summary>
+    public static readonly IReadOnlySet<string> RetiredIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        // Goes stale: a pinned version stops getting security updates once it is out of
+        // service. "Wait a year before the big Windows upgrade" does the job without that.
+        "update.pin-windows-version",
+    };
+
+    /// <summary>What the catalog offers.</summary>
     public static IReadOnlyList<ITweak> CreateAll()
+        => [.. Everything().Where(t => !RetiredIds.Contains(t.Metadata.Id))];
+
+    /// <summary>What it no longer offers, still able to be undone.</summary>
+    public static IReadOnlyList<ITweak> CreateRetired()
+        => [.. Everything().Where(t => RetiredIds.Contains(t.Metadata.Id)).Select(t => new RetiredTweak(t))];
+
+    /// <summary>Every definition there is, offered or retired.</summary>
+    public static IReadOnlyList<ITweak> Everything()
     {
         var tweaks = new List<ITweak>();
 
@@ -58,5 +79,5 @@ public static class CatalogFactory
     /// -- see <see cref="DriverSettingTweak"/> -- but every process that can revert has to be
     /// able to find them, which is why they are wired in here rather than in the window.
     /// </summary>
-    public static TweakRegistry CreateRegistry() => new(CreateAll(), AppMadeChanges.TryCreate);
+    public static TweakRegistry CreateRegistry() => new(CreateAll(), AppMadeChanges.TryCreate, CreateRetired());
 }

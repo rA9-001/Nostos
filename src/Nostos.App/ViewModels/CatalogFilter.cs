@@ -65,6 +65,7 @@ internal static class CatalogFilter
     public static List<string> CategoriesFor(IReadOnlyList<TweakItemViewModel> all)
     {
         var desired = all
+            .Where(t => !t.IsRetired)
             .Select(t => t.Category)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(TweakCategories.GroupOf)
@@ -89,6 +90,7 @@ internal static class CatalogFilter
         IReadOnlyList<TweakItemViewModel> all, string category, string? search)
     {
         var filtered = all
+            .Where(t => !t.IsRetired)
             .Where(t => category switch
             {
                 AllCategories => true,

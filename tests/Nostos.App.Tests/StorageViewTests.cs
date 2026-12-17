@@ -382,8 +382,8 @@ public sealed class StorageViewTests : IDisposable
         Assert.Empty(two.Recycled);
 
         await storage.ConfirmRecycleAllCommand.ExecuteAsync(null);
-        Assert.Equal([@"C:\Users\me\Downloads\a (1).exe", @"C:\NVIDIA"], two.Recycled);
-        Assert.Equal(["Old Game"], storage.Looks.Select(l => l.Name));
+        Assert.Equal([@"C:\Users\me\Downloads\a (1).exe", @"C:\Users\me\Downloads\app-setup.exe"], two.Recycled);
+        Assert.Equal(["Old Game", "big.iso", @"C:\NVIDIA"], storage.Looks.Select(l => l.Name));
         Assert.False(storage.IsConfirmingRecycleAll);
     }
 
@@ -400,6 +400,10 @@ public sealed class StorageViewTests : IDisposable
         [
             new(LookKind.Game, "Old Game", @"D:\Games\Old Game", 60 * Gb, nowUtc.AddDays(-200), "steam:440"),
             new(LookKind.Duplicate, "a (1).exe", @"C:\Users\me\Downloads\a (1).exe", 3 * Gb, nowUtc, About: "a.exe"),
+            new(LookKind.Installed, "app-setup.exe", @"C:\Users\me\Downloads\app-setup.exe", Gb, nowUtc, About: "App"),
+            // Probably, not certainly, unneeded: never part of "all".
+            new(LookKind.LargeDownload, "big.iso", @"C:\Users\me\Downloads\big.iso", 5 * Gb, nowUtc.AddDays(-400)),
+            // Needs administrator rights: Explorer deletes it, not the bin button.
             new(LookKind.DriverLeftover, @"C:\NVIDIA", @"C:\NVIDIA", Gb, null, About: "NVIDIA"),
         ];
 

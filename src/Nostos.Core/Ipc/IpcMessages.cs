@@ -109,7 +109,10 @@ public sealed record TweakSummary(
     // Update tab is drawn from the "windows-update" tag, and the tweaks that carry it sit in
     // three different categories on purpose: a category is a claim about what a tweak does for
     // the player, and "which part of Windows it writes to" is not one of those.
-    IReadOnlyList<string>? Tags = null)
+    IReadOnlyList<string>? Tags = null,
+    // No longer offered, listed only because this PC still has it applied. False from a
+    // service built before retiring existed, which is right: it still offers everything.
+    bool Retired = false)
 {
     /// <summary>True when this tweak has to be told which program it is about.</summary>
     public bool NeedsTarget => TakesTargetProcess ?? Scope == TweakScope.Process;

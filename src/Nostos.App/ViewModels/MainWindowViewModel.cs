@@ -179,7 +179,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         });
 
         RemoveAppCommand = new AsyncCommand(p =>
-            p is AppItemViewModel app ? app.RemoveAsync() : Task.CompletedTask);
+        {
+            if (p is not AppItemViewModel app)
+                return Task.CompletedTask;
+
+            // The first press asks on the row; only the second removes.
+            if (!app.IsConfirming)
+            {
+                app.IsConfirming = true;
+                return Task.CompletedTask;
+            }
+
+            app.IsConfirming = false;
+            return app.RemoveAsync();
+        });
+        CancelRemoveCommand = new AsyncCommand(p =>
+        {
+            if (p is AppItemViewModel app)
+                app.IsConfirming = false;
+            return Task.CompletedTask;
+        });
         ToggleDetailsCommand = new AsyncCommand(p =>
             p is AppItemViewModel app ? app.ToggleDetailsAsync() : Task.CompletedTask);
         ForgetAppCommand = new AsyncCommand(p =>
@@ -1200,6 +1219,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
 
     public AsyncCommand RemoveAppCommand { get; }
 
+    public AsyncCommand CancelRemoveCommand { get; }
+
     /// <summary>Opens or closes the panel explaining why a row is in the list.</summary>
     public AsyncCommand ToggleDetailsCommand { get; }
 
@@ -2050,13 +2071,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         }
 
         app.State = RemovalRowState.Removed;
-        app.Detail = report.FoldersRecycled + report.KeysRemoved == 0
+        var done = report.FoldersRecycled + report.KeysRemoved == 0
             ? Strings.Get("apps.removed.clean")
             : Strings.Format(
                 "apps.removed.swept",
                 report.FoldersRecycled,
                 report.KeysRemoved,
                 AppItemViewModel.Format(report.BytesReclaimed));
+
+        var kept = report.Left.FirstOrDefault(l => l.HoldsUserData);
+        app.Detail = report.Kept > 0 && kept is not null
+            ? Strings.Format("apps.removed.kept", done, report.Kept, kept.Path)
+            : done;
 
         SetStatus(Strings.Format("apps.done", app.Name));
     }
@@ -2174,10 +2200,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
             if (Win32Startup.List(tasksAndServices: false).FirstOrDefault(i => i.Id == row.Id) is not { } item)
                 return false;
             if (row.IsDelayed)
-            {
-                DelayedStart.Undo(item);
-                return true;
-            }
+                return DelayedStart.Undo(item);
 
             return DelayedStart.Start(item);
         }).ConfigureAwait(true);
@@ -2606,6 +2629,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         SyncCategories();
         SyncUpdateTweaks();
         ApplyFilter();
+        SyncRetired();
 
         // The profile cards count the same tweaks, so they follow a change whoever made it, the
         // background refresh included. Only on a change: an open card rebuilds its list for this.
@@ -2768,7 +2792,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
     /// </summary>
     private void SyncUpdateTweaks()
     {
-        var wanted = _allTweaks.Where(t => t.IsWindowsUpdate)
+        var wanted = _allTweaks.Where(t => t.IsWindowsUpdate && !t.IsRetired)
             .OrderBy(t => t.Risk)
             .ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase)
             .ToList();

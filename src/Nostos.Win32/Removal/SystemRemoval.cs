@@ -147,6 +147,11 @@ public static class SystemRemoval
             done.Add(Strings.Get("removal.step.watcher"));
         }
 
+        // Programs moved to "a minute after sign-in" are scheduled tasks of this account; put
+        // them back in the ordinary startup list before the record of them is deleted.
+        if (Services.DelayedStart.UndoAll() is > 0 and var later)
+            done.Add(Strings.Format("removal.step.later", later));
+
         if (targets.NeedsElevation)
         {
             var problem = await RunHelperAsync(targets.Helper, ct).ConfigureAwait(false);

@@ -94,6 +94,21 @@
           </ProgressBar.Transitions>
         </ProgressBar>
 
+        <!-- Changes taken out of the catalog that this PC still has. Not in the list below,
+             so they would otherwise only be findable in History. -->
+        <Border DockPanel.Dock="Top" Classes="inset" Margin="6,0,6,10" Padding="14,12"
+                IsVisible="{Binding HasRetiredApplied}">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4">
+              <TextBlock FontWeight="SemiBold" Text="{loc:Tr tweaks.retired.title}" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap"
+                         Text="{Binding RetiredText}" />
+            </StackPanel>
+            <Button Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center"
+                    Content="{loc:Tr tweaks.retired.undo}" Command="{Binding UndoRetiredCommand}" />
+          </Grid>
+        </Border>
+
         <ListBox ItemsSource="{Binding Tweaks}"
                  SelectedIndex="0"
                  SelectedItem="{Binding SelectedTweak}"

@@ -263,7 +263,7 @@
 
                     <Panel Grid.Column="4" MinWidth="196" VerticalAlignment="Center">
                       <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right"
-                                  IsVisible="{Binding IsInteractive}">
+                                  IsVisible="{Binding ShowsButtons}">
 
                         <!-- Answers "why is this even here", which is the question a list of a
                              hundred rows will eventually be asked about one of them. -->
@@ -274,6 +274,21 @@
                         <Button Classes="danger" Content="{loc:Tr apps.remove}"
                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveAppCommand}"
                                 CommandParameter="{Binding}" />
+                      </StackPanel>
+
+                      <!-- The second step of Remove: asked on the row, where the reader is
+                           already looking, rather than in a dialog over the whole window. -->
+                      <StackPanel Spacing="6" HorizontalAlignment="Right" IsVisible="{Binding IsConfirming}">
+                        <TextBlock FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap"
+                                   MaxWidth="260" TextAlignment="Right" Text="{Binding ConfirmText}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                          <Button Content="{loc:Tr apps.remove.cancel}"
+                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CancelRemoveCommand}"
+                                  CommandParameter="{Binding}" />
+                          <Button Classes="danger" Content="{loc:Tr apps.remove.yes}"
+                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveAppCommand}"
+                                  CommandParameter="{Binding}" />
+                        </StackPanel>
                       </StackPanel>
 
                       <views:BusyRing IsVisible="{Binding IsWorking}"

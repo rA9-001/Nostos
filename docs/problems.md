@@ -134,7 +134,7 @@ Once a week, and not in the first quarter of an hour after sign-in, the watcher 
 Cleanup page would empty without administrator rights and what Worth a look lists. From 10 GB it
 is a row on the Watcher tab (replaced by the next checkup); from 20 GB an alert, at most weekly.
 With **Clean caches every week** on (off by default) it first empties temporary files, crash
-reports, thumbnails, shader and launcher caches. The user's own files are only ever counted.
+reports, thumbnails and launcher caches. Not shader caches: games rebuild those while being played, which stutters. The user's own files are only ever counted.
 
 ## Why it crashed
 

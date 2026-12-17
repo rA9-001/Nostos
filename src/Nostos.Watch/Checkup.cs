@@ -17,11 +17,15 @@ internal static class Checkup
     /// <summary>Not in the first minutes after sign-in, when the PC has better things to do.</summary>
     public static readonly TimeSpan AfterStart = TimeSpan.FromMinutes(15);
 
-    /// <summary>What the weekly clean empties: scratch space and caches that rebuild themselves.</summary>
-    private static bool Cleans(CleanupTarget t)
+    /// <summary>
+    /// What the weekly clean empties: scratch space and caches that rebuild themselves without
+    /// anyone noticing. Not shader caches: a game rebuilds those while it is being played, which
+    /// is stutter, and doing that every week to free a few hundred megabytes is a bad trade.
+    /// </summary>
+    internal static bool Cleans(CleanupTarget t)
         => !t.NeedsElevation
            && (t.Id is "temp.user" or "diagnostics.wer-user" or "windows.thumbnails"
-               || t.Group is CleanupGroup.Shaders or CleanupGroup.Launchers);
+               || t.Group is CleanupGroup.Launchers);
 
     /// <summary>Returns what it cleaned, when it was allowed to, as a fix for the Watcher tab's list.</summary>
     public static WatchFix? Run(WatchRules rules, bool clean, DateTime now)
