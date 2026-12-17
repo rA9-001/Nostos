@@ -670,6 +670,7 @@
   "update.checkfailed": "Suche nach Updates fehlgeschlagen: {0}",
   "update.newest": "Sie verwenden bereits die neueste Version ({0}).",
   "update.downloading": "Nostos {0} wird heruntergeladen…",
+  "update.service": "Hintergrunddienst wird aktualisiert…",
   "update.downloading.percent": "Wird heruntergeladen… {0} %",
   "update.failed": "Update fehlgeschlagen: {0}",
   "settings.autoinstall": "Neue Versionen selbst installieren und neu starten",
@@ -777,6 +778,7 @@
   "setup.service.uacdeclined": "Administrator-Bestätigung abgelehnt",
   "setup.service.installed": "installiert und gestartet",
   "setup.service.updated": "auf diese Version aktualisiert und gestartet",
+  "setup.service.updating": "aktualisiert sich auf diese Version …",
   "setup.service.repaired": "repariert und gestartet",
   "setup.service.notrunning": "Einrichtung lief, aber der Dienst läuft nicht",
 

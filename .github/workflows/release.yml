@@ -58,23 +58,18 @@ jobs:
       - name: Test
         run: dotnet test Nostos.slnx --configuration Release
 
-      - name: Publish the portable single file
+      # One file, carrying the background service and the watcher. The folder archive went in
+      # 0.6: unpacking a zip is a step people get wrong, and the service now updates itself from
+      # this same file.
+      - name: Publish the single file
         shell: pwsh
         run: ./scripts/publish.ps1 -SingleFile -Output artifacts/portable -Version ${{ steps.version.outputs.version }}
-
-      - name: Publish the folder build
-        shell: pwsh
-        run: >
-          ./scripts/publish.ps1
-          -Output artifacts/Nostos-${{ steps.version.outputs.version }}-win-x64
-          -Zip -Version ${{ steps.version.outputs.version }}
 
       - name: Collect the assets
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item artifacts/portable/Nostos.exe out/
-          Copy-Item artifacts/Nostos-${{ steps.version.outputs.version }}-win-x64.zip out/
           Get-ChildItem out | Select-Object Name, Length
 
       - name: Write SHA256SUMS.txt
@@ -118,7 +113,7 @@ jobs:
       - name: Attest the build
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: 'out/Nostos.exe, out/*.zip'
+          subject-path: 'out/Nostos.exe'
 
       - name: Publish the release
         env:
@@ -133,14 +128,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { $previous = $null }
 
           $notes = @()
-          $notes += "Run ``Nostos.exe``. That is the whole setup."
+          $notes += "Download ``Nostos.exe`` and run it. That is the whole setup: on first start it asks once for administrator rights to install its background service."
           $notes += ""
-          $notes += "| file | what it is |"
-          $notes += "| --- | --- |"
-          $notes += "| ``Nostos.exe`` | The whole application in one file. Nothing to install. |"
-          $notes += "| ``Nostos-${{ steps.version.outputs.version }}-win-x64.zip`` | Full folder including the background service. |"
-          $notes += ""
-          $notes += "Already running Nostos? It will offer this to you on next launch, or run ``nos update --install``."
+          $notes += "Already running Nostos? It updates itself, background service included."
           $notes += ""
           $notes += "Verify what you downloaded:"
           $notes += ""

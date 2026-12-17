@@ -172,10 +172,12 @@ switch (command)
 
             log.Info($"apply-update: installing from {staged} into {target}");
 
-            // A staged folder with no app in it is not an update, and copying it over an
-            // installation would produce a broken one.
-            if (!File.Exists(Path.Combine(staged, "Nostos.exe"))
-                || !File.Exists(Path.Combine(staged, "Nostos.Service.exe")))
+            // A staged folder with no service in it is not an update, and neither is one with
+            // no app in it for a folder install: copying it over would produce a broken one. The
+            // one-file download installs the service alone, so there it is the service alone.
+            var folderInstall = File.Exists(Path.Combine(target, "Nostos.exe"));
+            if (!File.Exists(Path.Combine(staged, "Nostos.Service.exe"))
+                || (folderInstall && !File.Exists(Path.Combine(staged, "Nostos.exe"))))
             {
                 Console.Error.WriteLine($"'{staged}' does not look like a Nostos build; refusing.");
                 return 2;

@@ -5,6 +5,8 @@ using System.Reflection;
 using System.Text.Json;
 using Nostos.App.Backends;
 using Nostos.Core;
+using Nostos.Core.Settings;
+using Nostos.Core.Updates;
 using Nostos.Ipc;
 using Nostos.Win32.ServiceControl;
 using Nostos.Win32.Services;
@@ -255,6 +257,16 @@ public sealed class Bootstrapper
         var stale = carried && state != ServiceState.NotInstalled
                     && registration == RegistrationHealth.Matches && !EmbeddedService.IsCurrent();
 
+        // Usually the service has already updated itself by now: the window asks it to before
+        // swapping itself. When it has not -- Nostos.exe was downloaded by hand -- it is asked
+        // here, and only if it cannot does the administrator prompt below come up.
+        if (stale && state == ServiceState.Running && await UpdateServiceQuietlyAsync(ct).ConfigureAwait(false))
+        {
+            _service.Status = StepStatus.Fixed;
+            _service.Detail = Strings.Get("setup.service.updated");
+            return null;
+        }
+
         // A healthy running service is left alone. A broken registration is only repaired when
         // the user asks for it, because repairing means another elevation prompt and the app
         // works fine in the meantime.
@@ -312,6 +324,51 @@ public sealed class Bootstrapper
             : Strings.Get("setup.service.notrunning");
 
         return installed ? null : Strings.Get("notice.service.notrunning");
+    }
+
+    /// <summary>
+    /// Asks the installed service, which is older than the one this build carries, to update
+    /// itself: it fetches this release from GitHub, checks it against the release key and swaps
+    /// itself, with no prompt. Not tried when update checks are off, because that is the one
+    /// call to GitHub, or when this build is no newer than the service, because then there is no
+    /// release for it to fetch. True once the installed copy is the one this build carries.
+    /// </summary>
+    private async Task<bool> UpdateServiceQuietlyAsync(CancellationToken ct)
+    {
+        var version = UpdateClient.CurrentVersion();
+        if (EmbeddedService.InstalledVersion() is not { } installed || installed >= version
+            || !AppSettings.Load().UpdateChecksEnabled)
+        {
+            return false;
+        }
+
+        _service.Detail = Strings.Get("setup.service.updating");
+        try
+        {
+            await using var backend = await ServiceBackend.ConnectAsync(ct).ConfigureAwait(false);
+            var answer = await backend.InstallReleaseAsync(version.ToString(3), ct).ConfigureAwait(false);
+            if (!answer.Started)
+                return false;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return false;
+        }
+
+        // A download, a stop, a copy and a start.
+        var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(3);
+        while (DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+            if (ServiceInstaller.QueryState() != ServiceState.Running)
+                continue;
+            if (EmbeddedService.IsCurrent())
+                return true;
+            if (EmbeddedService.InstalledVersion() is { } now && now >= version)
+                return false;
+        }
+
+        return false;
     }
 
     private async Task<BootstrapResult> ConnectAsync(string? notice, CancellationToken ct)

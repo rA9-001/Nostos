@@ -25,9 +25,10 @@ public sealed class SelfUpdateTests : IDisposable
         PublishedUtc = DateTimeOffset.UnixEpoch,
     };
 
-    private sealed class FakeRestart(InstallKind kind, bool serviceComesBack = true) : IUpdateRestart
+    private sealed class FakeRestart(InstallKind kind, bool serviceComesBack = true, bool serviceFirst = false) : IUpdateRestart
     {
         public InstallKind Kind => kind;
+        public bool UpdatesServiceFirst => serviceFirst;
         public List<Version> Waited { get; } = [];
         public int Relaunches { get; private set; }
 
@@ -45,10 +46,10 @@ public sealed class SelfUpdateTests : IDisposable
     }
 
     private static async Task<(MainWindowViewModel Window, FakeBackend Backend, FakeRestart Restart, List<string> Exits)> Build(
-        InstallKind kind = InstallKind.Folder, bool serviceComesBack = true)
+        InstallKind kind = InstallKind.Folder, bool serviceComesBack = true, bool serviceFirst = false)
     {
         var backend = new FakeBackend();
-        var restart = new FakeRestart(kind, serviceComesBack);
+        var restart = new FakeRestart(kind, serviceComesBack, serviceFirst);
         var window = new MainWindowViewModel(backend, updateRestart: restart);
         await window.InitialiseAsync();
 
@@ -128,6 +129,34 @@ public sealed class SelfUpdateTests : IDisposable
 
         Assert.Empty(backend.ReleaseInstalls);
         Assert.Empty(exits);
+    }
+
+    [Fact]
+    public async Task A_single_file_with_its_service_in_Program_Files_has_the_service_update_itself_first()
+    {
+        // The service fetches the same signed release and swaps itself, with no prompt, so the
+        // window that starts next has nothing to ask. Then the window swaps itself, which here
+        // stops at the missing signing key, exactly as above.
+        var (window, backend, restart, _) = await Build(InstallKind.SingleFile, serviceFirst: true);
+
+        await window.InstallUpdateAsync(automatic: true);
+
+        Assert.Equal(["0.5.0"], backend.ReleaseInstalls);
+        Assert.Equal([new Version(0, 5, 0, 0)], restart.Waited);
+    }
+
+    [Fact]
+    public async Task A_service_that_cannot_update_itself_does_not_stop_the_window_updating()
+    {
+        // The next start replaces it the way the first one installed it.
+        var (window, backend, restart, _) = await Build(InstallKind.SingleFile, serviceFirst: true);
+        backend.ReleaseResult = new SelfUpdateResult(false, "offline");
+
+        await window.InstallUpdateAsync(automatic: true);
+
+        Assert.Equal(["0.5.0"], backend.ReleaseInstalls);
+        Assert.Empty(restart.Waited);
+        Assert.DoesNotContain("offline", window.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]

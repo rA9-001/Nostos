@@ -32,9 +32,9 @@ Installing needs administrator rights; Windows Update refuses anything else.
 
 | Running as | Installs |
 | --- | --- |
-| Folder install with the background service | The service does it, as LocalSystem. No prompt. |
+| With the background service | The service does it, as LocalSystem. No prompt. |
 | Started as administrator | This process does it. |
-| Neither (the portable single file, unelevated) | Nothing. The tab says why, and *Open Windows Update* hands over to Settings, which can install without asking. |
+| Neither (a portable copy, unelevated) | Nothing. The tab says why, and *Open Windows Update* hands over to Settings, which can install without asking. |
 
 Each update is its own request to the service, over a connection of its own, so the window keeps
 refreshing while a long install runs and can say which update it is on. The service is told only

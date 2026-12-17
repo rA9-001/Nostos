@@ -61,8 +61,7 @@ not friends.
 
 | Asset | What it is |
 | --- | --- |
-| `Nostos.exe` | The whole application in one ahead-of-time compiled file. No installer, no runtime, no service. |
-| `Nostos-<version>-win-x64.zip` | The folder build: app, CLI and the background service. |
+| `Nostos.exe` | The whole application in one ahead-of-time compiled file, carrying the background service and the watcher. No installer, no runtime. |
 | `SHA256SUMS.txt` | Hashes, in `sha256sum` format. |
 | `SHA256SUMS.txt.sig` | ECDSA P-256 signature over that file's exact bytes. |
 

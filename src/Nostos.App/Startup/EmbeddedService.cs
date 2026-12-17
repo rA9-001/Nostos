@@ -21,6 +21,12 @@ internal static class EmbeddedService
     /// <summary>What the elevated copy of the app is started with.</summary>
     public const string Argument = "--setup-service";
 
+    /// <summary>
+    /// What the background service starts a downloaded, verified copy of this file with, to take
+    /// the new service out of it when it updates itself (see SelfUpdater in the service).
+    /// </summary>
+    public const string ExtractArgument = "--extract-service";
+
     public const string ExeName = "Nostos.Service.exe";
 
     public static string InstallDirectory => Path.Combine(
@@ -33,6 +39,50 @@ internal static class EmbeddedService
 
     /// <summary>Whether the installed copy is the one this build carries.</summary>
     public static bool IsCurrent() => CarriedFiles.IsCurrent(CarriedFiles.Service, InstallPath);
+
+    /// <summary>Whether the registered service is the copy in Program Files.</summary>
+    public static bool IsRegisteredHere()
+        => ServiceInstaller.QueryBinaryPath() is { } registered && SamePath(registered, InstallPath);
+
+    /// <summary>The version of the installed copy, or null when there is none.</summary>
+    public static Version? InstalledVersion()
+    {
+        try
+        {
+            var info = FileVersionInfo.GetVersionInfo(InstallPath);
+            return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, 0);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Writes the carried service into <paramref name="directory"/> and nothing else. Run by the
+    /// service, as LocalSystem, on a release it has already downloaded and verified, inside a
+    /// folder only SYSTEM and administrators can write. Returns the exit code.
+    /// </summary>
+    public static int Extract(string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+            return 2;
+
+        try
+        {
+            using var carried = CarriedFiles.Open(CarriedFiles.Service);
+            if (carried is null)
+                return 2;
+
+            CarriedFiles.WriteTo(carried, Path.Combine(directory, ExeName));
+            return 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Trace.WriteLine($"service extract failed: {e}");
+            return 1;
+        }
+    }
 
     /// <summary>
     /// The elevated half: writes the service out, registers it, starts it. Returns the exit code.

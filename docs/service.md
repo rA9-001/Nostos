@@ -15,8 +15,12 @@ needs no runtime beside it. On first launch the app starts a second copy of itse
 with `--setup-service`; that copy opens no window, writes the service to
 `C:\Program Files\Nostos\Nostos.Service.exe`, registers it and starts it. Program Files,
 because only administrators can write there, and a LocalSystem service's file must not be
-replaceable by the user. When an update to the app brings a different service, the next launch
-replaces it the same way, with the same one prompt. Removing Nostos deletes that folder too.
+replaceable by the user. Updates replace it with no prompt: the service downloads the new
+release's `Nostos.exe` from GitHub itself, checks it against the release key, starts it with
+`--extract-service` to take out the new service, and swaps it in with `apply-update`. Only when
+that is not possible (update checks off, no connection, a build that is not a release) does the
+next launch replace it the way the first one installed it, with the one prompt. Removing Nostos
+deletes that folder too.
 The folder download keeps the service beside the app, as below.
 
 ```

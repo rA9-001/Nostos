@@ -58,8 +58,8 @@ dialog.
 **Do not hand the heuristics free ammunition.** This matters more than SmartScreen for this
 category:
 
-- **Ship no installer at all**, which is the decision taken here: a folder and a single file,
-  both of which are more boring to a heuristic than any installer. If an installer ever becomes
+- **Ship no installer at all**, which is the decision taken here: a single file, which is
+  more boring to a heuristic than any installer. If an installer ever becomes
   necessary, it must be a **WiX MSI** and not a bespoke `.exe` — a hand-rolled installer that
   writes files and registers a service is the exact shape being scanned for. See
   [releasing.md](releasing.md) for why there is not one.

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Nostos.App.Startup;
 using Nostos.Win32.ServiceControl;
 using Nostos.Win32.Updates;
 
@@ -12,6 +13,13 @@ public interface IUpdateRestart
 {
     /// <summary>One file or a folder with the service: which decides who does the swap.</summary>
     InstallKind Kind { get; }
+
+    /// <summary>
+    /// True for the one-file build whose background service is installed apart from it, in
+    /// Program Files. That service is asked to update itself before the window swaps itself, so
+    /// the window that starts next finds it already matching and has nothing to ask.
+    /// </summary>
+    bool UpdatesServiceFirst => false;
 
     /// <summary>
     /// Waits until the background service is running again as <paramref name="version"/>: the
@@ -32,9 +40,13 @@ public sealed class LiveUpdateRestart : IUpdateRestart
 
     public InstallKind Kind => UpdateInstaller.Kind;
 
+    public bool UpdatesServiceFirst
+        => Kind == InstallKind.SingleFile && EmbeddedService.IsCarried && EmbeddedService.IsRegisteredHere();
+
     public async Task<bool> WaitForServiceAsync(Version version, CancellationToken ct)
     {
-        var service = Path.Combine(UpdateInstaller.InstallDirectory, "Nostos.Service.exe");
+        var service = Bootstrapper.ServiceExecutable()
+                      ?? Path.Combine(UpdateInstaller.InstallDirectory, "Nostos.Service.exe");
         var deadline = DateTime.UtcNow + Patience;
 
         while (DateTime.UtcNow < deadline)

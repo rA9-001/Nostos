@@ -7,6 +7,12 @@ the major version is `0`, a minor bump may change behaviour.
 
 Nostos is no longer only about games: it is a Windows utility, with gaming as one part of it.
 
+### Removed
+- **The zip download.** Releases are `Nostos.exe` alone, plus the signed checksums. Unpacking a
+  zip was a step people got wrong, and the one file now does everything the folder did. The `nos`
+  command line is no longer in a release; build it from source with `scripts\publish.ps1`. A
+  folder install from 0.5 cannot update itself to 0.6 and says so: download `Nostos.exe` once.
+
 ### Added
 - **A Storage view on the Apps page.** A bar per drive showing what fills it -- programs, Windows,
   your files, program data, other, free -- and a table of the largest programs, folders and files,
@@ -29,6 +35,9 @@ Nostos is no longer only about games: it is a Windows utility, with gaming as on
   download had no service and ran portable; the folder download was the only way to get it. A
   one-file copy that already kept its data beside itself stays portable, so nothing it recorded
   is left behind. The first launch also asks whether to install the background watcher.
+  Updates need no prompt either: the service fetches the same signed release from GitHub and
+  takes its new copy out of it. Only if it cannot (update checks off, no connection) does the
+  next start replace it behind the administrator prompt.
 - **Watcher tab, and an optional background watcher.** What went wrong while you were away:
   crashes, blue screens, unexpected shutdowns, graphics driver resets, drive errors and failed
   updates, read from Windows' own event log; and, once you install the watcher from the tab,

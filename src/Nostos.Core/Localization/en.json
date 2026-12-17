@@ -680,6 +680,7 @@
   "update.checkfailed": "Could not check for updates: {0}",
   "update.newest": "You are running the newest version ({0}).",
   "update.downloading": "Downloading Nostos {0}…",
+  "update.service": "Updating the background service…",
   "update.downloading.percent": "Downloading… {0}%",
   "update.failed": "Update failed: {0}",
   "settings.autoinstall": "Install new versions on their own, and restart into them",
@@ -787,6 +788,7 @@
   "setup.service.uacdeclined": "administrator approval declined",
   "setup.service.installed": "installed and started",
   "setup.service.updated": "updated to this version and started",
+  "setup.service.updating": "updating itself to this version…",
   "setup.service.repaired": "repaired and started",
   "setup.service.notrunning": "setup ran but the service is not running",
 

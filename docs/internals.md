@@ -10,8 +10,8 @@ alongside this file in `docs/`.
 
 | Download | What it is |
 | --- | --- |
-| `Nostos.exe` | The whole application in one 28 MB file. Nothing to install, nothing to unpack. Start here. |
-| `Nostos-x.y.z-win-x64.zip` | The folder build: app, `nos` CLI, and the background service that lets machine-wide tweaks apply without a prompt each time. |
+| `Nostos.exe` | The whole application in one file, background service and watcher included. Nothing to unpack. |
+| `SHA256SUMS.txt`, `.sig` | The signed checksums every update is verified against. |
 
 There is no installer and nothing appears in Programs and Features. The one thing that does get
 installed is the background service, and the app registers that itself on first launch.
@@ -107,11 +107,16 @@ signature must verify and the download's hash must match, or nothing is written 
 [SECURITY.md](SECURITY.md#updates). This matters more than it usually would: part of what gets
 installed runs as LocalSystem.
 
-Updating the single-file build needs no prompt: it swaps itself. Updating a folder build needs
-none either: the background service, which already runs with the rights to replace itself,
-downloads and verifies the release and swaps both halves, and the window restarts into the new
-version. Only a service from before 0.5.0, which cannot do that yet, sends the update through
-the older path behind one administrator prompt, and that only on a click, never on its own.
+Updating needs no prompt. The window first asks the background service in Program Files to
+update itself: the service downloads the same release's `Nostos.exe`, verifies it, starts it
+with `--extract-service` from a folder only SYSTEM and administrators can write, and swaps in
+the service it hands over. Then the window swaps itself, which needs no rights, and restarts.
+If the service could not update (update checks are off, or there was no connection), the next
+start asks it again and, failing that, replaces it behind the one administrator prompt.
+
+A folder build, as `scripts\publish.ps1` makes for development, is updated whole by its service
+from the release's folder archive; releases since 0.6 have none, so it says to download
+`Nostos.exe` instead.
 
 ### Building
 
@@ -338,7 +343,7 @@ src/Nostos.Service/  LocalSystem service: ACL'd pipe, reconciler.
 src/Nostos.Cli/      `nos`.
 src/Nostos.App/      Avalonia desktop app. Bootstraps itself on launch; talks to the service or the engine.
 tools/                        Maintainer tooling. Release signing. Never shipped.
-tests/                        1,676 tests, including catalog integrity rules enforced in CI.
+tests/                        1,678 tests, including catalog integrity rules enforced in CI.
 docs/tweaks/                  One page per tweak. Required.
 profiles/                     The three shipped profiles: Basic, Intermediate, Expert.
 ```

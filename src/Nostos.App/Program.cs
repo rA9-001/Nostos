@@ -34,6 +34,11 @@ internal static class Program
         if (args.Length >= 1 && args[0] == EmbeddedService.Argument)
             return EmbeddedService.SetupElevated(args.ElementAtOrDefault(1));
 
+        // A downloaded, verified copy of a newer release, started by the background service to
+        // hand over the service it carries. It writes that one file where it is told and leaves.
+        if (args.Length >= 1 && args[0] == EmbeddedService.ExtractArgument)
+            return EmbeddedService.Extract(args.ElementAtOrDefault(1));
+
         // Portable mode has to be decided before anything touches AppPaths, which is why it is
         // the first thing that happens. A folder containing "portable.txt" keeps its journal,
         // profiles and logs beside the executable instead of in %ProgramData%, so the whole

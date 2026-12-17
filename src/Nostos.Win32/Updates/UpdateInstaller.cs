@@ -107,6 +107,15 @@ public sealed class UpdateInstaller
             ? UpdateSource.PortableAsset
             : UpdateSource.FolderAsset(release.Version);
 
+        // Releases stopped carrying the folder archive in 0.6. A folder install from before that
+        // moves over by hand, once.
+        if (Kind == InstallKind.Folder && release.Asset(wanted) is null)
+        {
+            return new UpdateOutcome(false,
+                $"Nostos {release.Version.ToString(3)} comes as one file only. Download Nostos.exe from "
+                + UpdateSource.ReleasesPage + " once, and it keeps itself up to date from then on.");
+        }
+
         Directory.CreateDirectory(StagingDirectory);
         var (downloaded, problem) = await DownloadVerifiedAsync(client, release, wanted, StagingDirectory, progress, ct)
             .ConfigureAwait(false);

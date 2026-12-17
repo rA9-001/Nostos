@@ -27,8 +27,8 @@ and can undo its changes wherever Windows allows it.
 Programs and Features. On first launch it asks once for administrator rights, to set up its
 background service, so machine-wide changes apply without a prompt each time after that; and
 it asks whether you want the optional background watcher. Both travel inside `Nostos.exe`, so
-there is nothing else to download. The folder download, `Nostos-x.y.z-win-x64.zip`, is the same
-program as a folder, with the `nos` command line beside it.
+there is nothing else to download, and nothing to unpack. Updates install themselves, the
+background service included, with no prompt.
 
 The version, and whether a newer release is out, are always in the window's header. Click it
 for where this copy runs from, where its history is kept, and which build the service is.
@@ -73,7 +73,7 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 ## Status
 
 Early, but usable end to end. The engine, journal, safety machinery, CLI, a catalog of 111
-tweaks, the LocalSystem service and the desktop app are all done and tested. 1,676 tests, no
+tweaks, the LocalSystem service and the desktop app are all done and tested. 1,678 tests, no
 manual steps in CI.
 
 ## Building

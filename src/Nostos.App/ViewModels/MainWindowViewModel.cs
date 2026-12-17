@@ -3118,7 +3118,10 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
     /// automatic update never does: a prompt nobody asked for is the one thing it must not
     /// produce. The banner stays, and the click is theirs.</para>
     ///
-    /// <para><b>A single file</b> swaps itself in place, which needs no rights at all.</para>
+    /// <para><b>A single file</b> swaps itself in place, which needs no rights at all. When its
+    /// service is installed in Program Files, that service is asked to update itself first, from
+    /// the same signed release and with no prompt either. If it cannot, the window still updates,
+    /// and the next start replaces the service the way the first one installed it.</para>
     ///
     /// <para>Either way, once the new build is on disk this window starts it and closes. A
     /// window left running the old build next to a service on the new one is the state the
@@ -3168,6 +3171,13 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
 
                 if (automatic)
                     return;
+            }
+            else if (_restart.UpdatesServiceFirst && _backend is not null)
+            {
+                activity.Describe(Strings.Get("update.service"));
+                var service = await _backend.InstallReleaseAsync(version, _shutdown.Token).ConfigureAwait(true);
+                if (service.Started)
+                    await _restart.WaitForServiceAsync(release.Version, _shutdown.Token).ConfigureAwait(true);
             }
 
             using var client = new UpdateClient();
