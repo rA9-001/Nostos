@@ -3,6 +3,28 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## Unreleased
+
+### Added
+- **The watcher fixes what it can on its own.** Quick fixes by default: clearing the DNS cache
+  when websites stop loading, asking the router for a new address, emptying the temp folder when
+  the drive fills up, after giving a network problem a minute to clear by itself. If the user
+  allows it, deeper ones after that: restarting the network card, switching to the fastest public
+  DNS server (History can undo it, and it can be left out on its own), clearing shader and
+  launcher caches. It checks whether each step helped, stops when one did, and lists what it did
+  on the Watcher tab; when nothing helped, the problem's row says what to do. See
+  [docs/problems.md](docs/problems.md#fixing-on-its-own).
+- **Alerts**, off unless turned on: Nostos's own small popup in the corner, only when something
+  needs you: the internet down for a few minutes after the watcher's own fixes, a bad connection
+  for a quarter of an hour, a drive under 10 GB. Each says what to do. Never for a full memory or
+  anything already fixed. It appears even when Windows notifications are switched off, never
+  takes the keyboard, waits while a full-screen game is running, and a click opens the Watcher
+  tab.
+- **This week** on the Watcher tab: crashes, blue screens, internet dropouts, time offline,
+  average ping and automatic fixes, against the week before.
+- **A health score** on the Welcome page, from 0 to 100, from what the System check, Security and
+  the Watcher found, with the three things that would raise it most.
+
 ## 0.6.0 - 2026-12-17
 
 Nostos is no longer only about games: it is a Windows utility, with gaming as one part of it.

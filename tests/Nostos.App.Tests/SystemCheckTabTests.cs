@@ -277,6 +277,24 @@ public sealed class SystemCheckTabTests : IDisposable
     }
 
     [Fact]
+    public async Task The_health_score_waits_for_all_three_pages_and_lists_what_would_raise_it_first()
+    {
+        var window = new MainWindowViewModel(new FakeBackend(), systemFacts: new FakeFacts(Machine()));
+        Assert.False(window.Welcome.ShowHealth);
+
+        await window.Welcome.LoadAsync();
+
+        Assert.True(window.Welcome.ShowHealth);
+        Assert.InRange(window.Welcome.Health!.Value, 0, 100 - HealthScore.ProblemWeight);
+        var first = window.Welcome.HealthItems[0];
+        Assert.Equal(("Memory speed", true, "System check"), (first.Title, first.IsProblem, first.PageName));
+        Assert.InRange(window.Welcome.HealthItems.Count, 1, WelcomeViewModel.MaxHealthItems);
+
+        await window.Welcome.OpenCommand.ExecuteAsync(first);
+        Assert.Equal(MainWindowViewModel.SystemCheckTab, window.SelectedTab);
+    }
+
+    [Fact]
     public void Every_page_is_where_the_code_that_opens_it_thinks_it_is()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

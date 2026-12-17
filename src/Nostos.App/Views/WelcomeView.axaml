@@ -55,6 +55,45 @@
           </Grid>
         </Border>
 
+        <!-- How this PC is doing, as one number, and the few things that would raise it. The number
+             is in the text colour; the dot and the word beside it carry the verdict together. -->
+        <Border Classes="card" Padding="20,16" IsVisible="{Binding ShowHealth}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="28">
+            <StackPanel Spacing="2" VerticalAlignment="Center" MinWidth="110">
+              <TextBlock Classes="muted" Text="{loc:Tr welcome.health.title}" />
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock FontSize="44" FontWeight="Bold" Text="{Binding HealthText}" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource FontLead}" VerticalAlignment="Bottom"
+                           Margin="0,0,0,9" Text="/ 100" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                         Fill="{Binding HealthBrushKey, Converter={StaticResource BrushFromKey}}" />
+                <TextBlock FontWeight="SemiBold" Text="{Binding HealthGrade}" />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{loc:Tr welcome.health.text}" />
+              <TextBlock FontWeight="SemiBold" IsVisible="{Binding !HasHealthItems}" Text="{loc:Tr welcome.health.none}" />
+              <ItemsControl ItemsSource="{Binding HealthItems}" IsVisible="{Binding HasHealthItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:HealthItem">
+                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,5"
+                            AutomationProperties.Name="{Binding Title}"
+                            Command="{Binding $parent[UserControl].((vm:WelcomeViewModel)DataContext).OpenCommand}"
+                            CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding Title}" />
+                        <TextBlock Grid.Column="1" Classes="muted" Text="{Binding PageName, StringFormat='{}{0} ›'}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Grid>
+        </Border>
+
         <!-- What went wrong lately, from the watcher and Windows' event log: news, so first. -->
         <Button Classes="tile" DataContext="{Binding ProblemsCard}" AutomationProperties.Name="{Binding Title}"
                 Command="{Binding $parent[UserControl].((vm:WelcomeViewModel)DataContext).OpenCommand}"

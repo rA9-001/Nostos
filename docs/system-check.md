@@ -6,7 +6,11 @@ speed on its box, a graphics card in the wrong slot. They are common because not
 ever mentions them.
 
 The System check reads them from the machine and says, for each one, what it found, why it
-matters and what to do. The welcome page, which the app opens on, shows the outcome next to
+matters and what to do. The welcome page, which the app opens on, starts with a health score from
+0 to 100: what the System check, Security and the Watcher found, each thing to fix taking 12
+points off and each thing worth a look 4, no page taking off more than 45 (the Watcher, whose
+past problems cannot be undone, no more than 25). It lists the three things that would raise it
+most, each opening its page. Below that, it shows the outcome next to
 security, free space and startup apps, and leads here.
 
 **Reading changes nothing.** No setting is written and no privilege is needed. A finding whose

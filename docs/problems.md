@@ -2,7 +2,9 @@
 
 What went wrong on this PC in the last two weeks, while nobody was looking: the internet
 dropping out during a game, a program crashing, a blue screen overnight. Each problem says what
-it means and offers the one action that helps. Nothing is changed until a button is pressed.
+it means and offers the one action that helps. Once installed, the watcher also tries quick fixes
+on its own (see [Fixing on its own](#fixing-on-its-own)); otherwise nothing is changed until a
+button is pressed.
 
 The watcher is optional. Nostos is one app; the watcher is a small helper beside it that the
 user installs from the Watcher tab, or from the question the Welcome page asks on first launch,
@@ -62,12 +64,13 @@ Measured on a desktop: 0.03 seconds of processor time in two minutes.
   when the pings fail does it look further, to say where the connection broke. The drive is
   looked at every fifteen minutes; memory every minute, and the list of programs only when
   memory is full.
-- **What it writes:** `watch.json`, the problems it saw, its latest figures and the last hour
-  of pings, in `%LocalAppData%\Nostos` (beside a portable copy, in its `data` folder). A few
-  kilobytes, written whole through a temporary file after every look. Problems older than 30
-  days are dropped.
-- **What it never does:** change anything. It does not repair, does not notify, does not talk to
-  the app. The app reads its file.
+- **What it writes:** `watch.json`, the problems it saw, what it fixed, its latest figures, the
+  last hour of pings and each day's average ping (three weeks of days), in
+  `%LocalAppData%\Nostos` (beside a portable copy, in its `data` folder). A few kilobytes,
+  written whole through a temporary file after every look. Problems and fixes older than 30 days
+  are dropped.
+- **What it reads:** `watch-settings.json` beside it, on every look: whether to alert, how far it
+  may fix, and the app's language for the alerts' wording. The Watcher tab writes it.
 - **False alarms it avoids:** the first look waits 90 seconds after sign-in, while the network
   comes up; waking from sleep is not an outage (the look straight after a clock jump is skipped);
   a failure must still be there ten seconds later; a problem left open when the PC shut down is
@@ -87,6 +90,80 @@ so the list keeps what was seen.
 
 A build made without the watcher (a framework-dependent developer build) says so on the tab and
 shows the event-log problems only.
+
+## Fixing on its own
+
+When a problem starts, the watcher tries the fixes the user allowed, once per problem, mildest
+first. A network problem is given a minute to clear by itself first: most dropouts do (Wi-Fi
+reconnecting, the router restarting), and acting on one that would have gone anyway only gets in
+the way. They are the first steps Windows' own network troubleshooter takes; asking for a new
+address only happens when the PC has none, so nothing working is interrupted. It checks after each step whether the problem is gone (half a minute for the connection
+to come back; the free space after a clean) and stops at the first that helped. Each attempt is a
+row on the tab, "Automatic fix": what it did, and whether it helped. When nothing helped, the
+problem's own row says what to do next, as it always did.
+
+| Problem | Quick fixes (the default) | Deeper fixes (only when allowed) |
+| --- | --- | --- |
+| Websites do not load (DNS) | Clear the DNS cache | Switch to the fastest public DNS server, as the DNS tweak, so History lists it and can undo it |
+| No address from the router | Ask the router for a new address | Restart the network card (the connection drops for a few seconds) |
+| The router does not answer | (none) | Restart the network card |
+| Drive almost full | Empty the user's temp folder (files older than a day) and old error reports | Clear shader caches, game launcher caches and thumbnails, which are rebuilt when next needed |
+
+Nothing is tried for what a PC cannot fix by itself (no cable or Wi-Fi, the provider's line
+down) or what only the user can decide (which program to close when memory is full, a slow or
+lossy line). Steps that need administrator rights go to the background service over the same
+pipe as Fix my connection; without the service they are recorded as not possible, never tried
+another way. Switching DNS is journalled with the origin "watcher".
+
+The tab has the choice: **Try quick fixes** (the default), **Try quick fixes, then deeper ones**,
+or **Only write it down**. Under the deeper fixes, **Including switching DNS server** (on) can be
+unticked on its own, for anyone who keeps the DNS server their router, school or employer sets.
+
+## Alerts
+
+Off unless the user turns on **Alert me** on the Watcher tab. An alert has to be worth the
+interruption: when one appears, something needs the user, and it says what to do. So only
+problems that are still there after a while and after the watcher's own fixes, and only those
+the user can act on (`WatchAlerts.Rule`):
+
+| Problem | Alerts after | Then quiet for |
+| --- | --- | --- |
+| No address from the router, the router not answering, the internet down beyond it | 2 minutes | 1 hour |
+| Websites not loading (DNS) | 3 minutes | 1 hour |
+| Packet loss, lag | 15 minutes | 1 day |
+| Drive almost full | at once, but only below 10 GB free (the tab warns at 20) | 1 day |
+
+Never: memory filling up (a game doing that is normal, and it passes), a cable pulled out or
+Wi-Fi switched off (the user knows), crashes and the other problems Windows records itself,
+and anything the watcher fixed, since a fixed problem has ended. Each alert names what to do
+("Restart the router. On Wi-Fi, move closer to it or use a cable."), and what the watcher
+already tried. **Show an example** shows one at once.
+
+The popup is Nostos's own window (`PopupAlert` in `Nostos.Win32`), not a Windows notification,
+so it appears whether or not notifications are switched on in Windows; the tweak "Turn off
+notification toasts" switches those off, and turning on **Alert me** is the user asking for
+these. Plain Win32 and GDI, so the watcher needs no interface library for it. It never takes
+the keyboard (shown without activating, and a click does not activate it either), goes after
+nine seconds unless the mouse is on it, and a right-click dismisses it. A click opens Nostos on
+the Watcher tab (`--open-watcher`), or brings the open window forward. The app writes its own
+path into `watch-settings.json` for that. Popups do not go to Windows' notification centre;
+the Watcher tab keeps the list.
+
+A popup over an exclusive full-screen game can knock it out of full screen, so during a
+full-screen game or video, a presentation, or while the PC is locked
+(`SHQueryUserNotificationState`), nothing is shown. The alert comes at the first look
+afterwards, if the problem is still there; one that ended in the meantime is never shown. Windows' Do not
+disturb is not detectable through a public API and is not honoured.
+
+## This week
+
+Above the settings, while the watcher runs: the last seven days against the seven before.
+Program crashes and blue screens (from Windows' records, which reach back two weeks, so they
+compare from the first day), internet dropouts, time offline, average ping and problems fixed
+automatically. The watcher's own figures compare only once it has a week behind it; until then
+the tile says there is nothing to compare yet. Each comparison says Better or Worse in words,
+with a dot beside it; the number itself is never coloured. A ping within 10% of last week's is
+the same. Fewer fixes is neither better nor worse, so that tile has no verdict.
 
 ## Fix my connection
 

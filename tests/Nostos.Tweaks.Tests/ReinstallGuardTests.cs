@@ -54,8 +54,8 @@ public sealed class ReinstallGuardTests : IDisposable
     [Fact]
     public void A_programs_own_folder_is_never_counted_as_its_data()
     {
-        var app = new InstalledApp("user:x", "Nostos Guard Test Program 1.0", AppSource.User,
-            InstallLocation: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nostos Guard Test Program"));
+        var app = new InstalledApp("user:x", "Zqxv Guard Test Program 1.0", AppSource.User,
+            InstallLocation: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Zqxv Guard Test Program"));
 
         Assert.Empty(ReinstallGuard.DataFolders(app));
     }

@@ -252,7 +252,8 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
                 ? new LiveProblemFacts(Settings, RepairNetworkAsync, ApplyTweakByIdAsync)
                 : new EmptyFacts()),
             checkLauncher, page: CheckPage.Problems, applyTweak: ApplyTweakByIdAsync, openPage: OpenPage,
-            watchNow: _injectedBackend is null ? () => Nostos.Core.Watch.WatchLog.Read(AppPaths.WatchLogPath).Now : null)
+            watchNow: _injectedBackend is null ? () => Nostos.Core.Watch.WatchLog.Read(AppPaths.WatchLogPath).Now : null,
+            watchSettings: _injectedBackend is null ? FileWatchSettingsStore.Instance : null)
         {
             Activity = _activity,
             Page = ProblemsTab,
@@ -2418,7 +2419,13 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable, ISettin
             // here: that is the user's choice, on the Watcher tab. Not under a test, which must
             // never start a program.
             if (_injectedBackend is null && Settings.WatchInBackground)
-                _ = Task.Run(WatchControl.Refresh, _shutdown.Token);
+            {
+                _ = Task.Run(() =>
+                {
+                    FileWatchSettingsStore.Instance.SyncLanguage();
+                    WatchControl.Refresh();
+                }, _shutdown.Token);
+            }
 
             if (_injectedBackend is null && Settings.Current.IsCheckDue(DateTimeOffset.UtcNow))
                 _ = Task.Run(LaunchUpdateCheckAsync, _shutdown.Token);

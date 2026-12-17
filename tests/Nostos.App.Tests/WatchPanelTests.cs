@@ -150,6 +150,84 @@ public sealed class WatchPanelTests
     }
 
     [Fact]
+    public void Quick_fixes_are_on_and_alerts_off_until_the_user_chooses_and_each_choice_is_saved_at_once()
+    {
+        var store = new MemoryWatchSettingsStore();
+        var panel = new WatchPanelViewModel(_ => Task.CompletedTask, store: store);
+        Assert.True(panel.FixQuick);
+        Assert.False(panel.AlertsOn);
+
+        panel.FixDeeper = true;
+        panel.AlertsOn = true;
+
+        Assert.Equal(new WatchSettings(true, FixLevel.Deeper, "en", SwitchDns: true), store.Current);
+        Assert.False(panel.FixQuick);
+
+        panel.FixOff = true;
+        Assert.Equal(FixLevel.Off, store.Current.Fixes);
+    }
+
+    [Fact]
+    public void Switching_DNS_is_its_own_choice_and_is_saved_with_the_rest()
+    {
+        var store = new MemoryWatchSettingsStore();
+        var panel = new WatchPanelViewModel(_ => Task.CompletedTask, store: store);
+        Assert.True(panel.AllowDnsSwitch);
+
+        panel.FixDeeper = true;
+        panel.AllowDnsSwitch = false;
+
+        Assert.Equal((FixLevel.Deeper, false), (store.Current.Fixes, store.Current.SwitchDns));
+    }
+
+    [Fact]
+    public async Task The_example_alert_is_shown_the_way_the_watcher_shows_its_own()
+    {
+        var store = new MemoryWatchSettingsStore();
+        var panel = new WatchPanelViewModel(_ => Task.CompletedTask, store: store);
+
+        await panel.TestAlertCommand.ExecuteAsync(null);
+
+        Assert.Equal("This is how Nostos alerts look", Assert.Single(store.Shown).Title);
+    }
+
+    [Fact]
+    public void The_week_compares_with_last_week_once_there_is_one_and_says_which_way_it_went()
+    {
+        var today = DateOnly.FromDateTime(T0.ToLocalTime());
+        var panel = new WatchPanelViewModel(_ => Task.CompletedTask, clock: () => T0);
+        panel.Update(new ProblemFacts(
+            [
+                new Problem(ProblemKinds.AppCrash, T0.AddDays(-1), T0.AddDays(-1), ["game.exe"], 1),
+                new Problem(ProblemKinds.AppCrash, T0.AddDays(-8), T0.AddDays(-8), ["game.exe"], 4),
+            ],
+            WatchStatus.On, T0, Now: Healthy,
+            Days: [new WatchDay(today, 10, 10, 300), new WatchDay(today.AddDays(-8), 10, 10, 200)]));
+
+        Assert.True(panel.HasWeek);
+        var crashes = panel.Week[0];
+        Assert.Equal(("Program crashes", "1", "last week 4", "Better"), (crashes.Label, crashes.Value, crashes.Compare, crashes.TrendText));
+
+        var ping = panel.Week.Single(t => t.Label == "Average ping");
+        Assert.Equal(("30 ms", "Worse"), (ping.Value, ping.TrendText));
+
+        var fixes = panel.Week.Single(t => t.Label == "Fixed automatically");
+        Assert.False(fixes.HasTrend);
+    }
+
+    [Fact]
+    public void A_first_week_compares_crashes_but_not_the_watchers_own_figures()
+    {
+        var panel = new WatchPanelViewModel(_ => Task.CompletedTask, clock: () => T0);
+        panel.Update(new ProblemFacts([], WatchStatus.On, T0, Now: Healthy,
+            Days: [new WatchDay(DateOnly.FromDateTime(T0.ToLocalTime()), 10, 10, 300)]));
+
+        Assert.Equal("last week 0", panel.Week[0].Compare);
+        Assert.Equal("nothing to compare yet", panel.Week.Single(t => t.Label == "Internet dropouts").Compare);
+        Assert.StartsWith("The last 7 days. Crashes compare", panel.WeekNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Other_pages_have_no_watcher_panel()
         => Assert.Null(new SystemCheckViewModel(_ => { }, new FakeWatch(WatchStatus.On)).Watch);
 }

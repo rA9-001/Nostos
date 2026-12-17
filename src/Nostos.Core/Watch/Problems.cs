@@ -81,6 +81,14 @@ public sealed record WatchLog(DateTime? LastSampleUtc, IReadOnlyList<Problem> Pr
     /// <summary>The latest readings, rewritten on every look, for the Watcher tab's figures.</summary>
     public WatchNow? Now { get; init; }
 
+    /// <summary>What the watcher did on its own, and whether it helped.</summary>
+    public IReadOnlyList<WatchFix> Fixes { get; init => field = value ?? []; } = [];
+
+    /// <summary>The connection, day by day, for the weekly summary.</summary>
+    public IReadOnlyList<WatchDay> Days { get; init => field = value ?? []; } = [];
+
+    public const int MaxFixes = 100;
+
     public static readonly WatchLog Empty = new(null, []);
 
     /// <summary>How long problems are kept: long enough to notice a pattern, short enough to stay small.</summary>
@@ -123,6 +131,7 @@ public sealed record WatchLog(DateTime? LastSampleUtc, IReadOnlyList<Problem> Pr
     public WatchLog Trimmed(DateTime nowUtc) => this with
     {
         Problems = [.. Problems.Where(p => p.IsOpen || p.EndUtc >= nowUtc - Keep).TakeLast(MaxProblems)],
+        Fixes = [.. Fixes.Where(f => f.Utc >= nowUtc - Keep).TakeLast(MaxFixes)],
     };
 }
 

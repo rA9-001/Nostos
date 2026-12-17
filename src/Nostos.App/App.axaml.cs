@@ -25,7 +25,14 @@ public partial class App : Application
 
             // Kick the initial load after the window exists so the UI can show a spinner
             // instead of a blank frame while the catalog is read.
-            desktop.MainWindow.Opened += async (_, _) => await viewModel.InitialiseAsync();
+            desktop.MainWindow.Opened += async (_, _) =>
+            {
+                await viewModel.InitialiseAsync();
+
+                // Started by a click on one of the watcher's alerts: straight to what it was about.
+                if (desktop.Args?.Contains(Nostos.Core.Watch.WatchAlerts.OpenArgument) == true)
+                    viewModel.SelectedTab = MainWindowViewModel.ProblemsTab;
+            };
             desktop.ShutdownRequested += (_, _) => viewModel.Dispose();
 
             // Raised once, by the settings panel, after the user has removed Nostos from the

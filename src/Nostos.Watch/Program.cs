@@ -1,5 +1,7 @@
 using System.Net.NetworkInformation;
+using Nostos.Core.Localization;
 using Nostos.Core.Watch;
+using Nostos.Win32.Notifications;
 using Nostos.Win32.Watch;
 
 namespace Nostos.Watch;
@@ -9,8 +11,11 @@ namespace Nostos.Watch;
 /// down what goes wrong, for the app to show the next time it is opened.
 ///
 /// It looks once a minute (every five on battery), and at once when Windows reports that the
-/// network changed. Between looks it waits on a single event and uses no processor time. It
-/// changes nothing on the PC; the only thing it writes is its own log.
+/// network changed. Between looks it waits on a single event and uses no processor time.
+///
+/// When it sees a problem it tries the fixes the user allowed on the Watcher tab (quick ones by
+/// default, see <see cref="FixPlan"/>), and, if the user turned them on, says so in a Windows
+/// notification. Both choices are read from a small file beside its log on every look.
 /// </summary>
 internal static class Program
 {
@@ -27,17 +32,24 @@ internal static class Program
 
         // The app installs this into a "watch" folder beside the log (AppPaths.WatchDirectory),
         // so the log is one folder up from here, whether the app is installed or portable.
-        var path = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!, "watch.json");
+        var folder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!;
+        var path = Path.Combine(folder, "watch.json");
+        var settingsPath = Path.Combine(folder, WatchSettings.FileName);
 
         var log = WatchLog.Read(path);
         var rules = new WatchRules(log.Problems, DateTime.UtcNow);
+        var fixes = log.Fixes.ToList();
+        var days = log.Days;
+        var fixer = new Fixer();
+        var said = new AlertMemory();
         WatchNow? current = null;
 
         // Rewritten on every look, so the Watcher tab's figures are at most a minute old. A few
         // kilobytes, through a temporary file.
         void Save(DateTime now)
         {
-            log = new WatchLog(now, rules.Problems) { Now = current }.Trimmed(now);
+            log = new WatchLog(now, rules.Problems) { Now = current, Fixes = fixes, Days = days }.Trimmed(now);
+            fixes = [.. log.Fixes];
             log.Write(path);
         }
 
@@ -95,6 +107,20 @@ internal static class Program
                 }
 
                 var ping = sample.Down is null ? sample.MedianMs : null;
+                days = WatchDay.Record(days, DateOnly.FromDateTime(now.ToLocalTime()), ping);
+
+                var settings = WatchSettings.Read(settingsPath);
+                fixes.AddRange(fixer.Run(rules.Problems, settings.Fixes, settings.SwitchDns, now));
+
+                // Not during a full-screen game or while the PC is locked: nothing is marked as
+                // said, so the alert comes at the first look afterwards, if the problem is still there.
+                if (settings.Alerts && NotificationState.AcceptsNow())
+                {
+                    if (WatchAlerts.LanguageOf(settings.Language) is { } language)
+                        Strings.Language = language;
+                    Show(WatchAlerts.Due(rules.Problems, fixes, now, said), settings.AppPath);
+                }
+
                 pings.Enqueue(ping);
                 while (pings.Count > WatchNow.History)
                     pings.Dequeue();
@@ -108,5 +134,27 @@ internal static class Program
                 // One bad look is not a reason to stop watching.
             }
         }
+    }
+
+    /// <summary>
+    /// One after another, on a thread of their own, since each stays on screen for a few seconds.
+    /// A click opens Nostos on the Watcher tab, or brings it forward when it is open.
+    /// </summary>
+    private static void Show(List<WatchAlert> due, string? appPath)
+    {
+        if (due.Count == 0)
+            return;
+        var (caption, action) = (WatchAlerts.Caption, WatchAlerts.Action);
+        new Thread(() =>
+        {
+            foreach (var alert in due)
+            {
+                if (PopupAlert.Show(alert, caption, action))
+                {
+                    PopupAlert.OpenApp(appPath, WatchAlerts.OpenArgument);
+                    break;
+                }
+            }
+        }) { IsBackground = true }.Start();
     }
 }

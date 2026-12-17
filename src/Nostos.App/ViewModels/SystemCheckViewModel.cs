@@ -128,7 +128,8 @@ public sealed class SystemCheckViewModel : ObservableObject
         CheckPage? page = null,
         Func<string, Task>? applyTweak = null,
         Action<string>? openPage = null,
-        Func<WatchNow?>? watchNow = null)
+        Func<WatchNow?>? watchNow = null,
+        IWatchSettingsStore? watchSettings = null)
     {
         _openPage = openPage;
         _applyTweak = applyTweak;
@@ -139,7 +140,7 @@ public sealed class SystemCheckViewModel : ObservableObject
         _now = now ?? (() => DateTime.Now);
 
         if (_page == CheckPage.Problems)
-            Watch = new WatchPanelViewModel(RunTestAsync, watchNow);
+            Watch = new WatchPanelViewModel(RunTestAsync, watchNow, watchSettings);
 
         CheckCommand = new AsyncCommand(CheckAsync, () => !IsChecking);
         RunActionCommand = new AsyncCommand(p => p is CheckRowViewModel row ? RunActionAsync(row) : Task.CompletedTask);

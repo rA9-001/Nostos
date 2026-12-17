@@ -31,6 +31,9 @@ public sealed class WelcomeCard(string key, int tab) : ObservableObject
     internal void RefreshText() => Raise(null);
 }
 
+/// <summary>One thing that would raise the health score, and the page that deals with it.</summary>
+public sealed record HealthItem(string Title, string PageName, int Tab, bool IsProblem);
+
 /// <summary>Something people open this program to do, in their words, and the page that does it.</summary>
 public sealed class WelcomeAction(string key, int tab) : ObservableObject
 {
@@ -92,6 +95,7 @@ public sealed class WelcomeViewModel : ObservableObject
             {
                 WelcomeCard card => card.Tab,
                 WelcomeAction action => action.Tab,
+                HealthItem item => item.Tab,
                 _ => _window.SelectedTab,
             };
             return Task.CompletedTask;
@@ -125,6 +129,30 @@ public sealed class WelcomeViewModel : ObservableObject
     public bool ShowWatchOffer => !_window.Settings.WatchChosen
                                   && _window.Problems is { HasChecked: true, Watch.Status: Core.SystemCheck.WatchStatus.Off };
 
+    /// <summary>The health score, once all three pages it is made of have been read.</summary>
+    public int? Health { get; private set; }
+
+    public bool ShowHealth => Health is not null;
+
+    public string HealthText => Health?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "";
+
+    /// <summary>"Good", "Fair", "Needs attention": the word beside the number.</summary>
+    public string HealthGrade => Health is { } h ? Strings.Get("welcome.health." + HealthScore.Grade(h)) : "";
+
+    public string HealthBrushKey => Health is { } h ? HealthScore.Grade(h) switch
+    {
+        "good" => "RiskSafe",
+        "fair" => "Warning",
+        _ => "Danger",
+    } : "Muted";
+
+    /// <summary>The few things that would raise it most: what to fix first, then what is worth a look.</summary>
+    public IReadOnlyList<HealthItem> HealthItems { get; private set; } = [];
+
+    public bool HasHealthItems => HealthItems.Count > 0;
+
+    public const int MaxHealthItems = 3;
+
     public AsyncCommand InstallWatchCommand { get; }
     public AsyncCommand SkipWatchCommand { get; }
 
@@ -147,12 +175,60 @@ public sealed class WelcomeViewModel : ObservableObject
         ShowSpace();
         ShowStartup();
         ShowProblems();
+        ShowHealthScore();
         Raise(nameof(ShowWatchOffer));
     }
 
-    /// <summary>The problems themselves, not the watcher's own line or the repair report.</summary>
+    /// <summary>The problems themselves, not the watcher's own line, the repair report or its fixes.</summary>
     public static bool IsIncident(CheckRowViewModel row)
-        => row.Result.Id is not ("problem.none" or "problem.repair");
+        => row.Result.Id is not ("problem.none" or "problem.repair" or "problem.autofix");
+
+    /// <summary>
+    /// The score from what the System check, Security and the Watcher found. Shown only once all
+    /// three have been read, so it never changes on its own while the page loads.
+    /// </summary>
+    private void ShowHealthScore()
+    {
+        var (system, security, watcher) = (_window.SystemCheck, _window.Security, _window.Problems);
+        if (!system.HasChecked || !security.HasChecked || !watcher.HasChecked)
+        {
+            Health = null;
+            HealthItems = [];
+            RaiseHealth();
+            return;
+        }
+
+        var incidents = watcher.Rows.Where(IsIncident).ToList();
+        Health = HealthScore.From(
+        [
+            new HealthPage(system.ProblemCount, system.ConsiderCount),
+            new HealthPage(security.ProblemCount, security.ConsiderCount),
+            new HealthPage(incidents.Count(r => r.IsProblem), incidents.Count(r => r.IsConsider), HealthScore.WatcherCap),
+        ]);
+
+        IEnumerable<HealthItem> From(IEnumerable<CheckRowViewModel> rows, string tabKey, int tab)
+            => rows.Where(r => r.IsProblem || r.IsConsider)
+                .Select(r => new HealthItem(r.Title, Strings.Get(tabKey), tab, r.IsProblem));
+
+        HealthItems =
+        [
+            .. From(system.Rows, "tab.check", MainWindowViewModel.SystemCheckTab)
+                .Concat(From(security.Rows, "tab.security", MainWindowViewModel.SecurityTab))
+                .Concat(From(incidents, "tab.problems", MainWindowViewModel.ProblemsTab))
+                .DistinctBy(i => i.Title)
+                .OrderByDescending(i => i.IsProblem)
+                .Take(MaxHealthItems),
+        ];
+
+        RaiseHealth();
+    }
+
+    private void RaiseHealth()
+    {
+        foreach (var name in (string[])[nameof(Health), nameof(ShowHealth), nameof(HealthText), nameof(HealthGrade),
+                     nameof(HealthBrushKey), nameof(HealthItems), nameof(HasHealthItems)])
+            Raise(name);
+    }
 
     private void ShowProblems()
     {

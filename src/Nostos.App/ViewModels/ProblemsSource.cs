@@ -127,7 +127,7 @@ public sealed class LiveProblemFacts(
             : WatchRegistration.IsRunning() ? WatchStatus.On : WatchStatus.Stopped;
 
         return new SystemFacts(Problems: new ProblemFacts(problems, status, log.LastSampleUtc, _lastRepair,
-            status == WatchStatus.On ? log.Now : null));
+            status == WatchStatus.On ? log.Now : null, log.Fixes, log.Days));
     }, cancel);
 
     public async Task RunTestAsync(string test, IProgress<string> progress, CancellationToken cancel)
@@ -138,6 +138,7 @@ public sealed class LiveProblemFacts(
                 // Installed first, then remembered: a copy that could not be written is not on.
                 await Task.Run(WatchControl.Install, cancel).ConfigureAwait(false);
                 settings.WatchInBackground = true;
+                FileWatchSettingsStore.Instance.SyncLanguage();
                 // A moment for the watcher to start, so the page reads it as running.
                 await Task.Delay(500, cancel).ConfigureAwait(false);
                 break;

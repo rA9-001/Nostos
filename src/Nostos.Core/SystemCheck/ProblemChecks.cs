@@ -28,12 +28,20 @@ public sealed record RepairReport(NetLayer? Found, IReadOnlyList<(string Step, b
 /// <summary>What the Watcher tab shows.</summary>
 /// <param name="WatchingSinceUtc">The watcher's last look.</param>
 /// <param name="Now">The watcher's latest readings, for the figures above the list.</param>
+/// <param name="Fixes">What the watcher fixed, or tried to, on its own.</param>
+/// <param name="Days">The connection day by day, for the weekly summary.</param>
 public sealed record ProblemFacts(
     IReadOnlyList<Problem> Problems,
     WatchStatus Watch,
     DateTime? WatchingSinceUtc = null,
     RepairReport? LastRepair = null,
-    WatchNow? Now = null);
+    WatchNow? Now = null,
+    IReadOnlyList<WatchFix>? Fixes = null,
+    IReadOnlyList<WatchDay>? Days = null)
+{
+    public IReadOnlyList<WatchFix> Fixes { get; init => field = value ?? []; } = Fixes ?? [];
+    public IReadOnlyList<WatchDay> Days { get; init => field = value ?? []; } = Days ?? [];
+}
 
 /// <summary>
 /// The rules behind the Watcher tab's list: each thing that went wrong becomes a row, newest first,
@@ -79,6 +87,10 @@ public static class ProblemChecks
         if (p.LastRepair is { } repair)
             rows.Add(Repair(repair));
 
+        // What the watcher did on its own, newest first, above the problems it was about.
+        foreach (var fix in p.Fixes.Where(f => f.Utc >= since).OrderByDescending(f => f.Utc).Take(MaxFixRows))
+            rows.Add(Fix(fix));
+
         // The repair button goes on the newest network problem only: one connection, one repair.
         var repairOffered = false;
         foreach (var problem in recent)
@@ -94,6 +106,34 @@ public static class ProblemChecks
                 [(int)Window.TotalDays]));
 
         return rows;
+    }
+
+    /// <summary>How many of the watcher's own fixes the list shows; the rest are in its log.</summary>
+    public const int MaxFixRows = 5;
+
+    /// <summary>
+    /// One fix the watcher made, or tried. Args: when, the step in the reader's words, the
+    /// problem's title, the room it made (cleaning only).
+    /// </summary>
+    private static CheckResult Fix(WatchFix f)
+    {
+        object[] args =
+        [
+            f.Utc.ToLocalTime(),
+            "@problem.step." + f.Step,
+            "@check.problem." + f.Problem + ".title",
+            f.FreedGb.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture),
+        ];
+
+        if (f.NeedsService)
+            return new CheckResult("problem.autofix", CheckStatus.Consider, "service", args);
+        if (!f.Ok)
+            return new CheckResult("problem.autofix", CheckStatus.Consider, "failed", args);
+        if (FixSteps.IsCleaning(f.Step))
+            return new CheckResult("problem.autofix", f.Helped ? CheckStatus.Good : CheckStatus.Consider,
+                f.Helped ? "cleaned" : "cleaned.notenough", args);
+        return new CheckResult("problem.autofix", f.Helped ? CheckStatus.Good : CheckStatus.Consider,
+            f.Helped ? "fixed" : "tried", args);
     }
 
     /// <summary>"2 h 5 min", "4 min", "40 s": how long it lasted, in units every language here shares.</summary>

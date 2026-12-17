@@ -8,6 +8,18 @@ namespace Nostos.App.ViewModels;
 /// <summary>One figure on the Watcher tab: what it is, its value, and a line under it.</summary>
 public sealed record WatchTile(string Label, string Value, string Detail, bool IsBad, bool IsWarning);
 
+/// <summary>
+/// One figure of the weekly summary: this week's value, and how it compares with last week.
+/// </summary>
+/// <param name="Trend">"better", "worse", or "" when it is the same, not comparable, or neither.</param>
+public sealed record WeekTile(string Label, string Value, string Compare, string Trend)
+{
+    public bool IsBetter => Trend == "better";
+    public bool IsWorse => Trend == "worse";
+    public bool HasTrend => Trend.Length > 0;
+    public string TrendText => Trend.Length > 0 ? Strings.Get("watch.week." + Trend) : "";
+}
+
 /// <summary>One look in the ping history: a bar as tall as the answer took, or a red one for no answer.</summary>
 public sealed record PingBar(double Height, bool IsLost, string Tip);
 
@@ -26,19 +38,97 @@ public sealed class WatchPanelViewModel : ObservableObject
     public const double BarMax = 56;
 
     private readonly Func<WatchNow?>? _readNow;
+    private readonly IWatchSettingsStore _store;
+    private readonly Func<DateTime> _clock;
     private CancellationTokenSource? _live;
     private WatchStatus _status = WatchStatus.Off;
     private WatchNow? _now;
+    private ProblemFacts? _facts;
+    private WatchSettings _choice;
     private bool _read;
 
     /// <param name="runTest">Runs "watch-on" or "watch-off" through the page, which then reads again.</param>
     /// <param name="readNow">Reads the watcher's latest figures while the tab is open; null under a test.</param>
-    public WatchPanelViewModel(Func<string, Task> runTest, Func<WatchNow?>? readNow = null)
+    /// <param name="store">The user's choices for the watcher; in memory when not given, as under a test.</param>
+    /// <param name="clock">The time now, UTC, for the weekly summary.</param>
+    public WatchPanelViewModel(
+        Func<string, Task> runTest,
+        Func<WatchNow?>? readNow = null,
+        IWatchSettingsStore? store = null,
+        Func<DateTime>? clock = null)
     {
         _readNow = readNow;
+        _store = store ?? new MemoryWatchSettingsStore();
+        _clock = clock ?? (() => DateTime.UtcNow);
+        _choice = _store.Read();
         InstallCommand = new AsyncCommand(() => runTest("watch-on"));
         RemoveCommand = new AsyncCommand(() => runTest("watch-off"));
+        TestAlertCommand = new AsyncCommand(() =>
+        {
+            _store.ShowAlert(WatchAlerts.Example());
+            return Task.CompletedTask;
+        });
     }
+
+    /// <summary>Whether the deeper fixes may switch to a public DNS server. Only means anything with deeper fixes on.</summary>
+    public bool AllowDnsSwitch
+    {
+        get => _choice.SwitchDns;
+        set => Choose(_choice with { SwitchDns = value });
+    }
+
+    public AsyncCommand TestAlertCommand { get; }
+
+    /// <summary>A Windows notification when the watcher sees something go wrong. Off until the user turns it on.</summary>
+    public bool AlertsOn
+    {
+        get => _choice.Alerts;
+        set => Choose(_choice with { Alerts = value });
+    }
+
+    public bool FixQuick
+    {
+        get => _choice.Fixes == FixLevel.Quick;
+        set { if (value) Choose(_choice with { Fixes = FixLevel.Quick }); }
+    }
+
+    public bool FixDeeper
+    {
+        get => _choice.Fixes == FixLevel.Deeper;
+        set { if (value) Choose(_choice with { Fixes = FixLevel.Deeper }); }
+    }
+
+    public bool FixOff
+    {
+        get => _choice.Fixes == FixLevel.Off;
+        set { if (value) Choose(_choice with { Fixes = FixLevel.Off }); }
+    }
+
+    public FixLevel FixLevel => _choice.Fixes;
+
+    /// <summary>Saved at once, with the language, so the watcher's next look uses it.</summary>
+    private void Choose(WatchSettings choice)
+    {
+        choice = choice with { Language = Strings.CodeOf(Strings.Language) };
+        if (choice == _choice)
+            return;
+        _choice = choice;
+        _store.Write(choice);
+        Raise(nameof(AlertsOn));
+        Raise(nameof(FixQuick));
+        Raise(nameof(FixDeeper));
+        Raise(nameof(FixOff));
+        Raise(nameof(FixLevel));
+        Raise(nameof(AllowDnsSwitch));
+    }
+
+    /// <summary>This week against last week: crashes, dropouts, time offline, ping, fixes.</summary>
+    public IReadOnlyList<WeekTile> Week { get; private set; } = [];
+
+    public bool HasWeek => ShowRunning && Week.Count > 0;
+
+    /// <summary>"The last 7 days", or that the comparison starts once the watcher has a week behind it.</summary>
+    public string WeekNote { get; private set; } = "";
 
     public AsyncCommand InstallCommand { get; }
     public AsyncCommand RemoveCommand { get; }
@@ -75,6 +165,7 @@ public sealed class WatchPanelViewModel : ObservableObject
         _read = true;
         _status = facts?.Watch ?? WatchStatus.Unavailable;
         _now = facts?.Now;
+        _facts = facts;
         Build();
     }
 
@@ -114,12 +205,26 @@ public sealed class WatchPanelViewModel : ObservableObject
         }
     }
 
-    public void RefreshText() => Build();
+    /// <summary>The language changed: the page's words, and the watcher's notifications from its next look.</summary>
+    public void RefreshText()
+    {
+        if (IsInstalled)
+            Choose(_choice);
+        Build();
+    }
 
     private void Build()
     {
         Tiles = _now is { } now ? MakeTiles(now) : [];
         Bars = _now is { } n ? MakeBars(n) : [];
+
+        if (_facts is { } facts)
+        {
+            var summary = WeeklySummary.Build(facts.Problems, facts.Days, facts.Fixes, _clock());
+            Week = MakeWeek(summary);
+            WeekNote = Strings.Get(summary.HasLastWeek ? "watch.week.note" : "watch.week.note.first");
+        }
+
         Raise(null);
     }
 
@@ -167,6 +272,57 @@ public sealed class WatchPanelViewModel : ObservableObject
 
         return tiles;
     }
+
+    /// <summary>
+    /// The weekly figures. Crashes and blue screens come from Windows' own records, which reach
+    /// back two weeks, so they always compare; the watcher's own figures compare only once it has
+    /// a week behind it.
+    /// </summary>
+    public static IReadOnlyList<WeekTile> MakeWeek(WeeklySummary summary)
+    {
+        var (now, last) = (summary.ThisWeek, summary.LastWeek);
+        var tiles = new List<WeekTile>
+        {
+            Count("watch.week.crashes", now.Crashes, last.Crashes, comparable: true),
+        };
+
+        if (now.BlueScreens > 0 || last.BlueScreens > 0)
+            tiles.Add(Count("watch.week.bluescreens", now.BlueScreens, last.BlueScreens, comparable: true));
+
+        tiles.Add(Count("watch.week.dropouts", now.Dropouts, last.Dropouts, summary.HasLastWeek));
+        tiles.Add(new WeekTile(Strings.Get("watch.week.offline"), Span(now.Offline),
+            Compared(summary.HasLastWeek, Span(last.Offline)),
+            summary.HasLastWeek ? Trend(now.Offline.TotalMinutes, last.Offline.TotalMinutes, slack: 1) : ""));
+
+        if (now.AveragePingMs is { } ping)
+        {
+            var before = last.AveragePingMs;
+            tiles.Add(new WeekTile(Strings.Get("watch.week.ping"), Number(ping) + " ms",
+                Compared(summary.HasLastWeek && before is not null, before is { } b ? Number(b) + " ms" : ""),
+                summary.HasLastWeek && before is { } was ? Trend(ping, was, slack: Math.Max(2, was * 0.1)) : ""));
+        }
+
+        // More fixes is neither better nor worse: it only says how much the watcher did.
+        tiles.Add(new WeekTile(Strings.Get("watch.week.fixed"), now.Fixed.ToString(CultureInfo.CurrentCulture),
+            Compared(summary.HasLastWeek, last.Fixed.ToString(CultureInfo.CurrentCulture)), ""));
+
+        return tiles;
+    }
+
+    private static WeekTile Count(string key, int now, int last, bool comparable)
+        => new(Strings.Get(key), now.ToString(CultureInfo.CurrentCulture),
+            Compared(comparable, last.ToString(CultureInfo.CurrentCulture)),
+            comparable ? Trend(now, last, slack: 0) : "");
+
+    private static string Compared(bool comparable, string last)
+        => comparable ? Strings.Format("watch.week.last", last) : Strings.Get("watch.week.nolast");
+
+    /// <summary>Lower is better for everything the summary compares. Within the slack it is the same.</summary>
+    private static string Trend(double now, double last, double slack)
+        => Math.Abs(now - last) <= slack ? "" : now < last ? "better" : "worse";
+
+    private static string Span(TimeSpan span)
+        => span <= TimeSpan.Zero ? "0 min" : ProblemChecks.Duration(span);
 
     /// <summary>
     /// The last hour of pings as bars, scaled to the slowest answer or to twice normal, whichever

@@ -35,6 +35,19 @@
     <Style Selector="Border.bar.lost">
       <Setter Property="Background" Value="{DynamicResource Danger}" />
     </Style>
+    <Style Selector="Ellipse.trend">
+      <Setter Property="Width" Value="7" />
+      <Setter Property="Height" Value="7" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Fill" Value="{DynamicResource RiskSafe}" />
+    </Style>
+    <Style Selector="Ellipse.trend.worse">
+      <Setter Property="Fill" Value="{DynamicResource Warning}" />
+    </Style>
+    <Style Selector="RadioButton.level">
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,2" />
+    </Style>
     <Style Selector="TextBlock.point">
       <Setter Property="TextWrapping" Value="Wrap" />
       <Setter Property="LineHeight" Value="22" />
@@ -130,6 +143,85 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- This week against last week. Numbers in the text colour; the dot beside the word is the
+         only colour, and the word says the same thing. -->
+    <Border Classes="card" Padding="20,14" IsVisible="{Binding HasWeek}">
+      <StackPanel Spacing="10">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="section" Text="{loc:Tr watch.week.title}" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" TextWrapping="Wrap" Text="{Binding WeekNote}" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Week}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WeekTile">
+              <Border Classes="tile" MinWidth="160">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="faint" FontSize="{DynamicResource FontLabel}" Text="{Binding Label}" />
+                  <TextBlock FontSize="{DynamicResource FontHeading}" FontWeight="SemiBold" Text="{Binding Value}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Ellipse Classes="trend" Classes.worse="{Binding IsWorse}" IsVisible="{Binding HasTrend}" />
+                    <TextBlock FontSize="{DynamicResource FontDetail}" IsVisible="{Binding HasTrend}" Text="{Binding TrendText}" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" Text="{Binding Compare}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!-- What the watcher may do on its own, and whether it says so. -->
+    <Border Classes="card" Padding="20,14" IsVisible="{Binding ShowRunning}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="section" Text="{loc:Tr watch.settings.title}" />
+
+        <StackPanel Spacing="4">
+          <TextBlock FontWeight="SemiBold" Text="{loc:Tr watch.fix.title}" />
+          <RadioButton Classes="level" GroupName="watchfix" IsChecked="{Binding FixQuick, Mode=TwoWay}">
+            <StackPanel Spacing="1">
+              <TextBlock Text="{loc:Tr watch.fix.quick}" />
+              <TextBlock Classes="muted point" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr watch.fix.quick.text}" />
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Classes="level" GroupName="watchfix" IsChecked="{Binding FixDeeper, Mode=TwoWay}">
+            <StackPanel Spacing="1">
+              <TextBlock Text="{loc:Tr watch.fix.deeper}" />
+              <TextBlock Classes="muted point" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr watch.fix.deeper.text}" />
+            </StackPanel>
+          </RadioButton>
+          <CheckBox Margin="30,0,0,4" IsEnabled="{Binding FixDeeper}" IsChecked="{Binding AllowDnsSwitch, Mode=TwoWay}">
+            <StackPanel Spacing="1">
+              <TextBlock Text="{loc:Tr watch.fix.dns}" />
+              <TextBlock Classes="muted point" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr watch.fix.dns.text}" />
+            </StackPanel>
+          </CheckBox>
+          <RadioButton Classes="level" GroupName="watchfix" IsChecked="{Binding FixOff, Mode=TwoWay}">
+            <StackPanel Spacing="1">
+              <TextBlock Text="{loc:Tr watch.fix.off}" />
+              <TextBlock Classes="muted point" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr watch.fix.off.text}" />
+            </StackPanel>
+          </RadioButton>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <CheckBox VerticalAlignment="Top" IsChecked="{Binding AlertsOn, Mode=TwoWay}">
+            <StackPanel Spacing="1">
+              <TextBlock Text="{loc:Tr watch.alerts.title}" />
+              <TextBlock Classes="muted point" FontSize="{DynamicResource FontDetail}" Text="{loc:Tr watch.alerts.text}" />
+            </StackPanel>
+          </CheckBox>
+          <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Top" Command="{Binding TestAlertCommand}"
+                  Content="{loc:Tr watch.alerts.test}" />
+        </Grid>
       </StackPanel>
     </Border>
 

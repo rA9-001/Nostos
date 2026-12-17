@@ -166,8 +166,9 @@ public sealed class ProblemsTests : IDisposable
 
     private static readonly DateOnly Today = new(2026, 12, 17);
 
-    private static IReadOnlyList<CheckResult> Page(IReadOnlyList<Problem> problems, WatchStatus watch = WatchStatus.On, RepairReport? repair = null)
-        => ProblemChecks.Evaluate(new SystemFacts(Problems: new ProblemFacts(problems, watch, T0, repair)), Today);
+    private static IReadOnlyList<CheckResult> Page(IReadOnlyList<Problem> problems, WatchStatus watch = WatchStatus.On,
+        RepairReport? repair = null, IReadOnlyList<WatchFix>? fixes = null)
+        => ProblemChecks.Evaluate(new SystemFacts(Problems: new ProblemFacts(problems, watch, T0, repair, Fixes: fixes)), Today);
 
     [Fact]
     public void Nothing_found_is_one_good_line_that_says_what_was_looked_at()
@@ -324,6 +325,20 @@ public sealed class ProblemsTests : IDisposable
         all.AddRange(Page([], repair: new RepairReport(NetLayer.Router, [("RestartAdapter", false)], false, NeedsAdministrator: true)));
         foreach (var layer in Enum.GetValues<NetLayer>())
             all.AddRange(Page([], repair: new RepairReport(layer, [("RestartAdapter", true), ("SwitchDns", true), ("ResetWinsock", true)], false)));
+
+        // One of each kind of fix the watcher can report, for each step it knows.
+        foreach (var step in new[] { FixSteps.FlushDns, FixSteps.RenewAddress, FixSteps.RestartAdapter, FixSteps.SwitchDns, FixSteps.CleanTemp, FixSteps.CleanCaches })
+        {
+            var kind = FixSteps.IsCleaning(step) ? ProblemKinds.DiskLow : ProblemKinds.NetDns;
+            all.AddRange(Page([], fixes:
+            [
+                new WatchFix(T0, kind, step, true, true, 1.5),
+                new WatchFix(T0, kind, step, true, false, 0.2),
+                new WatchFix(T0, kind, step, false, false),
+                new WatchFix(T0, kind, step, false, false, NeedsService: true),
+            ]));
+        }
+
         return all;
     }
 

@@ -58,6 +58,9 @@ public static class AppPaths
     /// </summary>
     public static string WatchDirectory => Path.Combine(IsPortable ? Root : LocalStateRoot, "watch");
 
+    /// <summary>What the user chose for the watcher (alerts, fixes), beside its log, where the watcher reads it.</summary>
+    public static string WatchSettingsPath => Path.Combine(IsPortable ? Root : LocalStateRoot, Watch.WatchSettings.FileName);
+
     public static string ProfilesDirectory => Path.Combine(Root, "profiles");
 
     /// <summary>The user's preferences for the app itself. See <c>Settings\AppSettings</c>.</summary>
