@@ -247,10 +247,18 @@ public sealed class Bootstrapper
         var state = ServiceInstaller.QueryState();
         var registration = InspectRegistration();
 
+        // The one-file build carries the service and installs it into Program Files. When an
+        // update has brought a different one, the installed copy is replaced: one prompt, the
+        // same one as at first launch. A service registered from some other copy is not ours to
+        // replace, and is left to the cases below.
+        var carried = FindServiceExecutable() is null && EmbeddedService.IsCarried;
+        var stale = carried && state != ServiceState.NotInstalled
+                    && registration == RegistrationHealth.Matches && !EmbeddedService.IsCurrent();
+
         // A healthy running service is left alone. A broken registration is only repaired when
         // the user asks for it, because repairing means another elevation prompt and the app
         // works fine in the meantime.
-        if (state == ServiceState.Running && (registration == RegistrationHealth.Matches || !ForceServiceSetup))
+        if (state == ServiceState.Running && !stale && (registration == RegistrationHealth.Matches || !ForceServiceSetup))
         {
             _service.Status = StepStatus.Ok;
             _service.Detail = registration switch
@@ -263,7 +271,7 @@ public sealed class Bootstrapper
             return NoticeFor(registration);
         }
 
-        if (!ForceServiceSetup && HasDeclined())
+        if (!ForceServiceSetup && !stale && HasDeclined())
         {
             _service.Status = StepStatus.Skipped;
             _service.Detail = Strings.Get("setup.service.declined");
@@ -271,15 +279,18 @@ public sealed class Bootstrapper
         }
 
         var executable = FindServiceExecutable();
-        if (executable is null)
+        if (executable is null && !carried)
         {
             _service.Status = StepStatus.Failed;
             _service.Detail = Strings.Get("setup.service.missingexe");
             return Strings.Get("notice.service.incomplete");
         }
 
-        // A single elevated invocation installs AND starts, so the user sees one prompt.
-        var elevated = await RunElevatedSetupAsync(executable, ct).ConfigureAwait(false);
+        // A single elevated invocation installs AND starts, so the user sees one prompt. For the
+        // one-file build that is this program again, which writes out the service it carries.
+        var elevated = executable is not null
+            ? await RunElevatedAsync(executable, ["setup"], ct).ConfigureAwait(false)
+            : await RunElevatedAsync(Environment.ProcessPath!, [EmbeddedService.Argument], ct).ConfigureAwait(false);
 
         if (!elevated)
         {
@@ -296,7 +307,8 @@ public sealed class Bootstrapper
         var installed = ServiceInstaller.QueryState() == ServiceState.Running;
         _service.Status = installed ? StepStatus.Fixed : StepStatus.Failed;
         _service.Detail = installed
-            ? registration == RegistrationHealth.Matches ? Strings.Get("setup.service.installed") : Strings.Get("setup.service.repaired")
+            ? stale ? Strings.Get("setup.service.updated")
+            : registration == RegistrationHealth.Matches ? Strings.Get("setup.service.installed") : Strings.Get("setup.service.repaired")
             : Strings.Get("setup.service.notrunning");
 
         return installed ? null : Strings.Get("notice.service.notrunning");
@@ -385,7 +397,7 @@ public sealed class Bootstrapper
         if (!File.Exists(registered))
             return RegistrationHealth.Orphaned;
 
-        var ours = FindServiceExecutable();
+        var ours = ServiceExecutable();
         if (ours is null)
             return RegistrationHealth.Matches;
 
@@ -428,6 +440,14 @@ public sealed class Bootstrapper
     /// Locates the service executable next to this one, falling back to the sibling build
     /// output so that running from a development tree behaves the same as a real install.
     /// </summary>
+    /// <summary>
+    /// The service this copy runs: beside it in a folder build, or installed into Program Files
+    /// from inside a one-file build. Null when there is neither.
+    /// </summary>
+    public static string? ServiceExecutable()
+        => FindServiceExecutable()
+           ?? (EmbeddedService.IsCarried || File.Exists(EmbeddedService.InstallPath) ? EmbeddedService.InstallPath : null);
+
     public static string? FindServiceExecutable()
     {
         const string name = "Nostos.Service.exe";
@@ -451,7 +471,7 @@ public sealed class Bootstrapper
         return File.Exists(developmentPath) ? developmentPath : null;
     }
 
-    private static async Task<bool> RunElevatedSetupAsync(string executable, CancellationToken ct)
+    private static async Task<bool> RunElevatedAsync(string executable, string[] arguments, CancellationToken ct)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -463,7 +483,8 @@ public sealed class Bootstrapper
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
         };
-        startInfo.ArgumentList.Add("setup");
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
         // Pass the SID explicitly: the elevated child may run under a different account, and
         // the pipe has to admit the account that is actually using the app.
         startInfo.ArgumentList.Add(ServiceConfiguration.CurrentUserSid());

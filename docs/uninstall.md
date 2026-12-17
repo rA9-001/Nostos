@@ -16,7 +16,8 @@ whole promise, and the rest of this page is what stands behind it.
 3. **Disconnects.** The control pipe is closed and the background refresh stops, because both
    are about to stop existing.
 4. **Stops and deletes the background service.** One administrator prompt, and only if the
-   service is installed.
+   service is installed. If it was installed by the one-file download, its folder,
+   `C:\Program Files\Nostos`, is deleted a moment after it stops.
 5. **Deletes `%ProgramData%\Nostos`** — the journal, the logs, the profiles, `service.json`
    and `settings.json`.
 6. **Deletes `%LocalAppData%\Nostos`**: the per-user renderer cache, if this build made one,

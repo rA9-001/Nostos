@@ -73,6 +73,19 @@ public sealed class WelcomeViewModel : ObservableObject
             new WelcomeAction("games", MainWindowViewModel.GamesTab),
         ];
 
+        InstallWatchCommand = new AsyncCommand(async () =>
+        {
+            if (_window.Problems.Watch is { } watch)
+                await watch.InstallCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Update();
+        });
+        SkipWatchCommand = new AsyncCommand(() =>
+        {
+            _window.Settings.WatchInBackground = false;
+            Update();
+            return Task.CompletedTask;
+        });
+
         OpenCommand = new AsyncCommand(p =>
         {
             _window.SelectedTab = p switch
@@ -105,6 +118,17 @@ public sealed class WelcomeViewModel : ObservableObject
     public AsyncCommand OpenCommand { get; }
 
     /// <summary>
+    /// Asked once, the first time Nostos opens: whether to install the background watcher. Shown
+    /// until the user answers either way, and only when there is a watcher to install and it is
+    /// not installed. The Watcher tab can change the answer at any time.
+    /// </summary>
+    public bool ShowWatchOffer => !_window.Settings.WatchChosen
+                                  && _window.Problems is { HasChecked: true, Watch.Status: Core.SystemCheck.WatchStatus.Off };
+
+    public AsyncCommand InstallWatchCommand { get; }
+    public AsyncCommand SkipWatchCommand { get; }
+
+    /// <summary>
     /// Called when the page is first on screen. Reads nothing that has already been read, and
     /// nothing but this PC: both checks together take about a tenth of a second.
     /// </summary>
@@ -123,6 +147,7 @@ public sealed class WelcomeViewModel : ObservableObject
         ShowSpace();
         ShowStartup();
         ShowProblems();
+        Raise(nameof(ShowWatchOffer));
     }
 
     /// <summary>The problems themselves, not the watcher's own line or the repair report.</summary>

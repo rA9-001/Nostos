@@ -10,6 +10,15 @@ and the UI are ordinary unprivileged clients.
 you on first run, with a single administrator prompt. Everything below is for the cases where
 you want to do it by hand.
 
+**The one-file download** carries the service inside `Nostos.exe`, compiled ahead of time so it
+needs no runtime beside it. On first launch the app starts a second copy of itself, elevated,
+with `--setup-service`; that copy opens no window, writes the service to
+`C:\Program Files\Nostos\Nostos.Service.exe`, registers it and starts it. Program Files,
+because only administrators can write there, and a LocalSystem service's file must not be
+replaceable by the user. When an update to the app brings a different service, the next launch
+replaces it the same way, with the same one prompt. Removing Nostos deletes that folder too.
+The folder download keeps the service beside the app, as below.
+
 ```
 nos service install     # install and start, raises the UAC prompt for you
 nos service status

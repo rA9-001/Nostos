@@ -21,8 +21,10 @@ public interface ISystemRemover
 public sealed class WindowsRemover : ISystemRemover
 {
     // Resolved the same way the service setup resolves it, which means a development tree finds
-    // the sibling build output rather than concluding this copy ships no helper.
-    private static string? Helper => Bootstrapper.FindServiceExecutable();
+    // the sibling build output rather than concluding this copy ships no helper, and a one-file
+    // copy finds the service it installed into Program Files.
+    private static string? Helper
+        => Bootstrapper.ServiceExecutable() is { } path && File.Exists(path) ? path : null;
 
     public RemovalTargets Inspect() => SystemRemoval.Inspect(Helper);
 

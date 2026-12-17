@@ -14,10 +14,13 @@
 .PARAMETER SingleFile
     Produce one self-contained .exe and nothing else, compiled ahead of time.
 
-    This publishes only the desktop app, and it runs portable: there is no service executable
-    beside it to install. The rendering libraries are C++ and cannot be linked into a managed
-    executable, so they travel zipped inside it and are unpacked once, on first run, into the
-    app's own data folder.
+    The background service and the watcher, each compiled ahead of time on its own, travel
+    inside it, and are written out only when installed: the service into Program Files on
+    first launch, behind one administrator prompt, the watcher when the user asks for it.
+
+    The rendering libraries are C++ and cannot be linked into a managed executable, so they
+    travel zipped inside it and are unpacked once, on first run, into a folder of the app's own
+    (%LocalAppData%\Nostos\runtime, or data\runtime in a portable copy).
 
     Needs the MSVC linker: install the "Desktop development with C++" workload.
 
@@ -123,6 +126,26 @@ try {
         $watcherArgs = @("-p:WatcherExe=$(Join-Path $watchStage 'nostos-watch.exe')")
     }
 
+    # The one-file download carries the background service the same way, compiled ahead of time
+    # so it needs no runtime beside it, and installs it into Program Files on first launch. The
+    # folder download has it beside the app instead.
+    $serviceArgs = @()
+    if ($SingleFile) {
+        $serviceStage = Join-Path $root 'artifacts\.service'
+        if (Test-Path $serviceStage) { Remove-Item $serviceStage -Recurse -Force }
+        Write-Host 'publishing Nostos.Service' -ForegroundColor Cyan
+        $arguments = @(
+            'publish', 'src\Nostos.Service\Nostos.Service.csproj'
+            '-c', $Configuration
+            '-r', 'win-x64'
+            '-p:PublishAot=true'
+            '-o', $serviceStage
+        ) + $versionArgs + @('--nologo', '-v', 'quiet')
+        & dotnet $arguments
+        if ($LASTEXITCODE -ne 0) { throw 'publish failed for Nostos.Service' }
+        $serviceArgs = @("-p:ServiceExe=$(Join-Path $serviceStage 'Nostos.Service.exe')")
+    }
+
     if ($SingleFile) {
         # The ahead-of-time compiler shells out to the MSVC linker, and locates it with vswhere.
         # vswhere lives under a path containing parentheses, which some shells cannot pass
@@ -141,7 +164,7 @@ try {
             '-p:PublishAot=true'
             '-p:EmbedNativeAssets=true'
             '-o', $Output
-        ) + $versionArgs + $watcherArgs + @('--nologo', '-v', 'quiet')
+        ) + $versionArgs + $watcherArgs + $serviceArgs + @('--nologo', '-v', 'quiet')
 
         & dotnet $arguments
         if ($LASTEXITCODE -ne 0) { throw 'ahead-of-time publish failed' }
@@ -158,7 +181,7 @@ try {
         $exe = Join-Path $Output 'Nostos.exe'
         $mb = '{0:N0} MB' -f ((Get-Item $exe).Length / 1MB)
         Write-Host ""
-        Write-Host "$exe  ($mb, self-contained, portable)" -ForegroundColor Green
+        Write-Host "$exe  ($mb, self-contained)" -ForegroundColor Green
 
         if ($Zip) {
             $archive = "$Output.zip"

@@ -91,6 +91,26 @@ switch (command)
             foreach (var leftover in leftovers)
                 Console.Error.WriteLine($"  left behind: {leftover}");
 
+            // Installed by the one-file download into Program Files\Nostos, where the user cannot
+            // delete it. This process is running from there, so the folder goes a moment after it
+            // exits. Only that exact folder, computed here, and only when this is running from it.
+            var own = Path.GetDirectoryName(Environment.ProcessPath!)!;
+            var programFiles = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Nostos");
+            if (SamePath(own, programFiles))
+            {
+                var cleanup = new System.Diagnostics.ProcessStartInfo(
+                    Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = Environment.SystemDirectory,
+                };
+                cleanup.ArgumentList.Add("/c");
+                cleanup.ArgumentList.Add($"ping -n 4 127.0.0.1 >nul & rmdir /s /q \"{programFiles}\"");
+                System.Diagnostics.Process.Start(cleanup)?.Dispose();
+                Console.WriteLine($"Deleting {programFiles} once this exits.");
+            }
+
             // Not an error exit. The service is gone, which is the part only this process could
             // do; the caller re-reads the disk and reports the rest itself.
             return 0;

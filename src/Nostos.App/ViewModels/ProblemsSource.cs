@@ -1,3 +1,4 @@
+using Nostos.App.Startup;
 using Nostos.Core;
 using Nostos.Ipc;
 using Nostos.Core.Localization;
@@ -185,23 +186,12 @@ public interface ISettingsHostForWatch
 /// </summary>
 public static class WatchControl
 {
-    private const string Resource = "Nostos.watch.exe";
-
     public static string InstalledPath => Path.Combine(AppPaths.WatchDirectory, WatchRegistration.ExeName);
 
     public static bool IsInstalled => File.Exists(InstalledPath);
 
     /// <summary>Whether this build carries a watcher to install. A plain developer build does not.</summary>
-    public static bool IsCarried
-    {
-        get
-        {
-            using var carried = OpenCarried();
-            return carried is not null;
-        }
-    }
-
-    private static Stream? OpenCarried() => typeof(WatchControl).Assembly.GetManifestResourceStream(Resource);
+    public static bool IsCarried => CarriedFiles.Has(CarriedFiles.Watcher);
 
     /// <summary>
     /// Writes the carried watcher out (or a newer one over an older one), registers it to start
@@ -210,21 +200,16 @@ public static class WatchControl
     public static void Install()
     {
         var target = InstalledPath;
-        using (var carried = OpenCarried())
+        using (var carried = CarriedFiles.Open(CarriedFiles.Watcher))
         {
             if (carried is null && !File.Exists(target))
                 throw new FileNotFoundException(Strings.Get("watch.unavailable.title"));
 
-            if (carried is not null && !SameFile(carried, target))
+            if (carried is not null && !CarriedFiles.SameAs(carried, target))
             {
                 // A running watcher holds its file open; the old one stops, the new one starts.
                 WatchRegistration.Stop();
-                Directory.CreateDirectory(AppPaths.WatchDirectory);
-                var temp = target + ".new";
-                carried.Position = 0;
-                using (var file = File.Create(temp))
-                    carried.CopyTo(file);
-                File.Move(temp, target, overwrite: true);
+                CarriedFiles.WriteTo(carried, target);
             }
         }
 
@@ -264,20 +249,5 @@ public static class WatchControl
         {
             // The tab reads the real state, so a failure here shows there as "not running".
         }
-    }
-
-    private static bool SameFile(Stream carried, string path)
-    {
-        if (!File.Exists(path))
-            return false;
-
-        using var installed = File.OpenRead(path);
-        if (installed.Length != carried.Length)
-            return false;
-
-        carried.Position = 0;
-        return System.Security.Cryptography.SHA256.HashData(carried)
-            .AsSpan()
-            .SequenceEqual(System.Security.Cryptography.SHA256.HashData(installed));
     }
 }

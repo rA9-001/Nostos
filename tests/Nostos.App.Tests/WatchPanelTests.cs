@@ -1,5 +1,6 @@
 using Nostos.App.ViewModels;
 using Nostos.Core.Localization;
+using Nostos.Core.Settings;
 using Nostos.Core.SystemCheck;
 using Nostos.Core.Watch;
 
@@ -93,6 +94,59 @@ public sealed class WatchPanelTests
         Assert.Equal(WatchPanelViewModel.BarMax, bars[3].Height);
         Assert.True(bars[0].Height < bars[3].Height);
         Assert.Equal("40 ms", bars[3].Tip);
+    }
+
+    private sealed class Store(AppSettings settings) : ISettingsStore
+    {
+        public AppSettings Settings { get; private set; } = settings;
+
+        public AppSettings Load() => Settings;
+
+        public bool Save(AppSettings updated)
+        {
+            Settings = updated;
+            return true;
+        }
+    }
+
+    [Fact]
+    public async Task The_first_launch_asks_once_whether_to_install_the_watcher()
+    {
+        var store = new Store(new AppSettings());
+        var window = new MainWindowViewModel(new FakeBackend(), systemFacts: new FakeWatch(WatchStatus.Off), store: store);
+        Assert.False(window.Welcome.ShowWatchOffer);   // nothing read yet
+
+        await window.Welcome.LoadAsync();
+        Assert.True(window.Welcome.ShowWatchOffer);
+
+        // "Not now" is an answer, kept, and not asked again.
+        await window.Welcome.SkipWatchCommand.ExecuteAsync(null);
+        Assert.False(window.Welcome.ShowWatchOffer);
+        Assert.False(store.Settings.WatchInBackground);
+    }
+
+    [Fact]
+    public async Task Installing_from_the_offer_installs_it_and_the_offer_goes()
+    {
+        var watch = new FakeWatch(WatchStatus.Off);
+        var window = new MainWindowViewModel(new FakeBackend(), systemFacts: watch, store: new Store(new AppSettings()));
+        await window.Welcome.LoadAsync();
+
+        await window.Welcome.InstallWatchCommand.ExecuteAsync(null);
+
+        Assert.Equal(["watch-on"], watch.Tests);
+        Assert.False(window.Welcome.ShowWatchOffer);
+    }
+
+    [Fact]
+    public async Task Nothing_is_offered_when_there_is_no_watcher_to_install_or_it_is_installed()
+    {
+        foreach (var status in new[] { WatchStatus.Unavailable, WatchStatus.On, WatchStatus.Stopped })
+        {
+            var window = new MainWindowViewModel(new FakeBackend(), systemFacts: new FakeWatch(status), store: new Store(new AppSettings()));
+            await window.Welcome.LoadAsync();
+            Assert.False(window.Welcome.ShowWatchOffer);
+        }
     }
 
     [Fact]

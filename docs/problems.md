@@ -5,7 +5,9 @@ dropping out during a game, a program crashing, a blue screen overnight. Each pr
 it means and offers the one action that helps. Nothing is changed until a button is pressed.
 
 The watcher is optional. Nostos is one app; the watcher is a small helper beside it that the
-user installs from the Watcher tab, and nothing runs in the background until they do. Without
+user installs from the Watcher tab, or from the question the Welcome page asks on first launch,
+and nothing runs in the background until they do. "Not now" is remembered, and the question is
+not asked again. Without
 it, the tab offers to install it, with what it does and what it costs, and still lists what
 Windows recorded, since reading that costs nothing. With it, the tab shows that it is running,
 its latest figures (ping against what is normal for the line, packet loss over ten minutes,

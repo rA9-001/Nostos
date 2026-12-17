@@ -224,7 +224,7 @@ public sealed class SettingsViewModel : ObservableObject, IGameChoices, ISetting
             var service = Facts.Service;
             if (!service.IsInstalled)
             {
-                return Strings.Get(Facts.Kind == InstallKind.SingleFile
+                return Strings.Get(Facts.Kind == InstallKind.SingleFile && !Facts.IsPortable
                     ? "about.service.none.single"
                     : "about.service.none");
             }
@@ -560,8 +560,12 @@ public sealed class SettingsViewModel : ObservableObject, IGameChoices, ISetting
                 return;
             Persist(_settings with { WatchInBackground = value });
             Raise();
+            Raise(nameof(WatchChosen));
         }
     }
+
+    /// <summary>Whether the user has answered about the watcher, either way. Until then the Welcome page asks.</summary>
+    public bool WatchChosen => _settings.WatchInBackground is not null;
 
     /// <summary>Records that a check happened, whatever its outcome. Called by the window too.</summary>
     public void RecordCheck(DateTimeOffset? at = null)

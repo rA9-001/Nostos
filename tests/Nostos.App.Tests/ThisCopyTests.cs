@@ -144,10 +144,13 @@ public sealed class ThisCopyTests
             new ServiceFacts(ServiceState.NotInstalled, null, null));
         var (portable, _, _) = Build(single);
         Assert.Equal("Single file (Nostos.exe), portable: its settings and history are kept beside it", portable.CopyKindText);
-        Assert.Equal(
-            "Not installed, and not needed: the single-file app works without it. The folder download includes it.",
-            portable.ServiceText);
+        // A portable copy kept its record beside itself and does not use the service.
+        Assert.StartsWith("Not installed. This copy changes the machine itself", portable.ServiceText, StringComparison.Ordinal);
         Assert.False(portable.HasServicePath);
+
+        // An installed one-file copy carries the service and sets it up when it starts.
+        var (installed, _, _) = Build(single with { IsPortable = false });
+        Assert.StartsWith("Not installed. This file carries it", installed.ServiceText, StringComparison.Ordinal);
         Assert.False(portable.HasServiceWarning);
     }
 

@@ -23,6 +23,12 @@ Nostos is no longer only about games: it is a Windows utility, with gaming as on
   whether one is using it right now), and the Windows settings that share what you do, each with
   a Turn off button and Turn all off. Five new privacy tweaks: tailored experiences, online
   speech recognition, typing and inking data, the language list for websites, feedback requests.
+- **One download.** `Nostos.exe` now carries the background service inside itself, compiled
+  ahead of time, and sets it up on first launch with the one administrator prompt, into
+  `C:\Program Files\Nostos`, where only administrators can change it. Before, the one-file
+  download had no service and ran portable; the folder download was the only way to get it. A
+  one-file copy that already kept its data beside itself stays portable, so nothing it recorded
+  is left behind. The first launch also asks whether to install the background watcher.
 - **Watcher tab, and an optional background watcher.** What went wrong while you were away:
   crashes, blue screens, unexpected shutdowns, graphics driver resets, drive errors and failed
   updates, read from Windows' own event log; and, once you install the watcher from the tab,

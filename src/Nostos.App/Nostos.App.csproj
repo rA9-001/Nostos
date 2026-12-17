@@ -52,6 +52,19 @@
     <Error Condition="!Exists('$(WatcherExe)')" Text="WatcherExe points at $(WatcherExe), which does not exist." />
   </Target>
 
+  <!-- The background service, the same way, for the one-file download only: the folder download
+       has it beside the app. Compiled ahead of time on its own, so it needs no runtime beside
+       it, and installed into Program Files on first launch (see Startup\EmbeddedService.cs).
+       scripts\publish.ps1 -SingleFile passes its path. -->
+
+  <ItemGroup Condition="'$(ServiceExe)' != ''">
+    <EmbeddedResource Include="$(ServiceExe)" LogicalName="Nostos.service.exe" />
+  </ItemGroup>
+
+  <Target Name="CheckServiceExe" BeforeTargets="PrepareResources" Condition="'$(ServiceExe)' != ''">
+    <Error Condition="!Exists('$(ServiceExe)')" Text="ServiceExe points at $(ServiceExe), which does not exist." />
+  </Target>
+
   <!-- ===================================================== single-file packaging ===
 
        Avalonia renders through Skia, HarfBuzz and ANGLE, which are C++ DLLs. An ahead-of-time

@@ -41,6 +41,20 @@
           <TextBlock Classes="muted" FontSize="{DynamicResource FontBody}" TextWrapping="Wrap" Text="{loc:Tr welcome.blurb}" />
         </StackPanel>
 
+        <!-- Asked once, on first launch: the background watcher, yes or no. -->
+        <Border Classes="card" Padding="20,16" IsVisible="{Binding ShowWatchOffer}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+            <StackPanel Spacing="4">
+              <TextBlock FontWeight="SemiBold" FontSize="{DynamicResource FontLead}" Text="{loc:Tr welcome.watch.title}" />
+              <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="21" Text="{loc:Tr welcome.watch.text}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="accent" Command="{Binding InstallWatchCommand}" Content="{loc:Tr watch.install.button}" />
+              <Button Classes="ghost" Command="{Binding SkipWatchCommand}" Content="{loc:Tr welcome.watch.skip}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
         <!-- What went wrong lately, from the watcher and Windows' event log: news, so first. -->
         <Button Classes="tile" DataContext="{Binding ProblemsCard}" AutomationProperties.Name="{Binding Title}"
                 Command="{Binding $parent[UserControl].((vm:WelcomeViewModel)DataContext).OpenCommand}"
