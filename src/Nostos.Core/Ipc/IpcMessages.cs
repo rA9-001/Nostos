@@ -155,7 +155,7 @@ public sealed record StartupEntry(
     string Location,
     bool IsMachineWide);
 
-/// <param name="Id">The entry to switch, as it came back from StartupList.</param>
+/// <param name="Id">The entry to switch, as the startup list names it.</param>
 /// <param name="Enabled">What it should be afterwards.</param>
 public sealed record StartupSetRequest(string Id, bool Enabled);
 

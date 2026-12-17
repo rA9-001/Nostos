@@ -195,7 +195,7 @@ public sealed class ProfileViewModel : ObservableObject
     /// <summary>The wire record, which is what applying it takes.</summary>
     public ProfileSummary Summary { get; }
 
-    /// <summary>The identifier: the file name, and what `nos apply-profile` takes.</summary>
+    /// <summary>The identifier: the file name, and what applying it sends to the service.</summary>
     public string Name => Summary.Name;
 
     /// <summary>

@@ -30,7 +30,7 @@ public enum TweakGroup
 /// </summary>
 public sealed record TweakCategory
 {
-    /// <summary>Stable slug used on the wire, in profiles and in <c>nos list --category</c>.</summary>
+    /// <summary>Stable slug used on the wire, in profiles.</summary>
     public required string Id { get; init; }
 
     /// <summary>Short label for the UI. Gaming vocabulary, not Windows vocabulary.</summary>

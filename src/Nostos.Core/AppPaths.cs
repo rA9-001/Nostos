@@ -40,8 +40,6 @@ public static class AppPaths
 
     public static string JournalPath => Path.Combine(Root, "journal.jsonl");
 
-    /// <summary>Append-only history of latency measurements. See <c>Benchmark\BenchmarkStore</c>.</summary>
-    public static string BenchmarkPath => Path.Combine(Root, "benchmarks.jsonl");
 
     public static string LogsDirectory => Path.Combine(Root, "logs");
 

@@ -990,7 +990,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
     /// Two tweaks in the catalog are like this. process.game-tuning was unusable from the window
     /// for as long as the window had no way to say: it reported itself not applicable with "no
     /// target process specified", which is true and useless, and the only way to use it at all
-    /// was `nos apply process.game-tuning --pid`. process.persistent-priority needs the same
+    /// was the command line, which is gone. process.persistent-priority needs the same
     /// answer for a different reason -- it wants the executable's name, not the process -- and
     /// picking a running copy of the game is the least error-prone way to spell it.
     /// </summary>

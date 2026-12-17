@@ -7,7 +7,7 @@ namespace Nostos.App.ViewModels;
 /// One line of the change log, written as a sentence.
 ///
 /// The journal on disk is a machine record: an action enum, a tweak id, an origin tag and a
-/// registry fragment. That is the right shape for the thing `nos revert --all` reads, and the
+/// registry fragment. That is the right shape for the thing Revert everything reads, and the
 /// wrong shape for somebody trying to answer "what did this program do to my computer".
 /// `ApplyCommitted / mmcss.system-responsiveness / gui` is not an answer to that question.
 ///

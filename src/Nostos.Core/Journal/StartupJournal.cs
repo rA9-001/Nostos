@@ -10,7 +10,7 @@ namespace Nostos.Core.Journal;
 /// tells a different story depending on where the click happened.
 ///
 /// **The entry is deliberately <see cref="JournalAction.ApplyCommitted"/> with no preceding
-/// intent.** That is what keeps it out of `nos revert --all`: the outstanding set is built from
+/// intent.** That is what keeps it out of Revert everything: the outstanding set is built from
 /// intents that carry a snapshot, so a committed-only line is visible in the history and is
 /// never something revert goes looking for. The alternative was not recording it at all, which
 /// is what this replaced -- but a revert that silently turns Razer Synapse back on months later,

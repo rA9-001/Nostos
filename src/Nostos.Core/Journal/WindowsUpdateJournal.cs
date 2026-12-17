@@ -4,7 +4,7 @@ namespace Nostos.Core.Journal;
 /// Records a Windows update being installed, in the same log as everything else.
 ///
 /// Like a startup switch, it is a committed line with no intent before it, which keeps it out
-/// of <c>nos revert --all</c>: an installed update has no prior value this program could put
+/// of Revert everything: an installed update has no prior value this program could put
 /// back. Some updates cannot be uninstalled at all, and the ones that can are uninstalled by
 /// Windows, not by restoring a snapshot. So History shows what was installed and when, and
 /// Revert everything does not pretend it could undo it.

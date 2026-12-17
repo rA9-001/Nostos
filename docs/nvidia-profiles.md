@@ -1,4 +1,7 @@
-# The NVIDIA tab
+# The NVIDIA page
+
+Part of **Games**, shown only on a PC with an NVIDIA driver. It opens on **Suggested**: the few
+settings with evidence behind them, applied to the global profile or to one game's.
 
 NVIDIA driver profiles: the per-game settings the driver keeps, shown the way
 [NVIDIA Profile Inspector](https://github.com/Orbmu2k/nvidiaProfileInspector) shows them. Pick a
@@ -12,8 +15,10 @@ a running game. Games read their profile when they start, so a change shows up o
 
 ## What it shows
 
-**Every profile.** The global profile first, then the roughly eight thousand NVIDIA ships and
-any you created. The global profile is what the Control Panel calls *Global Settings*: the
+**The profiles that matter here.** The global profile, the profiles of the games installed on
+this PC (matched by their programs or by name), and any profile created or changed. The roughly
+eight thousand others NVIDIA ships are behind *Show all*, and the search box always looks at all
+of them. The global profile is what the Control Panel calls *Global Settings*: the
 *current global profile* the driver reports, which is normally its *Base Profile*. When the two
 differ, both are listed, the global one named as such. The search box matches profile names and
 the executables attached to them, so `cs2.exe` finds *Counter-strike 2*.

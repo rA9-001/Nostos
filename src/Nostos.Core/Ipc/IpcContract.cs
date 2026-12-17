@@ -48,17 +48,12 @@ public static class IpcContract
 public static class IpcCommands
 {
     public const string Ping = "ping";
-    public const string List = "list";
     public const string Status = "status";
     public const string Apply = "apply";
     public const string Revert = "revert";
     public const string Journal = "journal";
-    public const string Reconcile = "reconcile";
     public const string Profiles = "profiles";
     public const string ApplyProfile = "profile-apply";
-
-    /// <summary>Everything that runs at sign-in, machine-wide and per-user.</summary>
-    public const string StartupList = "startup-list";
 
     /// <summary>Switches one startup entry on or off. Machine-wide entries only; see the daemon.</summary>
     public const string StartupSet = "startup-set";

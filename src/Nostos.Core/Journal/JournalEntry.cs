@@ -7,7 +7,7 @@ namespace Nostos.Core.Journal;
 ///
 /// The intent record goes to disk <em>before</em> the machine is touched. That ordering is the
 /// whole point: if the process is killed, the machine bluescreens, or the power goes out
-/// mid-apply, the prior value is already durable and `nos revert --all` can still undo it.
+/// mid-apply, the prior value is already durable and Revert everything can still undo it.
 /// </summary>
 public enum JournalAction
 {
@@ -27,7 +27,7 @@ public enum JournalAction
 
 /// <summary>
 /// One line of the append-only change log. The journal is the single source of truth for
-/// "what has this program done to this machine", and the only input `nos revert --all` needs.
+/// "what has this program done to this machine", and the only input Revert everything needs.
 /// </summary>
 public sealed record JournalEntry
 {

@@ -88,33 +88,8 @@ public static class BootTimes
     }
 
     private static string QueryLog(int events)
-    {
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "wevtutil.exe"))
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-        };
-        foreach (var argument in new[] { "qe", "System", "/q:" + Query, $"/c:{events}", "/rd:true", "/f:xml" })
-            start.ArgumentList.Add(argument);
-
-        try
-        {
-            using var process = Process.Start(start);
-            if (process is null)
-                return "";
-            _ = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(10_000);
-            return output;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
-        {
-            return "";
-        }
-    }
+        => SystemTool.Run("wevtutil.exe", ["qe", "System", "/q:" + Query, $"/c:{events}", "/rd:true", "/f:xml"],
+            timeoutMs: 10_000, encoding: System.Text.Encoding.UTF8)?.Output ?? "";
 
     /// <summary>
     /// Turns wevtutil's events into starts. The events come as a run of <c>&lt;Event&gt;</c>

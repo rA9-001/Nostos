@@ -13,7 +13,7 @@ namespace Nostos.Tweaks.Native;
 /// program can rate. The NVIDIA tab builds the id for the cell somebody edits, and the registry
 /// resolves it through <see cref="TryCreate"/>. After that it is an ordinary tweak: the prior
 /// value goes to the journal before the driver is touched, a failed save rolls back, and
-/// <c>nos revert --all</c> puts it back with everything else.
+/// Revert everything puts it back with everything else.
 ///
 /// Ids look like <c>nvidia:Base Profile:1057EB71</c>: the profile by name, because a handle
 /// means nothing outside the session that produced it, and the setting by its hex id. The value

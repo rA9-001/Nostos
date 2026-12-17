@@ -147,7 +147,6 @@ public sealed class OptimizerDaemon
         return request.Command switch
         {
             IpcCommands.Ping => IpcResponse.Success(request.Id, await PingAsync(ct).ConfigureAwait(false)),
-            IpcCommands.List => IpcResponse.Success(request.Id, ListTweaks()),
             IpcCommands.Status => IpcResponse.Success(
                 request.Id, await StatusAsync(request.PayloadAs<ChangeRequest>(), ct).ConfigureAwait(false)),
             IpcCommands.Apply => IpcResponse.Success(
@@ -156,12 +155,9 @@ public sealed class OptimizerDaemon
                 request.Id, await RevertAsync(Required<ChangeRequest>(request), ct).ConfigureAwait(false)),
             IpcCommands.Journal => IpcResponse.Success(
                 request.Id, await JournalAsync(request.PayloadAs<JournalRequest>(), ct).ConfigureAwait(false)),
-            IpcCommands.Reconcile => IpcResponse.Success(
-                request.Id, Flatten(await _engine.ReconcileAsync(ct: ct).ConfigureAwait(false))),
             IpcCommands.Profiles => IpcResponse.Success(request.Id, ListProfiles()),
             IpcCommands.ApplyProfile => IpcResponse.Success(
                 request.Id, await ApplyProfileAsync(Required<ApplyProfileRequest>(request), ct).ConfigureAwait(false)),
-            IpcCommands.StartupList => IpcResponse.Success(request.Id, StartupItems.List().ToWire()),
             IpcCommands.StartupSet => IpcResponse.Success(
                 request.Id,
                 await SetStartupAsync(Required<StartupSetRequest>(request), ct).ConfigureAwait(false)),
@@ -219,18 +215,6 @@ public sealed class OptimizerDaemon
         Environment.ProcessId,
         _engine.Registry.All.Count,
         (await _journal.GetOutstandingAsync(ct).ConfigureAwait(false)).Count);
-
-    private List<TweakSummary> ListTweaks()
-        => _engine.Registry.All.Select(Summarise).ToList();
-
-    private static TweakSummary Summarise(ITweak tweak)
-    {
-        var m = tweak.Metadata;
-        return new TweakSummary(
-            m.Id, m.Title, m.Summary, m.Category, m.Scope, m.Lifetime,
-            m.Risk, m.Evidence, m.RequiresReboot, m.RequiresElevation, m.Choices,
-            m.TakesTargetProcess, m.Tags, m.Retired);
-    }
 
     private async Task<List<TweakStatusSummary>> StatusAsync(ChangeRequest? request, CancellationToken ct)
     {

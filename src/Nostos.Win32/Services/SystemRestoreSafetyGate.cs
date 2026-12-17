@@ -13,7 +13,7 @@ namespace Nostos.Win32.Services;
 ///
 /// It used to also arm a timer that reverted unconfirmed changes by itself. That is gone. A
 /// change this program makes stays made until somebody undoes it, and the recovery paths are
-/// the app's revert button, <c>nos revert</c>, and - if the machine will not come back far
+/// the app's revert button, Revert everything, and - if the machine will not come back far
 /// enough for either - the restore point taken here.
 /// </summary>
 public sealed class SystemRestoreSafetyGate : ISafetyGate

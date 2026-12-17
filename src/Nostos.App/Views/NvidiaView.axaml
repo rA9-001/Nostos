@@ -15,7 +15,7 @@
        on the game, and the honest thing is to say so rather than invent a badge. The common
        settings at the top of each profile get a note on what they do instead. What it shares
        with the catalog is the part that matters: every change is journaled before the driver is
-       touched, and undone from here, from History, or by "nos revert" with the all flag. -->
+       touched, and undone from here, from History, or by Revert everything. -->
 
   <Border Classes="panel" Padding="10,14,10,10">
     <DockPanel>

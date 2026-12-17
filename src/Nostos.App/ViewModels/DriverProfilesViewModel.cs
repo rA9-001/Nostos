@@ -89,7 +89,7 @@ public sealed record DriverSettingsViewOption(DriverSettingsView View, string La
 /// they need no privilege. Writes go through the backend as tweaks with ids the registry
 /// resolves (<see cref="DriverSettingTweak"/> and <see cref="DriverAppTweak"/>), which is what
 /// puts each one in the journal before the driver is touched and makes it undoable from here,
-/// from History, and by <c>nos revert --all</c>.
+/// from History, and by Revert everything.
 ///
 /// Nothing is read until the tab is first opened. Listing eight thousand profiles takes most
 /// of a second, and somebody who never looks at this tab should never pay for it.

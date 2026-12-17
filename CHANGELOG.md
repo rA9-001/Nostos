@@ -3,6 +3,34 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## 0.8.0 - 2026-12-17
+
+A slimmer Nostos: fewer pages, fewer tweaks, and only the ones that do something.
+
+### Changed
+- **Nine entries in the sidebar instead of fifteen**: Home, Watcher, Tweaks, Startup, Network,
+  Security & privacy, Games, Windows Update and Apps & storage. System check, Presets, Privacy,
+  NVIDIA and Cleanup are switches at the top of their group. History, with Revert everything,
+  opens from the header.
+- **The tweak list is cut from 111 entries to about 50.** Retired: registry values that do
+  nothing measurable on a current Windows, duplicates of another entry or of one click in
+  Settings, changes that cost more than they give, and 31 services Windows does not start on its
+  own anyway. Where one is still applied, the Tweaks page lists it with one button to undo it,
+  back to exactly what was there before. See [docs/tweaks/retired.md](docs/tweaks/retired.md).
+- **One Recommended preset** replaces Basic, Intermediate and Expert, beside Security. An old
+  preset file you edited stays as your own.
+- **The NVIDIA page lists the profiles that matter on this PC**: the global one, your installed
+  games', and any created or changed, instead of all eight thousand (still a search or one tick
+  away). It opens on Suggested, and is left out on PCs without an NVIDIA driver.
+- **A fairer health score**: it no longer drops for hardware software cannot change or for
+  preferences that are fine either way, and no longer counts low disk space twice.
+- The System check shows a drive's or battery's trend only when it has something to say, the
+  Watcher's settings fold into one line, and the Home cards are named after the pages they open.
+
+### Fixed
+- Preset cards keep the catalog's category order in German.
+- Home no longer says "no dropouts" when the watcher was not running to see them.
+
 ## 0.7.1 - 2026-12-17
 
 ### Fixed

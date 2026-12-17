@@ -151,31 +151,8 @@ public static class TcpStack
 
     private static string? Netsh(string[] arguments, out int exit)
     {
-        exit = -1;
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "netsh.exe"))
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
-
-        try
-        {
-            using var process = Process.Start(start);
-            if (process is null)
-                return null;
-            var errors = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(10_000);
-            exit = process.ExitCode;
-            return output + errors.Result;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
-        {
-            return null;
-        }
+        var result = SystemTool.Run("netsh.exe", arguments, timeoutMs: 10_000);
+        exit = result?.ExitCode ?? -1;
+        return result is null ? null : result.Output + result.Error;
     }
 }

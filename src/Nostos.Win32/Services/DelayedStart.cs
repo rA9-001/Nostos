@@ -171,28 +171,7 @@ public static class DelayedStart
             """;
     }
 
-    private static bool Schtasks(params string[] arguments)
-    {
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"))
-        {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-        };
-        foreach (var a in arguments)
-            start.ArgumentList.Add(a);
-        try
-        {
-            using var process = Process.Start(start);
-            if (process is null)
-                return false;
-            _ = process.StandardOutput.ReadToEndAsync();
-            _ = process.StandardError.ReadToEndAsync();
-            return process.WaitForExit(15_000) && process.ExitCode == 0;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            return false;
-        }
-    }
+    private static bool Schtasks(params string[] arguments) => SystemTool.Run("schtasks.exe", arguments) is { Ok: true };
 
     private static void Record(string id, bool add)
     {

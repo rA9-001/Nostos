@@ -229,7 +229,7 @@ public sealed class ImagePriorityTweak : ITweak
     /// Note what this means for somebody who set three games: reverting undoes all three, not
     /// the one currently selected. That follows from the snapshot being the whole map, it is the
     /// only behaviour that leaves nothing stranded, and the docs page says so plainly. Removing
-    /// a single game is `nos revert` for all of them and setting the others again, or deleting
+    /// a single game is Revert everything for all of them and setting the others again, or deleting
     /// its key by hand.
     /// </summary>
     public Task RevertAsync(TweakSnapshot snapshot, TweakContext context, CancellationToken ct = default)

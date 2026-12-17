@@ -46,33 +46,8 @@ public static class EventLogProblems
         => Parse(Query("Application", ApplicationQuery) + Query("System", SystemQuery));
 
     private static string Query(string log, string query)
-    {
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "wevtutil.exe"))
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-        };
-        foreach (var argument in new[] { "qe", log, "/q:" + query, "/c:500", "/rd:true", "/f:xml" })
-            start.ArgumentList.Add(argument);
-
-        try
-        {
-            using var process = Process.Start(start);
-            if (process is null)
-                return "";
-            _ = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(15_000);
-            return output;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
-        {
-            return "";
-        }
-    }
+        => SystemTool.Run("wevtutil.exe", ["qe", log, "/q:" + query, "/c:500", "/rd:true", "/f:xml"],
+            encoding: System.Text.Encoding.UTF8)?.Output ?? "";
 
     private sealed record LogEvent(string Provider, string Id, DateTime Utc, Dictionary<string, string> Data, IReadOnlyList<string> Unnamed);
 

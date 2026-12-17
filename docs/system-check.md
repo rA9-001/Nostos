@@ -1,4 +1,6 @@
-# The System check tab
+# The System check
+
+Under **Home**, beside the overview.
 
 Some things cost more frames than every tweak in the catalog put together, and none of them can
 be fixed in software: a monitor left at 60 Hz, a single memory stick, memory running below the

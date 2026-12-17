@@ -11,7 +11,7 @@ namespace Nostos.Core.Abstractions;
 ///
 /// Every option carries its own <see cref="TweakChoiceOption.Description"/> because a list of
 /// bare values ("0, 10, 20") is a quiz, not a choice. The UI shows the description next to the
-/// option, and the CLI prints it under `nos show &lt;id&gt;`.
+/// option.
 /// </summary>
 public sealed record TweakChoice
 {

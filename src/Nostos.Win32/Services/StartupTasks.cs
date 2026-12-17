@@ -100,30 +100,9 @@ public static partial class StartupTasks
 
     private static string? Run(IEnumerable<string> arguments, out string error)
     {
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"))
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
-
-        try
-        {
-            using var process = Process.Start(start) ?? throw new InvalidOperationException("schtasks did not start");
-            var errors = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(15_000);
-            error = errors.Result;
-            return process.ExitCode == 0 ? output : null;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
-        {
-            error = e.Message;
-            return null;
-        }
+        var result = SystemTool.Run("schtasks.exe", arguments);
+        error = result?.Error ?? "schtasks did not start";
+        return result is { Ok: true } ? result.Output : null;
     }
 
     private static XElement? Child(XElement? parent, string name)

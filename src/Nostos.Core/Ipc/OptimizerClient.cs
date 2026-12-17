@@ -104,9 +104,6 @@ public sealed class OptimizerClient : IAsyncDisposable
         return result;
     }
 
-    public Task<List<TweakSummary>> ListAsync(CancellationToken ct = default)
-        => CallAsync<List<TweakSummary>>(IpcCommands.List, null, ct);
-
     public Task<List<TweakStatusSummary>> StatusAsync(ChangeRequest request, CancellationToken ct = default)
         => CallAsync<List<TweakStatusSummary>>(IpcCommands.Status, request, ct);
 
@@ -116,8 +113,6 @@ public sealed class OptimizerClient : IAsyncDisposable
     public Task<List<ChangeResult>> RevertAsync(ChangeRequest request, CancellationToken ct = default)
         => CallAsync<List<ChangeResult>>(IpcCommands.Revert, request, ct);
 
-    public Task<List<ChangeResult>> ReconcileAsync(CancellationToken ct = default)
-        => CallAsync<List<ChangeResult>>(IpcCommands.Reconcile, null, ct);
 
     public Task<List<JournalLine>> JournalAsync(int tail = 30, CancellationToken ct = default)
         => CallAsync<List<JournalLine>>(IpcCommands.Journal, new JournalRequest(tail), ct);

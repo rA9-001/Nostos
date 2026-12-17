@@ -119,23 +119,12 @@ public static class StartupServices
 
     private static void Configure(string name, string start)
     {
-        var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "sc.exe"))
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var argument in new[] { "config", name, "start=", start })
-            info.ArgumentList.Add(argument);
-
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("sc.exe did not start");
-        var output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit(15_000);
-        if (process.ExitCode == 5)
+        var result = SystemTool.Run("sc.exe", ["config", name, "start=", start])
+                     ?? throw new InvalidOperationException("sc.exe did not start");
+        if (result.ExitCode == 5)
             throw new UnauthorizedAccessException("changing a service needs administrator rights");
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException(output.Trim().Length > 0 ? output.Trim() : $"sc.exe failed ({process.ExitCode})");
+        if (!result.Ok)
+            throw new InvalidOperationException(result.Output.Trim().Length > 0 ? result.Output.Trim() : $"sc.exe failed ({result.ExitCode})");
     }
 
     /// <summary>The name people know it by, read from the program's resources when it is given as a reference.</summary>

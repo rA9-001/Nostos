@@ -73,7 +73,7 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 ## Status
 
 Early, but usable end to end. The engine, journal, safety machinery, a catalog of about 50
-tweaks, the LocalSystem service and the desktop app are all done and tested. 1,769 tests, no
+tweaks, the LocalSystem service and the desktop app are all done and tested. 1,515 tests, no
 manual steps in CI.
 
 ## Building
@@ -93,8 +93,8 @@ in [docs/internals.md](docs/internals.md).
 | [network.md](docs/network.md) | The Network page: ping, DNS, bufferbloat, and Windows' TCP settings checked against them |
 | [privacy.md](docs/privacy.md) | The Privacy page: who used the camera, microphone and location, and what Windows shares |
 | [app-updates.md](docs/app-updates.md) | Updating programs through winget from the Apps page |
-| [system-check.md](docs/system-check.md) | The System check tab: what it reads, and how it judges |
-| [nvidia-profiles.md](docs/nvidia-profiles.md) | The NVIDIA tab: driver profiles, and how changes to them are undone |
+| [system-check.md](docs/system-check.md) | The System check (under Home): what it reads, and how it judges |
+| [nvidia-profiles.md](docs/nvidia-profiles.md) | The NVIDIA page (under Games): driver profiles, and how changes to them are undone |
 | [distribution.md](docs/distribution.md) | Code signing, attestation, releases |
 | [uninstall.md](docs/uninstall.md) | Removing it, including by hand |
 | [SECURITY.md](SECURITY.md) | What the program does and does not do |

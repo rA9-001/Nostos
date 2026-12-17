@@ -1,4 +1,6 @@
-# The Cleanup tab
+# Cleanup
+
+Under **Apps & storage**.
 
 Space taken by files that programs rebuild on their own: shader caches, scratch directories,
 launcher caches, crash reports.
