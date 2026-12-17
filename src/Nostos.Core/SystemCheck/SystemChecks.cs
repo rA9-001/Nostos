@@ -246,18 +246,15 @@ public static partial class SystemChecks
         if (drives is null || history is null)
             yield break;
 
-        var waiting = 0;
+        // A row only when the trend says something the drive's own row does not: how fast it
+        // wears, or that it is getting worse. "Still collecting" and "nothing changed" were a
+        // second row per drive saying nothing, for the first month and then for ever.
         foreach (var d in drives.Where(d => d.Readable))
         {
             var key = DriveSample.KeyOf(d);
             var samples = history.Drives.Where(s => s.Drive == key).ToList();
             if (HealthTrends.Drive(samples) is not { } t)
-            {
-                var since = samples.Count > 0 ? samples.Min(s => s.Day) : (DateOnly?)null;
-                var last = samples.Count > 0 ? samples.Max(s => s.Day) : since;
-                waiting = Math.Max(waiting, HealthTrends.MinDays - (since is { } a && last is { } b ? b.DayNumber - a.DayNumber : 0));
                 continue;
-            }
 
             var years = t.YearsLeft is { } y ? HealthTrends.Years(y) : "";
             object[] Args(long count) => [key, t.Days, t.LifeFrom ?? 0, key, t.LifeTo ?? 0, years, count];
@@ -270,12 +267,7 @@ public static partial class SystemChecks
                 yield return new CheckResult(id, CheckStatus.Consider, "fast", Args(0));
             else if (t.YearsLeft is not null)
                 yield return new CheckResult(id, CheckStatus.Good, "rate", Args(0));
-            else
-                yield return new CheckResult(id, CheckStatus.Good, t.LifeTo is null ? "clean" : "steady", Args(0));
         }
-
-        if (waiting > 0)
-            yield return new CheckResult(id, CheckStatus.Unknown, "collecting", ["", 0, 0, "", 0, "", (long)waiting]);
     }
 
     /// <summary>
@@ -291,30 +283,21 @@ public static partial class SystemChecks
         if (batteries is null || history is null)
             yield break;
 
-        var waiting = 0;
         foreach (var b in batteries.Where(b => b.DesignMilliwattHours > 0 && b.FullChargeMilliwattHours > 0))
         {
             var key = BatterySample.KeyOf(b);
             var samples = history.Batteries.Where(s => s.Battery == key).ToList();
-            if (HealthTrends.Battery(samples) is not { } t)
-            {
-                var span = samples.Count > 1 ? samples.Max(s => s.Day).DayNumber - samples.Min(s => s.Day).DayNumber : 0;
-                waiting = Math.Max(waiting, HealthTrends.MinDays - span);
+            if (HealthTrends.Battery(samples) is not { } t || t.PointsPerYear is not > 0)
                 continue;
-            }
 
             var perYear = t.PointsPerYear is { } p ? Math.Round(p).ToString("0", System.Globalization.CultureInfo.CurrentCulture) : "0";
             object[] args = [key, t.Days, t.PercentFrom, key, t.PercentTo, perYear];
             yield return t.PointsPerYear switch
             {
                 >= FastBatteryWear => new CheckResult(id, CheckStatus.Consider, "fast", args),
-                > 0 => new CheckResult(id, CheckStatus.Good, "normal", args),
-                _ => new CheckResult(id, CheckStatus.Good, "steady", args),
+                _ => new CheckResult(id, CheckStatus.Good, "normal", args),
             };
         }
-
-        if (waiting > 0)
-            yield return new CheckResult(id, CheckStatus.Unknown, "collecting", ["", 0, 0, "", 0, "", waiting]);
     }
 
     private static readonly CheckAction BackupSettings =

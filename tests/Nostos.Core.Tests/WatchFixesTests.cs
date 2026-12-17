@@ -167,6 +167,21 @@ public sealed class WatchFixesTests : IDisposable
         Assert.Equal(0, HealthScore.From([new HealthPage(20, 0), new HealthPage(20, 0), new HealthPage(20, 0)]));
     }
 
+    [Fact]
+    public void The_score_ignores_hardware_preferences_and_what_another_page_already_counts()
+    {
+        // One memory stick cannot be fixed by software, Game Mode off is a choice, and low space
+        // is the System check's storage row already: none of them may take points off.
+        Assert.False(HealthScore.Counts("memory.channels"));
+        Assert.False(HealthScore.Counts("windows.gamemode"));
+        Assert.False(HealthScore.Counts("problem.disk.low"));
+        Assert.True(HealthScore.Counts("storage.free"));
+        Assert.True(HealthScore.Counts("problem.app.crash"));
+
+        foreach (var id in HealthScore.NotScored)
+            Assert.Contains(id, SystemChecks.Ids);
+    }
+
     [Theory]
     [InlineData(100, "good")]
     [InlineData(85, "good")]

@@ -113,6 +113,34 @@ public sealed class WatchPanelViewModel : ObservableObject
 
     public FixLevel FixLevel => _choice.Fixes;
 
+    /// <summary>
+    /// The choices, open. Folded by default: they are set once, and open they pushed the list
+    /// the page is for below three cards.
+    /// </summary>
+    public bool ShowSettings
+    {
+        get;
+        set
+        {
+            if (SetField(ref field, value))
+                Raise(nameof(SettingsButton));
+        }
+    }
+
+    public string SettingsButton => Strings.Get(ShowSettings ? "watch.settings.done" : "watch.settings.change");
+
+    public AsyncCommand ToggleSettingsCommand => field ??= new AsyncCommand(() =>
+    {
+        ShowSettings = !ShowSettings;
+        return Task.CompletedTask;
+    });
+
+    /// <summary>The choices in one line, for the folded card.</summary>
+    public string SettingsSummary => string.Join(" · ",
+        Strings.Get("watch.settings.fix." + _choice.Fixes.ToString().ToLowerInvariant()),
+        Strings.Get(_choice.Alerts ? "watch.settings.alerts.on" : "watch.settings.alerts.off"),
+        Strings.Get(_choice.CleanWeekly ? "watch.settings.clean.on" : "watch.settings.clean.off"));
+
     /// <summary>Saved at once, with the language, so the watcher's next look uses it.</summary>
     private void Choose(WatchSettings choice)
     {
@@ -128,6 +156,7 @@ public sealed class WatchPanelViewModel : ObservableObject
         Raise(nameof(FixLevel));
         Raise(nameof(AllowDnsSwitch));
         Raise(nameof(CleanWeekly));
+        Raise(nameof(SettingsSummary));
     }
 
     /// <summary>This week against last week: crashes, dropouts, time offline, ping, fixes.</summary>
@@ -216,6 +245,8 @@ public sealed class WatchPanelViewModel : ObservableObject
     /// <summary>The language changed: the page's words, and the watcher's notifications from its next look.</summary>
     public void RefreshText()
     {
+        Raise(nameof(SettingsSummary));
+        Raise(nameof(SettingsButton));
         if (IsInstalled)
             Choose(_choice);
         Build();

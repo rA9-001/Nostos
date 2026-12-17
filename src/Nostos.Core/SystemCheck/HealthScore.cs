@@ -21,6 +21,31 @@ public static class HealthScore
     /// <summary>What happened lately counts for less than what is wrong now: it cannot be undone, only watched.</summary>
     public const int WatcherCap = 25;
 
+    /// <summary>
+    /// Rows that do not count. Hardware a program cannot change (one memory stick,
+    /// how much there is, the slot a graphics card sits in, a game library on a hard disk), and
+    /// preferences that are fine either way (Game Mode, background recording, GPU scheduling,
+    /// the power plan on battery). They stay on their pages; a score that drops for them only
+    /// says "buy a new PC" or "agree with us".
+    /// </summary>
+    public static readonly IReadOnlySet<string> NotScored = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "memory.channels", "memory.amount", "gpu.link", "storage.games",
+        "windows.gamemode", "windows.recording", "windows.hags", "power.plan",
+    };
+
+    /// <summary>
+    /// Watcher rows the System check already scores: low space is its storage row, a drive
+    /// getting worse its wear row, and space found weekly is a suggestion, not a fault.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ScoredElsewhere = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "problem.disk.low", "problem.drive.worse", "problem.space.found",
+    };
+
+    /// <summary>Whether a row of a page counts towards the score.</summary>
+    public static bool Counts(string id) => !NotScored.Contains(id) && !ScoredElsewhere.Contains(id);
+
     public static int From(IEnumerable<HealthPage> pages)
     {
         var lost = pages.Sum(p => Math.Min(p.Cap, p.Problems * ProblemWeight + p.Considers * ConsiderWeight));

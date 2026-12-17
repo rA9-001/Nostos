@@ -182,8 +182,17 @@
     <!-- What the watcher may do on its own, and whether it says so. -->
     <Border Classes="card" Padding="20,14" IsVisible="{Binding ShowRunning}">
       <StackPanel Spacing="12">
-        <TextBlock Classes="section" Text="{loc:Tr watch.settings.title}" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="section" Text="{loc:Tr watch.settings.title}" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource FontDetail}" Text="{Binding SettingsSummary}"
+                       IsVisible="{Binding !ShowSettings}" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Center"
+                  Command="{Binding ToggleSettingsCommand}" Content="{Binding SettingsButton}" />
+        </Grid>
 
+        <StackPanel Spacing="12" IsVisible="{Binding ShowSettings}">
         <StackPanel Spacing="4">
           <TextBlock FontWeight="SemiBold" Text="{loc:Tr watch.fix.title}" />
           <RadioButton Classes="level" GroupName="watchfix" IsChecked="{Binding FixQuick, Mode=TwoWay}">
@@ -229,6 +238,7 @@
           <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Top" Command="{Binding TestAlertCommand}"
                   Content="{loc:Tr watch.alerts.test}" />
         </Grid>
+        </StackPanel>
       </StackPanel>
     </Border>
 

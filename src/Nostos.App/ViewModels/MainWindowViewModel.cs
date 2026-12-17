@@ -392,6 +392,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         });
 
         Strings.LanguageChanged += OnLanguageChanged;
+        SyncNavigation();
     }
 
     /// <summary>

@@ -198,16 +198,17 @@ public sealed class WelcomeViewModel : ObservableObject
             return;
         }
 
-        var incidents = watcher.Rows.Where(IsIncident).ToList();
+        var incidents = watcher.Rows.Where(IsIncident).Where(r => HealthScore.Counts(r.Result.Id)).ToList();
+        var checks = system.Rows.Where(r => HealthScore.Counts(r.Result.Id)).ToList();
         Health = HealthScore.From(
         [
-            new HealthPage(system.ProblemCount, system.ConsiderCount),
+            new HealthPage(checks.Count(r => r.IsProblem), checks.Count(r => r.IsConsider)),
             new HealthPage(security.ProblemCount, security.ConsiderCount),
             new HealthPage(incidents.Count(r => r.IsProblem), incidents.Count(r => r.IsConsider), HealthScore.WatcherCap),
         ]);
 
         IEnumerable<HealthItem> From(IEnumerable<CheckRowViewModel> rows, string tabKey, int tab)
-            => rows.Where(r => r.IsProblem || r.IsConsider)
+            => rows.Where(r => (r.IsProblem || r.IsConsider) && HealthScore.Counts(r.Result.Id))
                 .Select(r => new HealthItem(r.Title, Strings.Get(tabKey), tab, r.IsProblem));
 
         HealthItems =
@@ -242,7 +243,9 @@ public sealed class WelcomeViewModel : ObservableObject
         var incidents = check.Rows.Where(IsIncident).ToList();
         if (incidents.Count == 0)
         {
-            _problems.Show(Strings.Get("welcome.problems.none"), Strings.Get("welcome.problems.none.detail"), "RiskSafe");
+            // Dropouts are only known while the watcher runs; without it, say so rather than claim none.
+            var detail = check.Watch?.Status == Core.SystemCheck.WatchStatus.Off ? "welcome.problems.none.nowatch" : "welcome.problems.none.detail";
+            _problems.Show(Strings.Get("welcome.problems.none"), Strings.Get(detail), "RiskSafe");
             return;
         }
 

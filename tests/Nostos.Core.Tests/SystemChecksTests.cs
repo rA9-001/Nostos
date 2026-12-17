@@ -85,8 +85,9 @@ public sealed class SystemChecksTests : IDisposable
         var results = SystemChecks.Evaluate(Healthy(), Today);
 
         Assert.All(results, r => Assert.Equal(CheckStatus.Good, r.Status));
+        // The wear rows appear only once their trend has something to say.
         Assert.Equal(
-            SystemChecks.Ids.OrderBy(i => i, StringComparer.Ordinal),
+            SystemChecks.Ids.Except(["storage.wear", "battery.wear"]).OrderBy(i => i, StringComparer.Ordinal),
             results.Select(r => r.Id).Distinct().OrderBy(i => i, StringComparer.Ordinal));
     }
 
@@ -540,10 +541,11 @@ public sealed class SystemChecksTests : IDisposable
     [Fact]
     public void A_drive_is_judged_by_which_way_it_is_going()
     {
+        // Nothing to say -- no change, or not a month of readings yet -- is no row at all.
         var outcomes = WearOutcomes().Take(6)
-            .Select(f => SystemChecks.Evaluate(f, Today).Where(r => r.Id == "storage.wear").Select(r => r.Outcome).Single())
+            .Select(f => SystemChecks.Evaluate(f, Today).Where(r => r.Id == "storage.wear").Select(r => r.Outcome).SingleOrDefault())
             .ToList();
-        Assert.Equal(["damage", "reallocating", "fast", "rate", "clean", "collecting"], outcomes);
+        Assert.Equal(["damage", "reallocating", "fast", "rate", null, null], outcomes);
     }
 
     [Fact]
@@ -553,9 +555,7 @@ public sealed class SystemChecksTests : IDisposable
         Assert.Equal("rate", row.Outcome);
         Assert.Equal("16", row.Args[5]);
 
-        var young = SystemChecks.DriveWearChecks([Nvme(used: 4)], Kept([Nvme(used: 3)], [Nvme(used: 4)], days: 10)).Single();
-        Assert.Equal("collecting", young.Outcome);
-        Assert.Equal(20L, young.Args[6]);
+        Assert.Empty(SystemChecks.DriveWearChecks([Nvme(used: 4)], Kept([Nvme(used: 3)], [Nvme(used: 4)], days: 10)));
     }
 
     [Fact]
@@ -565,7 +565,7 @@ public sealed class SystemChecksTests : IDisposable
             .Select(f => SystemChecks.Evaluate(f, Today).Single(r => r.Id == "battery.wear").Outcome)
             .ToList();
         Assert.Equal(["fast", "normal"], outcomes);
-        Assert.Equal("steady", SystemChecks.Evaluate(Healthy(), Today).Single(r => r.Id == "battery.wear").Outcome);
+        Assert.DoesNotContain(SystemChecks.Evaluate(Healthy(), Today), r => r.Id == "battery.wear");
     }
 
     [Fact]
