@@ -1,4 +1,4 @@
-//! Moves files and folders to the Recycle Bin, and never deletes anything.
+//! Moves files and folders to the Recycle Bin, and empties it when that is what was asked for.
 //!
 //! This is the piece that lets the uninstaller be thorough without being dangerous. Finding
 //! leftovers is guesswork, and a great many games keep their saves in %LOCALAPPDATA%\<GameName>.
@@ -7,12 +7,16 @@
 //! **A failure is never turned into a delete.** If the Recycle Bin cannot take something, the item
 //! is left exactly where it is and reported.
 
+use std::collections::HashSet;
+use std::ops::ControlFlow;
 use std::sync::OnceLock;
 
 use nostos_core::text::contains_ignore_case;
+use nostos_core::{Cancel, Result};
 use nostos_sys::com::ComGuard;
 use nostos_sys::{paths, wide};
-use windows::Win32::Storage::FileSystem::GetDriveTypeW;
+use nostos_system::service_control::service_configuration::ServiceConfiguration;
+use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, GetDriveTypeW};
 use windows::Win32::System::WindowsProgramming::DRIVE_FIXED;
 use windows::Win32::UI::Shell::{
     FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR, FOF_NOERRORUI, FOF_SILENT, FOF_WANTNUKEWARNING,
@@ -21,7 +25,9 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::PCWSTR;
 
+use crate::delete::{self, Choice, Rules, Step};
 use crate::files::{self, trimmed};
+use crate::walk::{self, Entry};
 
 /// What happened to one thing this program tried to move to the Recycle Bin.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,10 +44,19 @@ impl RecycleResult {
 }
 
 /// Empties the Recycle Bin of one drive, for the signed-in user, without Explorer's own
-/// confirmation: the window asks first, in its own words. True when it is empty afterwards, which
-/// includes when it already was.
-pub fn empty(root: &str) -> bool {
+/// confirmation: the window asks first, in its own words. `gone` is told the bytes as they go,
+/// from several threads. True when it is empty afterwards, which includes when it already was.
+///
+/// Windows can do this too, but takes one file after the other: two minutes for 100,000 of them
+/// where this takes twenty seconds. It still gets what is left, and every bin that is not where
+/// NTFS drives have theirs.
+pub fn empty(root: &str, gone: &(dyn Fn(i64) + Sync)) -> bool {
     let _com = ComGuard::sta();
+    if own_folder(root).is_some_and(|folder| empty_folder(&folder, gone).unwrap_or(false)) {
+        windows::core::link!("shell32.dll" "system" fn SHUpdateRecycleBinIcon());
+        unsafe { SHUpdateRecycleBinIcon() };
+        return true;
+    }
     let root = wide(root);
     let flags = SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND;
     match unsafe { SHEmptyRecycleBinW(None, PCWSTR(root.as_ptr()), flags) } {
@@ -49,6 +64,53 @@ pub fn empty(root: &str) -> bool {
         // E_UNEXPECTED is what an already empty bin answers.
         Err(e) => e.code().0 as u32 == 0x8000_FFFF,
     }
+}
+
+/// Where a drive keeps what this user has thrown away.
+fn own_folder(root: &str) -> Option<String> {
+    let user = ServiceConfiguration::current_user_sid().ok()?;
+    let folder = files::join(&files::join(root, "$Recycle.Bin"), &user);
+    let attributes = files::attributes(&folder)?;
+    let is_plain = attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0 && attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0;
+    is_plain.then_some(folder)
+}
+
+/// Deletes what is in one user's bin right now, but not what is thrown away while it is at it:
+/// nobody was asked about that. True when all of it went.
+///
+/// Each thing in there is two files. `$R…` is the thing itself, and `$I…` says what it was called
+/// and where it was. That one goes last, so that whatever is left when this is interrupted can
+/// still be seen in the bin, put back, or emptied again.
+fn empty_folder(folder: &str, gone: &(dyn Fn(i64) + Sync)) -> Result<bool> {
+    let names = || {
+        let mut names = HashSet::new();
+        let list = walk::list(&walk::folder(folder)?, |entry| {
+            // Explorer's own, for the bin's name and picture.
+            if !files::same(&String::from_utf16_lossy(entry.name()), "desktop.ini") {
+                names.insert(Box::<[u16]>::from(entry.name()));
+            }
+            ControlFlow::Continue(())
+        });
+        list.map(|()| names)
+    };
+    const NOTE: [u16; 2] = [b'$' as u16, b'I' as u16];
+    const THING: [u16; 2] = [b'$' as u16, b'R' as u16];
+    let run = |wanted: &(dyn Fn(&[u16]) -> bool + Sync)| {
+        let choose = |entry: &Entry, at_top: bool| {
+            if at_top && !wanted(entry.name()) { Choice::Leave } else { Choice::Take }
+        };
+        let progress = |step: Step| gone(step.bytes);
+        let threads = delete::threads_for(folder);
+        let rules = Rules { choose: &choose, not_written_since: None, progress: &progress, threads };
+        delete::inside(folder, &rules, &Cancel::new())
+    };
+
+    let there = names()?;
+    run(&|name| !name.starts_with(&NOTE) && there.contains(name))?;
+    let left = names()?;
+    let thing = |note: &[u16]| [&THING, &note[NOTE.len()..]].concat();
+    run(&|name| name.starts_with(&NOTE) && there.contains(name) && !left.contains(thing(name).as_slice()))?;
+    Ok(names()?.is_disjoint(&there))
 }
 
 /// Everything that stands in the way of recycling a path, asked before anything is touched. The
@@ -153,11 +215,81 @@ pub fn is_protected(full_path: &str) -> bool {
 }
 
 /// Nothing here calls `send` or `empty`: a test must not rely on the guard it is testing to keep
-/// it from moving Windows, nor leave things in somebody's Recycle Bin.
+/// it from moving Windows, nor leave things in somebody's Recycle Bin, let alone empty it. Where
+/// one is needed it is a folder the test made.
 #[cfg(test)]
 mod tests {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::sync::atomic::{AtomicI64, Ordering};
+
     use super::*;
     use crate::testing::Folder;
+
+    /// A bin with a file, a folder and what a program left there without a note.
+    fn bin() -> Folder {
+        let bin = Folder::new();
+        for (name, bytes) in [
+            ("desktop.ini", 129),
+            ("$IAAAAAA.txt", 50),
+            ("$RAAAAAA.txt", 1000),
+            ("$IBBBBBB", 50),
+            (r"$RBBBBBB\deep\$I is only a name here", 2000),
+            (r"$RBBBBBB\file", 3000),
+            (".00460000000de50d", 4000),
+        ] {
+            bin.file(name, bytes);
+        }
+        bin
+    }
+
+    fn names(bin: &Folder) -> Vec<String> {
+        let name = |e: std::io::Result<std::fs::DirEntry>| e.unwrap().file_name().into_string().unwrap();
+        let mut names: Vec<_> = std::fs::read_dir(bin.root()).unwrap().map(name).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn an_emptied_bin_keeps_only_what_explorer_put_there() {
+        let bin = bin();
+        let bytes = AtomicI64::new(0);
+        assert!(empty_folder(bin.root(), &|more| _ = bytes.fetch_add(more, Ordering::Relaxed)).unwrap());
+        assert_eq!(names(&bin), ["desktop.ini"]);
+        assert_eq!(bytes.into_inner(), 10_100);
+        assert!(empty_folder(bin.root(), &|_| {}).unwrap(), "an empty one is no failure");
+    }
+
+    #[test]
+    fn what_could_not_go_can_still_be_seen_in_the_bin() {
+        let bin = bin();
+        let held = bin.path(r"$RBBBBBB\file");
+        let open = std::fs::OpenOptions::new().read(true).share_mode(0).open(held).unwrap();
+        assert!(!empty_folder(bin.root(), &|_| {}).unwrap());
+        assert_eq!(names(&bin), ["$IBBBBBB", "$RBBBBBB", "desktop.ini"]);
+        drop(open);
+        assert!(empty_folder(bin.root(), &|_| {}).unwrap());
+    }
+
+    #[test]
+    fn what_is_thrown_away_meanwhile_stays() {
+        let bin = bin();
+        let throw_away = |_| {
+            bin.file("$RNEWNEW", 1);
+            bin.file("$INEWNEW", 1);
+        };
+        assert!(empty_folder(bin.root(), &throw_away).unwrap(), "all that was there has gone");
+        assert_eq!(names(&bin), ["$INEWNEW", "$RNEWNEW", "desktop.ini"]);
+    }
+
+    #[test]
+    fn this_users_bin_is_found_where_windows_keeps_it() {
+        let windows = files::text(paths::windows());
+        // A drive on which nothing was ever thrown away has none yet.
+        if let Some(folder) = own_folder(&windows[..3]) {
+            assert!(folder.contains(r":\$Recycle.Bin\S-1-5-"), "{folder}");
+        }
+        assert_eq!(own_folder(&Folder::new().path("no drive")), None);
+    }
 
     #[test]
     fn the_places_that_are_never_a_leftover_are_refused() {

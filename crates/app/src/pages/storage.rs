@@ -3,8 +3,8 @@
 //! drive, made when the view is first opened.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::Duration;
 
 use nostos_apps::apps::disk_scan::DiskTree;
 use nostos_apps::apps::storage_map::{StorageEntry, StorageMap, StoragePart, StoragePlace};
@@ -17,13 +17,12 @@ use nostos_ui::rgb;
 
 use super::apps::{self, AppRow};
 use super::programs::{self, Words};
-use crate::activity::Begin;
+use crate::activity::{Begin, Pace};
 use crate::app::{App, Tab};
 use crate::kit::*;
 
 /// Rows past this are not what anybody came to see; the last row says how many there are.
 const MAX_ROWS: usize = 50;
-const REPORT_EVERY: Duration = Duration::from_millis(150);
 
 #[derive(Default)]
 pub struct State {
@@ -137,14 +136,11 @@ pub fn reload(app: &mut App, cx: &mut Cx) {
             let mut order: Vec<_> = drives.iter().enumerate().collect();
             order.sort_by_key(|(_, d)| if shown.is_empty() { !d.is_system } else { d.root != shown });
             for (i, drive) in order {
-                let (started, bytes, last) = (Instant::now(), AtomicI64::new(0), AtomicU64::new(0));
+                let (bytes, pace) = (AtomicI64::new(0), Pace::start());
                 told.send(Found::Bytes(i, 0));
                 let found = |more: i64| {
                     let sum = bytes.fetch_add(more, Ordering::Relaxed) + more;
-                    let (now, before) = (started.elapsed().as_millis() as u64, last.load(Ordering::Relaxed));
-                    let due = now >= before + REPORT_EVERY.as_millis() as u64;
-                    // Several threads get here at once, and one report is enough.
-                    if due && last.compare_exchange(before, now, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
+                    if pace.is_due() {
                         told.send(Found::Bytes(i, sum));
                     }
                 };
@@ -350,8 +346,21 @@ fn empty_bin(app: &mut App, cx: &mut Cx) {
     state.notice = None;
     let caption = tf!("storage.bin.emptying", root.trim_end_matches('\\'), size_text(bytes));
     let task = app.begin(cx, caption, Begin::reading(Tab::Apps));
-    cx.spawn(
-        move || machine.empty_bin(&root),
+    cx.spawn_progress(
+        move |told| {
+            let (sum, pace) = (AtomicI64::new(0), Pace::start());
+            let gone = |more: i64| {
+                let sum = sum.fetch_add(more, Ordering::Relaxed) + more;
+                if pace.is_due() {
+                    told.send(sum);
+                }
+            };
+            machine.empty_bin(&root, &gone)
+        },
+        move |app, _, gone: i64| {
+            let step = tf!("storage.bin.step", size_text(gone.clamp(1, bytes.max(1))), size_text(bytes));
+            app.report_fraction(task, gone as f32 / bytes.max(1) as f32, Some(step));
+        },
         move |app, cx, emptied| {
             app.end(cx, task);
             app.pages.storage.notice = Some(Box::new(move || match emptied {

@@ -6,6 +6,7 @@ pub mod apps;
 pub mod backup_probe;
 pub mod cleanup;
 
+mod delete;
 mod files;
 mod processes;
 #[cfg(test)]

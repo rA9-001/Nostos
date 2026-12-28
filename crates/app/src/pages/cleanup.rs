@@ -1,14 +1,11 @@
 //! Caches and scratch folders that fill up again by themselves: how much each holds, what
 //! emptying it costs, and a button.
 
-use std::cell::Cell;
-use std::time::{Duration, Instant};
-
 use nostos_apps::cleanup::cleanup::{self, CleanupFinding, CleanupResult};
 use nostos_apps::cleanup::cleanup_targets;
 use nostos_core::{Cancel, Result};
 
-use crate::activity::Begin;
+use crate::activity::{Begin, Pace};
 use crate::app::{App, Tab};
 use crate::change_summary::ChangeSummary;
 use crate::kit::*;
@@ -183,11 +180,9 @@ fn clean(app: &mut App, cx: &mut Cx, id: &'static str, place: Place, then: impl 
     let live = app.live;
     cx.spawn_progress(
         move |progress| {
-            // A few files a second are enough to show that it moves.
-            let last = Cell::new(None::<Instant>);
+            let pace = Pace::start();
             let file = |file: &str| {
-                if last.get().is_none_or(|at| at.elapsed() >= Duration::from_millis(120)) {
-                    last.set(Some(Instant::now()));
+                if pace.is_due() {
                     progress.send(file.to_string());
                 }
             };

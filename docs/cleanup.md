@@ -43,7 +43,8 @@ list.**
 - **The folder itself survives.** Only its contents go. Some programs create their cache folder once, when
   they are installed, and assume it from then on.
 - **Links are never followed.** A junction or symbolic link under Temp can point anywhere on the machine,
-  and following one would turn "empty a cache" into "delete my documents".
+  and following one would turn "empty a cache" into "delete my documents". Every file is deleted through the
+  folder that is already open, so a folder swapped for a link half way changes nothing either.
 - **A file in use is skipped.** That is the normal case in Temp. The row says how many were left.
 - **The two Temp folders have an age rule.** Only what has been untouched for a day is taken, because what is
   there right now may belong to a running installer. The row says how many files are too recent.

@@ -474,6 +474,7 @@
   "storage.activity.reading": "Reading what fills your drives",
   "storage.activity.step": "{0}  ·  {1} of {2} read",
   "storage.bin.emptying": "Emptying the Recycle Bin on {0}: {1}",
+  "storage.bin.step": "{0} of {1} deleted",
   "appupdates.activity.checking": "Checking your programs for updates",
   "appupdates.activity.one": "Updating 1 program",
   "appupdates.activity.many": "Updating {0} programs",

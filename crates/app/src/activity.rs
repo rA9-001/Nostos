@@ -1,5 +1,6 @@
 //! What the program is working on, for the strip at the top of the window.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::app::{App, Tab};
@@ -9,6 +10,28 @@ use crate::kit::Cx;
 const SHOW_AFTER: Duration = Duration::from_millis(180);
 /// And once announced it stays long enough to be read.
 const MINIMUM_VISIBLE: Duration = Duration::from_millis(650);
+
+/// Holds back reports that come faster than anybody can read, from however many threads.
+pub struct Pace {
+    started: Instant,
+    /// In milliseconds since then.
+    next: AtomicU64,
+}
+
+impl Pace {
+    const EVERY: Duration = Duration::from_millis(120);
+
+    pub fn start() -> Self {
+        Self { started: Instant::now(), next: AtomicU64::new(0) }
+    }
+
+    /// Whether it is time for another one. Of several threads that ask at once, one is told so.
+    pub fn is_due(&self) -> bool {
+        let (now, next) = (self.started.elapsed().as_millis() as u64, self.next.load(Ordering::Relaxed));
+        let after = now + Self::EVERY.as_millis() as u64;
+        now >= next && self.next.compare_exchange(next, after, Ordering::Relaxed, Ordering::Relaxed).is_ok()
+    }
+}
 
 /// One piece of work, from `App::begin` to `App::end`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -170,6 +193,15 @@ mod tests {
 
     fn app() -> (App, Cx) {
         (App::for_test(), Cx::default())
+    }
+
+    #[test]
+    fn of_many_reports_at_once_one_gets_through() {
+        let pace = Pace::start();
+        let due = |_| std::thread::scope(|s| s.spawn(|| (0..1000).filter(|_| pace.is_due()).count()).join().unwrap());
+        assert_eq!((0..4).map(due).sum::<usize>(), 1);
+        std::thread::sleep(Pace::EVERY);
+        assert!(pace.is_due());
     }
 
     #[test]

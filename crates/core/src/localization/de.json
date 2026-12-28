@@ -468,6 +468,7 @@
   "storage.activity.reading": "Lese, was Ihre Laufwerke füllt",
   "storage.activity.step": "{0}  ·  {1} von {2} gelesen",
   "storage.bin.emptying": "Leere den Papierkorb auf {0}: {1}",
+  "storage.bin.step": "{0} von {1} gelöscht",
   "appupdates.activity.checking": "Suche Updates für Ihre Programme",
   "appupdates.activity.one": "Aktualisiere 1 Programm",
   "appupdates.activity.many": "Aktualisiere {0} Programme",

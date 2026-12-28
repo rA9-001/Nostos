@@ -149,7 +149,7 @@ impl Backend for SplitBackend {
         self.local.scan_cleanup()
     }
 
-    fn clean(&self, target_id: &str, progress: &dyn Fn(&str), cancel: &Cancel) -> Result<CleanupResult> {
+    fn clean(&self, target_id: &str, progress: &(dyn Fn(&str) + Sync), cancel: &Cancel) -> Result<CleanupResult> {
         self.local.clean(target_id, progress, cancel)
     }
 }

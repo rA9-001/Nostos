@@ -207,7 +207,7 @@ impl Backend for FakeBackend {
         Ok(self.called("scan")?.cleanup.clone())
     }
 
-    fn clean(&self, id: &str, progress: &dyn Fn(&str), _cancel: &Cancel) -> Result<CleanupResult> {
+    fn clean(&self, id: &str, progress: &(dyn Fn(&str) + Sync), _cancel: &Cancel) -> Result<CleanupResult> {
         let listed = self.called(format!("clean {id}"))?.cleaned.iter().find(|r| r.id == id).cloned();
         progress("a file");
         Ok(listed.unwrap_or_else(|| CleanupResult { id: id.into(), ..Default::default() }))
