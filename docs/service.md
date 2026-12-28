@@ -1,90 +1,74 @@
 # The service
 
-`Nostos.Service.exe` is the privileged half. It exists for one reason: **applying a
-tweak mid-session must not raise a UAC prompt.** Elevate once at install; after that the app
-is an ordinary unprivileged client.
+`Nostos.Service.exe` is the privileged half. It exists for one reason: **applying a tweak must not
+raise a UAC prompt.** Windows asks once, when the service is installed; after that the window is an
+ordinary unprivileged client.
 
 ## Install
 
-**Normally you do not.** Launching `Nostos.exe` installs and starts the service for
-you on first run, with a single administrator prompt. Everything below is for the cases where
-you want to do it by hand.
+Launching `Nostos.exe` installs and starts the service on first run, behind one administrator
+prompt. `Nostos.exe` carries the service inside itself. It starts a second copy of itself,
+elevated, with `--setup-service`; that copy opens no window, writes the service to
+`C:\Program Files\Nostos\Nostos.Service.exe`, registers it and starts it. It goes into Program
+Files because only administrators can write there, and the user must not be able to replace the
+file of a LocalSystem service.
 
-**The one-file download** carries the service inside `Nostos.exe`, compiled ahead of time so it
-needs no runtime beside it. On first launch the app starts a second copy of itself, elevated,
-with `--setup-service`; that copy opens no window, writes the service to
-`C:\Program Files\Nostos\Nostos.Service.exe`, registers it and starts it. Program Files,
-because only administrators can write there, and a LocalSystem service's file must not be
-replaceable by the user. Updates replace it with no prompt: the service downloads the new
-release's `Nostos.exe` from GitHub itself, checks it against the release key, starts it with
-`--extract-service` to take out the new service, and swaps it in with `apply-update`. Only when
-that is not possible (update checks off, no connection, a build that is not a release) does the
-next launch replace it the way the first one installed it, with the one prompt. Removing Nostos
-deletes that folder too.
-The folder download keeps the service beside the app, as below.
+The service appears in `services.msc` as **Nostos Windows Utility** (its short name is `Nostos`).
+It is registered as **LocalSystem** with **delayed automatic start**, which keeps it out of the way
+while Windows boots, and **restarts after a failure** (after 5, 15 and 60 seconds), so that a crash
+does not silently end the protection against drift.
 
-To install it by hand, from an elevated prompt:
+Setup also records the SID of the account that asked for it in `%ProgramData%\Nostos\service.json`.
+That account is the one allowed on the control pipe.
 
-```
-Nostos.Service.exe setup
-```
+If you decline the prompt, the window works without the service and does not ask again; **Enable**
+in the banner does it later. Portable copies never install or use the service.
 
-`setup` installs *and* starts in one elevated invocation, which is why the app uses it: the
-user sees one prompt rather than one per step.
+At every launch the window checks where the service is registered:
 
-Install registers the service as **LocalSystem**, **delayed auto-start**, with **restart on
-failure** (5s, 15s, 60s). Delayed start keeps it out of the boot critical path; restart-on-
-failure exists so that a crash does not silently leave the machine without drift reconciliation
-and without a way to apply machine-scope tweaks from an unelevated app.
+- The registered file is gone, because somebody deleted the folder: the banner says so and offers
+  **Repair**, which is the same setup again.
+- It belongs to another copy of Nostos: the banner names that folder. Nothing changes; running a
+  second copy is no reason to take the service away from the first.
+- It is older than the one this `Nostos.exe` carries: it is updated, see below.
 
-Install also writes `%ProgramData%\Nostos\service.json` recording the SID of
-the account that ran it. That account is the one allowed on the control pipe.
+## Updates
 
-`setup` is idempotent, and re-running it re-points an existing registration at the copy it was
-run from. That matters more than it sounds: the SCM stores an absolute path, so moving or
-deleting the folder you first ran from leaves a service that works until the next reboot and
-then never starts again. Re-running setup from the new location repairs it, stopping the old
-process first — a running service goes on executing the binary it was started with, so a
-repoint without the stop would report success and change nothing.
+The service updates itself with no prompt: it downloads the new release's `Nostos.exe` from GitHub,
+checks it against the release key, starts it with `--extract-service` to take out the new service,
+and swaps that in with `apply-update`. If that is not possible (update checks switched off, no
+connection, a build that is not a release), the next launch replaces it the way the first one
+installed it, with one prompt. [SECURITY.md](../SECURITY.md#updates) describes the checks.
 
-The app checks this at every launch. If the registered path is gone it says so in the banner
-and offers **Repair**, which is the same one-prompt setup. If the path merely differs from the
-copy you launched, it says which folder is in charge and changes nothing — running a second
-copy is not by itself a reason to take the service away from the first.
+## Commands
 
-## Removing it
+For doing it by hand, from an elevated prompt:
 
-`Nostos.Service.exe uninstall` stops and deregisters the service and changes nothing else:
-tweaks stay applied and `%ProgramData%\Nostos` stays where it is.
+| Command | What it does |
+| --- | --- |
+| `setup [SID]` | Installs and starts in one step. Run again, it adds the account to those allowed on the pipe and points the registration at the file it was started from. |
+| `install` | Registers without starting. |
+| `start`, `stop`, `status` | Control the installed service, or report on it. |
+| `uninstall` | Stops and deregisters. Tweaks stay applied and `%ProgramData%\Nostos` stays where it is. |
+| `remove` | Deregisters and deletes the data folder and `C:\Program Files\Nostos`. **Remove Nostos from this PC** runs it after reverting everything. It takes no arguments on purpose; see [uninstall.md](uninstall.md). |
+| `--console` | Runs in the foreground, for development; see below. |
 
-`Nostos.Service.exe remove` is the harder version -- service *and* data folder -- and is what
-the app's **Remove Nostos from this PC** runs, elevated, after it has reverted everything
-through the ordinary path. It takes no arguments deliberately; see
-[docs/uninstall.md](uninstall.md).
+## What it does
 
-## Using it
+The window uses the service whenever it can reach it, so machine-wide tweaks apply from an
+unelevated window. Without it, the window drives the same engine itself, and machine-wide tweaks
+need Nostos to be started as administrator. Both write the same journal.
 
-The app uses it whenever it can reach it, so machine-scope tweaks apply from an ordinary,
-unelevated window with no prompt. Without the service (portable mode, or the prompt declined)
-the app drives the engine directly and machine-scope tweaks need an elevated launch. Both paths
-write the same journal, so they interoperate.
-
-## What it does in the background
-
-| Job | Interval | Purpose |
+| Job | When | Purpose |
 | --- | --- | --- |
-| Control pipe | — | 4 concurrent connections, newline-delimited JSON |
-| Reconciler | 30 min | Re-applies tweaks Windows has reset |
+| Control pipe | on request | `\\.\pipe\Nostos.control`, newline-delimited JSON, at most 4 clients at once |
+| Drift | at start, then every 30 minutes | Re-applies tweaks that Windows has reset |
 
-Both are cancelled together on stop.
+**The service never undoes a change on its own.** It puts back what *this program* applied and
+Windows reset, and never removes something you asked for.
 
-**The service never undoes a change on its own.** Reconciliation puts back what *this program*
-applied and Windows reset; it never removes something you asked for. There is no timer waiting
-for you to confirm that the machine still works.
-
-**The service does not watch what you run.** It never enumerates processes and never reacts to
-a game starting. See [architecture.md](architecture.md) for why that was removed rather than
-made optional.
+**The service does not watch what you run.** It never enumerates processes and never reacts to a
+game starting. [architecture.md](architecture.md#nothing-runs-while-you-play) says why.
 
 ## Configuration
 
@@ -92,19 +76,19 @@ made optional.
 
 ```json
 {
-  "allowedSids": ["S-1-5-21-..."],
-  "reconcileMinutes": 30
+  "AllowedSids": ["S-1-5-21-..."],
+  "ReconcileMinutes": 30
 }
 ```
 
-`allowedSids` is written for you at install time with the SID of the account that ran setup.
-It is the security-critical field: it lists the accounts permitted to drive a
-LocalSystem process that can rewrite HKLM. **Never put a broad group there** — not Users, not
-Authenticated Users, not Everyone. Doing so turns the control pipe into a local privilege
-escalation. SYSTEM and Administrators are always allowed and are not listed.
+`AllowedSids` lists the accounts that may drive a LocalSystem process which can rewrite `HKLM`.
+**Never put a broad group there**: not Users, not Authenticated Users, not Everyone. That would be a
+local privilege escalation. SYSTEM and Administrators are always allowed and are not listed.
 
-If the file is missing or unreadable the service still runs, but only SYSTEM and administrators
-can reach it. That is the safe direction to fail in.
+`ReconcileMinutes` can be anything from 1 to 1440.
+
+If the file is missing or unreadable, the service still runs and only SYSTEM and administrators can
+reach it.
 
 ## Development: console mode
 
@@ -112,51 +96,34 @@ can reach it. That is the safe direction to fail in.
 Nostos.Service.exe --console
 ```
 
-Runs the same daemon in the foreground under your own account, with debug logging echoed to
-the terminal. No install, no elevation, no SCM. If `service.json` does not exist it allows the
-current user on the pipe for that run only.
-
-This is how the pipe and the reconciler get exercised during development, and it is the first
-thing to try when troubleshooting.
+runs the same service in the foreground under your own account, with debug logging in the
+terminal: no installation, no elevation. If `service.json` allows nobody, it lets the current user
+on the pipe for that run. This is the first thing to try when something about the pipe goes wrong.
 
 ## Logs
 
-`%ProgramData%\Nostos\logs\service-YYYYMMDD.log`, rotated daily, kept 14 days.
+`%ProgramData%\Nostos\logs\service-YYYYMMDD.log`, one per day (UTC), kept 14 days.
 
 The log records what the service was *doing*, including decisions that produced no change. The
-journal (`journal.jsonl`) records what actually *changed*. Ask for both when triaging an issue.
+journal, `journal.jsonl`, records what actually *changed*. Look at both when something is wrong.
 
 ## Known limitations
 
-**One outstanding change per tweak.** The journal keys outstanding changes by tweak id.
-Applying a tweak twice under different options without reverting in between leaves one
-snapshot, the older one. Declarative tweaks capture every value any option could write, so a
-revert still puts all of them back; a native tweak with options has to handle that itself.
+**One outstanding change per tweak.** Applying a tweak twice with different options and no revert in
+between leaves one snapshot, the older one. Catalog tweaks capture every value any option could
+write, so a revert still puts all of them back; a tweak written in code has to see to that itself.
 
-Fixing this properly means adding an instance key to the journal and to `GetOutstandingAsync`.
-That is a contained change to `Core`, not a redesign.
-
-**User-scoped tweaks are refused over IPC.** A LocalSystem service writing to `HKCU` writes to
-SYSTEM's own hive: the change would appear to succeed, verify would even pass, and the user's
-setting would be untouched. The daemon detects that it is running as SYSTEM and refuses these
-with an explanation rather than misapplying them. The app applies them itself, as the signed-in user.
-
-Reads have the same problem and are more dangerous, because they do not fail: asking the
-service about a user-scoped tweak returns SYSTEM's answer, which is usually "not set". The
-desktop app avoids this by doing user-scoped work in their own process, where
-the correct hive is already loaded — see `SplitBackend` in the app.
-
-The real fix is impersonating the console session — `WTSQueryUserToken` on the active session,
-then `ImpersonateLoggedOnUser` around the read and the write. Not implemented yet.
+**User-scoped tweaks are refused over the pipe.** A LocalSystem process that writes to `HKCU` writes
+to SYSTEM's own settings: the change would appear to succeed, the check afterwards would even pass,
+and the user's setting would be untouched. The window applies and reads those itself, as the
+signed-in user. See [architecture.md](architecture.md#user-scoped-tweaks).
 
 ## Troubleshooting
 
 | Symptom | Cause |
 | --- | --- |
-| The app says the service is not running | Not installed, or stopped. Check `services.msc`, or use **Enable** or **Repair** in the app's banner. |
-| "refused this account" | The caller's SID is not in `allowedSids`. Reinstall from that account, or add the SID. |
-| Protocol mismatch | The app and the installed service are different builds. Reinstall the service. |
-| Service was running, then stopped after a reboot | Its registered path no longer exists. Re-run `setup` from the current folder. |
-| Publish or build fails with a file lock | The service is running from the folder being written. Stop it first. |
-| Games are not detected automatically | By design; there is no process watcher. Apply a profile before you launch. |
-| Access denied creating additional pipe instances | The process account lacks `CreateNewInstance` on the pipe. Only the first listener starts; the service is capped at one client. |
+| The window says the service is not running | Not installed, or stopped. Look in `services.msc`, or use **Enable** or **Repair** in the banner. |
+| "refused this account" | The account is not in `AllowedSids`. From an elevated prompt, run `Nostos.Service.exe setup <SID>` with its SID (`whoami /user` shows it). |
+| "Protocol mismatch" | The window and the service are different builds. Start the newer `Nostos.exe`; it replaces the service. |
+| The service is gone after a restart | Its registered file no longer exists. Use **Repair**. |
+| A new tweak does not show up | The service supplies the list, and it is an older build. |

@@ -1,5 +1,5 @@
 """
-Regenerates src/Nostos.Win32/Nvidia/driver-settings.json from NVIDIA's NvApiDriverSettings.h.
+Regenerates crates/games/src/nvidia/driver-settings.json from NVIDIA's NvApiDriverSettings.h.
 
 The driver itself can say what a setting is called and which values it accepts, but not what
 those values mean: ask it about "Power management mode" and it answers 0, 1, 2, 3, 4, 5. The
@@ -19,7 +19,7 @@ import re
 import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "src" / "Nostos.Win32" / "Nvidia" / "driver-settings.json"
+OUT = Path(__file__).resolve().parent.parent / "crates" / "games" / "src" / "nvidia" / "driver-settings.json"
 
 # Members that describe the enum rather than being a value of it.
 BOOKKEEPING = ("NUM_VALUES", "DEFAULT", "MIN", "MAX")

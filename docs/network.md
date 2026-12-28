@@ -4,19 +4,19 @@ Measure the connection first, then judge Windows' network settings against what 
 and change only what the measurement calls for. Every change is a tweak: recorded in History and
 undone from there.
 
-It is the same page as the System check, Security and Privacy, over its own rules
-(`NetworkChecks` in `Nostos.Core`) and its own probe (`Nostos.Win32.Network`). Opening the page
-measures; nothing is changed until a **Fix** or **Optimize** button is pressed.
+Opening the page measures; nothing is changed until a **Fix** or **Optimize** button is pressed. The
+rules are in `crates/checks/src/system_check/network_checks.rs`, the measuring in
+`crates/net/src/network`.
 
 ## Why not just a TCP optimizer
 
 Tools like SG TCP Optimizer set a list of values: MTU, TTL, window sizes, the congestion
 provider, Nagle, QoS reservations. Most of that list dates from Windows XP. Since Vista, Windows
-sizes the receive window itself and chooses most of the rest per connection, so the values are
-now either Windows' default already, ignored, or pinned below what Windows would choose. And
-none of them shortens the trip a packet takes to a game server.
+sizes the receive window itself and chooses most of the rest per connection, so the values are now
+Windows' default already, ignored, or below what Windows would choose. None of them shortens the trip
+a packet takes to a game server.
 
-So this page does what such tools do not:
+So this page works differently:
 
 - it **measures** where delay actually comes from: inside the home (ping to the router), on the
   line (ping to the internet, jitter, loss), when the line is busy (bufferbloat), or at lookup
@@ -24,11 +24,11 @@ So this page does what such tools do not:
 - it looks for what **old tools left behind** that now costs speed, and puts Windows' own
   default back;
 - it changes a setting only when the measurement says the change pays: a DNS server is offered
-  only when it is clearly faster here, not because a list says so.
+  only when it is clearly faster here.
 
 ## What it measures
 
-Taking about three seconds, all at once, on every visit and on **Check again**:
+A few seconds, all at once, when the page is first opened and on **Check again**:
 
 | Row | How |
 |---|---|
@@ -62,20 +62,20 @@ measured speeds.
 | Row | Consider or Problem when | Fix |
 |---|---|---|
 | Connection | a cable at 100 Mbit/s or less; Speed & Duplex set by hand; Wi-Fi under 50 % signal or on 2.4 GHz | advice: a cable, the port, the band |
-| Ping to your router | any loss; over 5 ms (cable) or 15 ms (Wi-Fi), or jittery | advice |
+| Ping to your router | any loss (two in twenty is a problem); over 5 ms (cable) or 15 ms (Wi-Fi); jitter over 3 ms (cable) or 10 ms (Wi-Fi) | advice |
 | Ping to the internet | loss (two in twenty is a problem); jitter over 10 ms; over 60 ms to the nearest server | advice |
 | Speed and lag under load | over 30 ms added under load | advice for the router |
 | DNS server | the fastest public resolver is at least 15 ms faster **and** under two thirds of the time; or the current one fails | `network.dns-cloudflare` / `-google` / `-quad9`, whichever was fastest |
-| Largest packet | never: information only (see below) | — |
+| Largest packet | never: information only (see below) | none |
 | TCP receive window | auto-tuning below `normal` (problem) or `experimental` | `network.tcp-autotuning-normal` |
 | TCP congestion control | anything but CUBIC: CTCP, NewReno, DCTCP, BBR2 | `network.congestion-cubic` |
 | Receive-side scaling | off | `network.rss-on` |
 | Leftover TCP tuning | any present | `network.legacy-tcp-cleanup` |
 | Network card power saving | Energy Efficient Ethernet or Green Ethernet on, on a cable | `network.energy-efficient-ethernet-off` |
 
-**Fix** applies the tweak through the same path as the Tweaks tab, and the page measures again
-afterwards. **Optimize (n)** at the top applies every fix on the page, one tweak at a time. All
-of them are machine-wide, so they need the service or an elevated window.
+**Fix** applies the tweak like the Tweaks page does, and the page measures again afterwards.
+**Optimize (n)** at the top applies every fix on the page, one tweak at a time. All of them are
+machine-wide, so they need the service, or Nostos started as administrator.
 
 What is **never** second-guessed:
 
@@ -101,5 +101,4 @@ The netsh settings keep no history of their own, so each tweak records the value
 the journal, and revert sets exactly that value again.
 
 The latency tweaks that trade something away (interrupt moderation, receive coalescing, flow
-control, Nagle) stay on the Tweaks tab. They are choices, not fixes, and this page does not
-press them on anyone.
+control, Nagle) are choices rather than fixes. The ones still offered are on the Tweaks page only.
