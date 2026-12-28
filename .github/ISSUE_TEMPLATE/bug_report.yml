@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        If a tweak changed something you did not expect, `nos journal` shows exactly what was
-        done and when, and `nos revert --all` undoes all of it. Neither needs this issue to be
-        answered first.
+        If a tweak changed something you did not expect, the **History** page shows exactly what was
+        done and when, and **Revert everything** there undoes all of it. Neither has to wait for an
+        answer to this issue.
 
   - type: textarea
     id: what
@@ -21,34 +21,40 @@ body:
     id: tweak
     attributes:
       label: Which tweak, if it was one
-      placeholder: network.interrupt-moderation-off
+      placeholder: Stop the network card batching its interrupts
 
   - type: textarea
-    id: doctor
+    id: version
     attributes:
-      label: Output of `nos doctor`
+      label: Version
       description: >
-        Reports the Windows build, whether the session is elevated, the timer resolution, the
-        catalog size and how many changes are outstanding. Paste it verbatim; it answers most
-        of the first round of questions.
-      render: text
+        Open Settings (the gear, top right) and copy what it says under "This copy": the version,
+        the kind of installation, and the version of the background service.
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R, type `winver`, and copy the version and the build.
+      placeholder: Windows 11 25H2, build 26200.1234
     validations:
       required: true
 
   - type: textarea
-    id: status
+    id: history
     attributes:
-      label: Output of `nos status <tweak-id>`
-      description: Only if a specific tweak is involved. Shows what is actually set on the machine.
-      render: text
+      label: What the History page says
+      description: Only if a change went wrong. The entries about it, as text or as a picture.
 
   - type: dropdown
     id: install
     attributes:
       label: How is it installed
       options:
-        - Single-file Nostos.exe (portable)
-        - Folder build with the background service
+        - Nostos.exe with the background service
+        - Nostos.exe without the service, or a portable copy
         - Built from source
     validations:
       required: true

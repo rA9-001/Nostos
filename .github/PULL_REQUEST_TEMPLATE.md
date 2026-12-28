@@ -15,14 +15,13 @@
 - [ ] The evidence rating is `Measured` only if something was actually measured
 - [ ] It is filed under a Performance & Gaming category only if the mechanism reaches the game
 
-CI checks the first, third and fourth of those. It cannot check the second, which is the one
-that matters most.
+CI checks only the first of those.
 
 ### Anything that touches the machine
 
-- [ ] Capture happens before the change, so `nos revert` can undo it
+- [ ] Capture happens before the change, so **Revert** can undo it
 - [ ] Revert restores the **prior value**, including "the value did not exist"
-- [ ] `dotnet test Nostos.slnx` passes
+- [ ] `cargo test --workspace` passes
 
 ### Not accepted
 

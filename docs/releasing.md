@@ -4,108 +4,104 @@ A release is a git tag. Everything else happens in
 [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 
 ```
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.9.0
+git push origin v0.9.0
 ```
 
-Nothing built locally is ever uploaded by hand. What people download is always traceable to a
-commit and a workflow run, which is most of what the attestation is worth.
+Nothing built locally is ever uploaded by hand, so what people download can always be traced to a
+commit and a workflow run. The workflow runs the tests, builds `Nostos.exe` with
+`scripts/publish.ps1`, writes and signs the checksums, attests the build and creates the release.
 
-## One-time setup: the signing key
+If a run fails before it has published anything, start it again from the Actions page with the
+existing tag. The tag itself never moves.
 
-**Do this before the first release.** Until it is done, the release workflow refuses to publish
-— deliberately, because an unsigned release is one that every installed copy will refuse to
-install, which looks like a broken updater rather than a missing secret.
+## Before tagging
 
-```powershell
-dotnet run --project tools/Nostos.ReleaseTool -- keygen --out key.pem
-gh secret set NOSTOS_SIGNING_KEY --body (Get-Content key.pem -Raw)
-```
-
-Note the shape of that second line. **Windows PowerShell has no `<` input redirection** — it is a
-reserved operator and the usual `gh secret set NAME < key.pem` fails with a parser error. In bash
-or cmd the redirect is fine.
-
-**Back the key up before you go any further.** A GitHub secret is write-only: once it is set you
-cannot read it back out, so `key.pem` is the only copy that will ever exist. Put it in a password
-manager, then delete the file if you want it off disk.
-
-Then paste the printed public key into
-[`src/Nostos.Core/Updates/ReleaseIntegrity.cs`](../src/Nostos.Core/Updates/ReleaseIntegrity.cs)
-and commit it:
-
-```csharp
-public const string SigningPublicKeyBase64 = "MFkwEwYHKoZIzj0CAQ...";
-```
-
-That constant is what every build trusts. **Changing it later orphans everyone running an older
-copy** — their application will refuse releases signed with the new key and they will have to
-download once by hand. Back the private key up somewhere that survives a lost laptop.
-
-### Signing offline, later
-
-The key in a repository secret means whoever controls the GitHub account can sign a release. The
-same tool signs without CI:
-
-```powershell
-gh release download v0.3.0 --pattern SHA256SUMS.txt
-dotnet run --project tools/Nostos.ReleaseTool -- sign --checksums SHA256SUMS.txt --key-file key.pem
-gh release upload v0.3.0 SHA256SUMS.txt.sig
-```
-
-Do that on a machine that is not the build machine, delete the secret, and taking over the
-repository stops being enough to ship signed code. Worth doing once the project has users who are
-not friends.
+- [ ] `cargo test --workspace` passes. CI runs it again on the tag; running it here saves
+      re-tagging.
+- [ ] `CHANGELOG.md` has a section for the version. The release page carries no list of changes.
+- [ ] If `SIGNING_PUBLIC_KEY_BASE64` changed, the changelog says so loudly: everyone on an older
+      build has to download by hand once.
 
 ## What a release contains
 
 | Asset | What it is |
 | --- | --- |
-| `Nostos.exe` | The whole application in one ahead-of-time compiled file, carrying the background service and the watcher. No installer, no runtime. |
-| `SHA256SUMS.txt` | Hashes, in `sha256sum` format. |
+| `Nostos.exe` | The whole application in one native file, carrying the background service and the watcher. No installer, no runtime. |
+| `SHA256SUMS.txt` | Its hash, in `sha256sum` format. |
 | `SHA256SUMS.txt.sig` | ECDSA P-256 signature over that file's exact bytes. |
 
-There is no MSI, and that is a decision rather than an omission. The application installs its own
-service on first launch behind a single UAC prompt, so an installer would be a second thing that
-claims to manage the same state; and an MSI would make updating worse, since an MSI can only be
-upgraded by another elevated MSI install. A folder you can delete and a file you can double-click
-are better for both.
+The text of the release page is a short table saying which file is for what. GitHub's generated
+release notes stay off: no "What's Changed", no contributors, no changelog link.
+
+There is no MSI on purpose. The application installs its own service on first launch behind one
+administrator prompt, so an installer would be a second thing managing the same state, and an MSI
+can only be upgraded by another elevated MSI install.
 
 ## Version numbers
 
-The tag is the version. `v0.3.0` produces binaries stamped `0.3.0`, and the workflow refuses any
-tag that is not `vMAJOR.MINOR.PATCH` — the updater refuses to parse anything else, so a release
-tagged `v0.3.0-beta` would be invisible to every installed copy.
+The tag is the version. `v0.9.0` produces programs stamped `0.9.0`, and the workflow refuses any
+tag that is not `vMAJOR.MINOR.PATCH`: the updater understands nothing else, so `v0.9.0-beta` would
+be invisible to every installed copy.
 
-`Directory.Build.props` keeps `0.1.0` for local builds. It is never the released number, and a
-local build therefore always thinks an update is available. That is correct: it is not a release.
-
-## Before tagging
-
-- [ ] `dotnet test Nostos.slnx` passes. CI runs it again on the tag; the point of running it here
-      is not re-tagging.
-- [ ] `CHANGELOG.md` has a section for the version.
-- [ ] Any new tweak has a docs page. CI enforces this, but finding out now is cheaper.
-- [ ] If `ReleaseIntegrity.SigningPublicKeyBase64` changed, say so loudly in the release notes:
-      everyone on an older build has to download by hand once.
+A build without a version is `0.0.0`. It counts every release as newer and never installs one on
+its own.
 
 ## After it publishes
 
-- [ ] Download `Nostos.exe` from the release page and run
+- [ ] Read the release page and remove anything somebody does not need to download the program.
+- [ ] Download `Nostos.exe` from it and run
       `gh attestation verify Nostos.exe --repo rA9-001/Nostos`.
-- [ ] From a machine running the previous version, check that it offers the update and that
-      installing it works. **This is the step that matters** — the updater is the one component
-      whose failures only appear in the field, and a broken one cannot fix itself.
-- [ ] Submit the binaries to
+- [ ] On a machine running the previous version, check that it offers the update and that
+      installing it works. **This is the step that matters**: a broken updater only shows in the
+      field and cannot fix itself.
+- [ ] Submit `Nostos.exe` to
       [Microsoft's false-positive form](https://www.microsoft.com/en-us/wdsi/filesubmission) and
-      VirusTotal before announcing. A Windows optimizer is exactly the shape of thing that gets
-      flagged, and the turnaround is usually a day or two.
+      VirusTotal before announcing. The turnaround is usually a day or two.
 
 ## If a release is wrong
 
-Do not move the tag. Somebody has already downloaded it, and their copy will never see the
-replacement because the version number did not change.
+Do not move the tag. Whoever has already downloaded it would never see the replacement, because
+the version number did not change. Tag the next patch version and publish that.
 
-Tag `v0.3.1` and publish that. If the bad release is actively harmful, delete it from the
-releases page as well — the updater reads `/releases/latest`, so deleting it moves everybody back
-to the previous one.
+If the bad release is harmful, delete it from the releases page as well. The updater reads
+`/releases/latest`, so nobody else is offered it.
+
+## The signing key
+
+The release workflow refuses to run without the secret `NOSTOS_SIGNING_KEY`, because every
+installed copy refuses an unsigned release. The key is made once:
+
+```powershell
+cargo run -p release -- keygen --out key.pem
+gh secret set NOSTOS_SIGNING_KEY --body (Get-Content key.pem -Raw)
+```
+
+**Back up `key.pem` before going any further**, for example in a password manager, then delete the
+file. A GitHub secret can never be read back, so that is the only copy.
+
+`keygen` prints the public half as a line of code. It goes into
+[`release_integrity.rs`](../crates/core/src/updates/release_integrity.rs):
+
+```rust
+pub const SIGNING_PUBLIC_KEY_BASE64: &str = "MFkwEwYHKoZIzj0CAQ...";
+```
+
+Every build trusts that constant. **Changing it orphans everyone on an older copy**: their
+application refuses releases signed with the new key, and they have to download once by hand.
+
+### Signing offline, later
+
+With the key in a repository secret, whoever controls the GitHub account can sign a release. The
+same tool signs without CI:
+
+```powershell
+gh release download v0.9.0 --pattern SHA256SUMS.txt
+cargo run -p release -- sign --checksums SHA256SUMS.txt --key-file key.pem
+gh release upload v0.9.0 SHA256SUMS.txt.sig
+```
+
+Do that on a machine that is not the build machine and delete the secret, and taking over the
+repository is no longer enough to ship signed code. The workflow would first have to stop signing
+and stop insisting on the secret. `release -- verify --checksums … --signature … --public-key …`
+checks a signature the way the updater does.

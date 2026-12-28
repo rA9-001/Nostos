@@ -2,29 +2,32 @@
 
 Under **Home**, beside the overview.
 
-Some things cost more frames than every tweak in the catalog put together, and none of them can
-be fixed in software: a monitor left at 60 Hz, a single memory stick, memory running below the
-speed on its box, a graphics card in the wrong slot. They are common because nothing in Windows
-ever mentions them.
+Some things cost more frames than every tweak in the catalog put together, and no software can fix them:
+a monitor left at 60 Hz, a single memory stick, memory running below the speed on its box, a graphics
+card in the wrong slot. They are common because nothing in Windows ever mentions them.
 
-The System check reads them from the machine and says, for each one, what it found, why it
-matters and what to do. The welcome page, which the app opens on, starts with a health score from
-0 to 100: what the System check, Security and the Watcher found, each thing to fix taking 12
-points off and each thing worth a look 4, no page taking off more than 45 (the Watcher, whose
-past problems cannot be undone, no more than 25). It lists the three things that would raise it
-most, each opening its page. Below that, it shows the outcome next to
-security, free space and startup apps, and leads here.
+The System check reads them from the machine and says, for each one, what it found, why it matters and
+what to do.
 
-**Reading changes nothing.** No setting is written and no privilege is needed. A finding whose
-fix is a setting this program already has ("Game Mode is off") links to that row on the Tweaks
-tab, where the change is journalled and can be undone like any other. Everything else links to
-the Windows page where the switch is, or explains the BIOS setting or cable that is the fix.
+**Reading changes nothing.** No setting is written and no privilege is needed. A finding whose fix is a
+setting this program already has ("Game Mode is off") links to that row on the Tweaks page. Everything
+else links to the Windows page where the switch is, or explains the BIOS setting or cable that is the fix.
+
+## The health score
+
+The welcome page starts with a score from 0 to 100 made of what the System check, Security and the
+Watcher found. Each thing to fix takes 12 points off and each thing worth a look 4, but no page takes off
+more than 45, and the Watcher, whose past problems cannot be undone, no more than 25. From 85 it is good,
+from 60 fair, below that poor. The page lists the three things that would raise it most.
+
+Not everything counts. Memory channels, the amount of memory, the card's slot, games on a hard disk, Game
+Mode, background recording, GPU scheduling and the power plan are advice about speed and leave the score
+alone. What two pages both report, such as a full drive, counts once.
 
 ## What it checks
 
-Listed worst first: **Fix** (costing performance now, and fixable), **Consider** (a trade-off,
-or worth a look), **Fine**, **Unknown** (could not be read on this machine, which is said in so
-many words rather than passed).
+Listed worst first: **Fix** (costing performance now, and fixable), **Consider** (a trade-off, or worth
+a look), **Fine**, **Unknown** (could not be read on this machine, and the row says so).
 
 | Check | Read from | Fix | Consider |
 | --- | --- | --- | --- |
@@ -45,49 +48,42 @@ many words rather than passed).
 
 ### The judgement calls, and why
 
-**Memory speed.** The firmware's "speed" field usually reports what a module is running at, not
-what it was sold as, so on its own it cannot tell a DDR4-3200 kit at 2933 from a DDR4-2933 kit.
-The rated speed is also read from the part number, which for most kits spells it out
-(`TEAMGROUP-UD4-3200`, `F4-3600C16-8GVKC`, `CMK16GX4M2B3200C16`). A number in a part number is
-only taken as a speed when it is a common rated speed, so a capacity or batch code is never
-mistaken for one. When the kit's rating cannot be read and it is running at the standard speed
-for its type (DDR4 2666, DDR5 4800), the page suggests checking the box rather than claiming a
-fault. The fix text says that the processor or board may be the limit if the profile is already
-on: the page cannot tell that from a profile that is off.
+**Memory speed.** The firmware's "speed" field usually reports what a module is running at, so on its own
+it cannot tell a DDR4-3200 kit at 2933 from a DDR4-2933 kit. The rated speed is also read from the part
+number, which for most kits spells it out (`F4-3600C16-8GVKC`, `CMK16GX4M2B3200C16`). A number there is
+taken as a speed only when it is a common rated speed. When the rating cannot be read and the kit runs at
+the standard speed for its type (DDR4 2666, DDR5 4800), the page suggests checking the box. If the profile
+is already on, the processor or board may be the limit; the page cannot tell, and says so.
 
-**Memory channels.** Counted from populated slots. Soldered LPDDR memory is wired across several
-channels whatever the module count says, so a laptop reporting one LPDDR5 "module" is never
-called single channel.
+**Memory channels.** Counted from populated slots. Soldered LPDDR memory is wired across several channels
+whatever the module count says, so it is never called single channel.
 
-**Monitor on the processor's graphics.** Not judged on a machine with a battery: a laptop with
-two GPUs drives its screen from the integrated one by design. A graphics card is told from
-integrated graphics by PCI vendor and name: every NVIDIA adapter is a card; an AMD adapter is
-integrated when it is named the way the Ryzen ones are ("AMD Radeon(TM) Graphics", "Radeon Vega
-8 Graphics"); an Intel adapter is a card only when it is an Arc with a model number, since the
-Core Ultra processors' own graphics are also called Arc.
+**Monitor on the processor's graphics.** Not judged on a machine with a battery: a laptop with two GPUs
+drives its screen from the integrated one by design. Every NVIDIA adapter counts as a card; an AMD adapter
+is integrated when it is named the way the Ryzen ones are ("AMD Radeon(TM) Graphics", "Radeon Vega 8
+Graphics"); an Intel adapter is a card only when it is an Arc with a model number.
 
-**Refresh rate.** Compared with the modes Windows itself offers at the current resolution, the
-same list Settings shows. A rate the monitor is sold at but Windows does not offer usually means
-a cable or port that cannot carry it; the page says so in words rather than inventing a number
-it cannot read. 59 and 60 Hz count as the same rate.
+**Refresh rate.** Compared with the modes Windows itself offers at the current resolution, the same list
+Settings shows. A rate the monitor is sold at but Windows does not offer usually means a cable or port that
+cannot carry it. 59 and 60 Hz count as the same rate.
 
-**Graphics card slot.** Only lanes are judged. A card drops to a lower PCI Express generation at
-idle to save power, and the reading is taken at idle, so "3.0 of 4.0" is reported but never
-called a fault. Lanes are not dropped at idle the same way.
+**Graphics card slot.** Only lanes are judged. A card drops to a lower PCI Express generation at idle to
+save power, so "3.0 of 4.0" is reported but never called a fault.
 
-**Free space.** In gigabytes, not as a percentage: "keep 10% free" is advice from small drives,
-and 9% of a 1 TB drive is 90 GB.
+**Free space.** Judged in gigabytes. "Keep 10% free" is advice from small drives; 9% of a 1 TB drive is
+90 GB.
 
-**Graphics driver.** A working older driver is not a fault; somebody may be on one on purpose.
-So an old driver is a suggestion, and only after a year.
+**Graphics driver.** Somebody may be on an older driver on purpose, so it is a suggestion, and only after a
+year.
+
+**GPU scheduling.** If it was never set, the row is Unknown and opens Windows' graphics settings.
 
 ## Drive and battery health
 
 One row per drive, and one per battery on a laptop: what each says about itself.
 
-**Drives.** An NVMe drive's SMART / Health Information log page (NVMe log 02h), and a SATA
-drive's SMART attribute table, both asked of the drive with no access rights requested — which
-Windows allows any account, so no administrator prompt. The same figures CrystalDiskInfo shows:
+**Drives.** An NVMe drive's health log (log 02h) and a SATA drive's SMART attributes, the same figures
+CrystalDiskInfo shows. Windows lets any account ask for them, so there is no administrator prompt.
 
 | Finding | From | Status |
 |---|---|---|
@@ -100,17 +96,16 @@ Windows allows any account, so no administrator prompt. The same figures Crystal
 | Data integrity errors | NVMe media errors | Consider |
 | Running hot | 70 °C for an SSD, 55 °C for a hard disk | Consider |
 
-Otherwise it is healthy, and the row says how worn, how warm and how many hours it has run. A
-drive behind a USB adapter or RAID controller usually answers neither query, and says so.
+Otherwise it is healthy, and the row says how worn, how warm and how many hours it has run. A drive behind
+a USB adapter or RAID controller usually answers neither query, and the row says so.
 
-**Batteries.** The battery driver's own figures, asked through SetupAPI and
-`IOCTL_BATTERY_QUERY_INFORMATION` — the same numbers `powercfg /batteryreport` prints, without
-the administrator rights that command wants. What it holds now against what it held new: 80% or
-more is fine, below 80% is worth considering, below half needs fixing. A desktop has no row.
+**Batteries.** The battery driver's own figures, the ones `powercfg /batteryreport` prints. What it holds now
+against what it held new: 80% or more is fine, below 80% is worth considering, below half needs fixing. A
+desktop has no row.
 
-**Over time.** Each check, and the watcher every six hours, adds the day's reading of each drive
-and battery to `health.json` beside the watcher's log (one reading a day, kept a little over a
-year). Once there is a month of it, a second row says which way each is going:
+**Over time.** Each check, and the watcher every six hours, adds the day's reading of each drive and battery
+to `health.json` beside the watcher's log (one reading a day, kept 400 days). Once there is a month of it, a
+second row says which way each is going:
 
 | Finding | Status |
 |---|---|
@@ -122,49 +117,40 @@ year). Once there is a month of it, a second row says which way each is going:
 | A battery losing 15 points a year or more | Consider |
 | A battery losing fewer, or none | Fine |
 
-Before the month is up, and while nothing changes, there is no row: it appears when the trend
-has something to say.
+Before the month is up there is no such row.
 
 ## Backup
 
-Whether anything keeps a copy of Desktop, Documents and Pictures (`backup.files`): fine when
-OneDrive folder backup holds all three (their shell folder paths are inside an OneDrive account's
-folder), when File History is set up and its catalogue changed within 14 days, or when a backup
-program is installed (Macrium Reflect, Veeam, Acronis, Backblaze, Google Drive, Dropbox and
-others, by name: what they cover is theirs to know, and the row says so). Worth considering when
-OneDrive has only some of the three, or File History has not run for two weeks (usually its drive
-is unplugged). Needs fixing when nothing does.
+Whether anything keeps a copy of Desktop, Documents and Pictures.
 
-The advice and the button point to **File History** to a drive of the user's own: local, no
-account, nothing in the cloud. A cloud folder that already holds the files counts as a copy, but
-Nostos does not steer anyone towards one.
+- **Fine:** OneDrive folder backup holds all three, File History is set up and ran within 14 days, or a backup
+  program is installed (Macrium Reflect, Veeam, Acronis, Backblaze, Google Drive, Dropbox and others, by name;
+  the row says that what they cover is theirs to know).
+- **Consider:** OneDrive has only some of the three, or File History has not run for two weeks, usually because
+  its drive is unplugged.
+- **Fix:** nothing does.
+
+The advice and the button point to **File History** to a drive of your own: local, no account, nothing in the
+cloud. A cloud folder that already holds the files counts as a copy, but Nostos does not steer anyone towards one.
 
 ## What it does not check
 
-- **Security.** That has a page of its own: see [security.md](security.md).
-- **Privacy.** Also its own page: see [privacy.md](privacy.md).
-- **Network.** Its own page too, since it measures rather than reads: see [network.md](network.md).
-- **Resizable BAR.** There is no documented way to read whether it is on without the GPU vendor's
-  own API or Direct3D 12, and a guess would be worse than nothing.
-- **Temperatures and throttling.** They need sensors read under load, which is a monitoring tool,
-  not a check.
-- **Games not installed through Steam or Epic.** Other launchers have no library list this can
-  read. The Apps tab, sorted largest first, shows where the big installs are.
+- **Security, privacy and the network** have pages of their own: [security.md](security.md),
+  [privacy.md](privacy.md), [network.md](network.md).
+- **Resizable BAR.** There is no documented way to read whether it is on without the GPU vendor's own API or
+  Direct3D 12.
+- **Temperatures and throttling.** They need sensors read under load, which is what a monitoring tool is for.
+- **Games outside Steam and Epic**, for the hard disk check. The storage view on the Apps page shows where the big
+  folders are.
 
 ## How it reads the machine
 
-No WMI. Everything is a documented Win32 call or registry value, read in about a tenth of a
-second, safe on any thread, and visible to ahead-of-time compilation:
+No WMI. Everything is a documented Win32 call or registry value that needs no privilege:
 
-- Memory modules: `GetSystemFirmwareTable('RSMB')`, parsed per the DMTF SMBIOS specification
-  (DSP0134), type 17. Structures shorter than the current specification are read without the
-  fields they lack, and a table cut short is read as far as it goes.
-- Graphics adapters: the configuration manager (`CM_Get_DevNode_PropertyW`), with the PCI Express
-  link keys from `pciprop.h` and the driver keys from `devpkey.h`.
-- SSD or hard disk: `IOCTL_STORAGE_QUERY_PROPERTY` with `StorageDeviceSeekPenaltyProperty`, asked
-  of the volume with no access rights, which needs no privilege.
+- Memory modules: `GetSystemFirmwareTable('RSMB')`, parsed per the DMTF SMBIOS specification (DSP0134), type 17.
+- Graphics adapters: the configuration manager (`CM_Get_DevNode_PropertyW`).
+- SSD or hard disk: `IOCTL_STORAGE_QUERY_PROPERTY` with `StorageDeviceSeekPenaltyProperty`.
 
-Each section is read on its own, and a section that fails is reported as Unknown without taking
-the others with it. The rules themselves are plain arithmetic over what was read
-(`Nostos.Core/SystemCheck`), tested against machines that do not exist: one memory stick, a
-60 Hz monitor, a card in an x4 slot, a laptop, a pagefile turned off.
+Each section is read on its own, and one that fails is reported as Unknown without taking the others with it. The
+rules are in `crates/checks/src/system_check` and tested against machines that do not exist; the reading is in
+`crates/machine/src/system_check`.

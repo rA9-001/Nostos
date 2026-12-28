@@ -1,0 +1,15 @@
+[package]
+name = "nostos-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+windows.workspace = true
+windows-core = "0.62.2"
+windows-numerics = "0.3.1"

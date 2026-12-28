@@ -1,11 +1,11 @@
 # The Security page
 
-Two things, kept apart: a **check** that reads how well this PC is protected, and a **category of
-tweaks** on the Tweaks page that closes things most people never use.
+A **check** that reads how well this PC is protected, and a **category of tweaks** on the Tweaks page
+that closes things most people never use.
 
 **Nostos never turns a protection off.** Tools of this kind often disable Defender, SmartScreen,
 account control or processor mitigations to gain a few frames. None of that is in the catalog,
-and a test in CI fails if a tweak touches those settings.
+and a test fails if a tweak touches those settings.
 
 ## What it checks
 
@@ -26,11 +26,11 @@ reported as unknown, never as fine.
 | Remote Desktop | `fDenyTSConnections`, policy first | Consider when on; links to the tweak |
 
 Security Center's verdict is used for the antivirus and firewall, so a third-party product counts.
-When its service is not running it always answers "poor", as Microsoft documents, so that answer
-is treated as unknown rather than as an accusation.
+When its service is not running it always answers "poor", as Microsoft documents, so that answer is
+treated as unknown.
 
-**Memory Integrity** can cost a few percent in some games. It is listed here, as the protection it
-is, and no longer on the System check as something to reconsider. Nostos switches it neither way.
+**Memory Integrity** can cost a few percent in some games. It is listed here as the protection it is, and
+Nostos switches it neither way.
 
 ## The tweaks
 
@@ -38,7 +38,7 @@ Every one is journalled and undoable like any other, and has a page under
 [tweaks/](tweaks/) saying what it changes and what it costs. Their registry values are the ones
 Windows' own policy definitions name, except where the page says otherwise.
 
-| Tweak | In the Security profile |
+| Tweak | In the Security preset |
 | --- | --- |
 | [Keep SmartScreen on](tweaks/security.smartscreen-on.md) | yes |
 | [Block potentially unwanted programs](tweaks/security.pua-protection.md) | yes |

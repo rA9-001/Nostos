@@ -1,8 +1,8 @@
 # Program logos on the Install page
 
 The Install page shows each program on its list with the program's own logo. The logos are built
-into Nostos (`src/Nostos.App/Assets/AppIcons`, one 64-pixel PNG per winget id) rather than fetched,
-so the page draws them at once and offline, and nothing is asked of any image host while it runs.
+into Nostos from `crates/app/assets`, one 64-pixel PNG per winget id, so the page draws them at once
+and offline, and no image host is asked for anything while it runs.
 
 They were collected once, in this order of preference:
 
@@ -14,9 +14,9 @@ They were collected once, in this order of preference:
 Each was trimmed of empty margins, centred on a square and scaled to 64 pixels. The logos are the
 trademarks of their owners and are shown only to identify the program being installed.
 
-A program found by searching, rather than on the list, has no logo and shows its initial.
+A program found by searching has no logo and shows its initial.
 
-To add a program to the list, add its logo here under its winget id; a test fails until it has one.
+A program that joins the list needs its logo there under its winget id, and a row in this table.
 
 | Program | winget id | Source | From |
 | --- | --- | --- | --- |

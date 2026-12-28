@@ -8,99 +8,82 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   build:
-    # Windows-hosted: the catalog and interop projects target net10.0-windows.
     runs-on: windows-latest
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
 
-      - name: Restore
-        run: dotnet restore Nostos.slnx
+      - name: Format
+        run: cargo fmt --all --check
 
-      - name: Build
-        # Warnings are errors via Directory.Build.props; nothing lands with a warning.
-        run: dotnet build Nostos.slnx --no-restore --configuration Release
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Test
-        # Includes the catalog integrity rules: every tweak needs a docs page that states its
-        # evidence rating, machine scope implies elevation, reboot implies >= Moderate risk.
-        run: dotnet test Nostos.slnx --no-build --configuration Release --verbosity normal
+        # Includes the rules for the catalog: every tweak has a docs page that states its evidence
+        # rating, none turns off a protection, and a restart means at least a moderate risk.
+        run: cargo test --workspace --locked --no-fail-fast
 
-      - name: Verify the release signing chain round-trips
-        # The update mechanism refuses anything it cannot verify, so a break here would not
-        # produce a bad update -- it would produce releases that silently reach nobody, which is
-        # harder to notice and harder to diagnose. Cheap to check on every push instead.
+      - name: The signing chain works
+        # Installed copies refuse what they cannot verify, so a break here would show up as
+        # releases that quietly reach nobody.
         shell: pwsh
         run: |
-          $tool = 'tools/Nostos.ReleaseTool'
-          "hash  file" | Set-Content sums.txt -NoNewline
-          $out = dotnet run --project $tool --configuration Release --no-build -- keygen --out ci-key.pem
-          # [regex]::Match over the joined output, not Select-String: a MatchInfo's .Matches is a
-          # collection, so .Groups[1] member-enumerates rather than indexing the capture groups.
+          Set-Content sums.txt 'hash  file' -NoNewline
+          $out = cargo run -q -p release -- keygen --out ci-key.pem
           $public = [regex]::Match(($out -join "`n"), '"([A-Za-z0-9+/=]{80,})"').Groups[1].Value
           if (-not $public) { throw 'could not read the public key out of the keygen output' }
-          dotnet run --project $tool --configuration Release --no-build -- sign --checksums sums.txt --key-file ci-key.pem
-          dotnet run --project $tool --configuration Release --no-build -- verify --checksums sums.txt --signature sums.txt.sig --public-key $public
-          if ($LASTEXITCODE -ne 0) { throw 'the signing chain does not round-trip' }
-          Remove-Item ci-key.pem, sums.txt, sums.txt.sig
+          cargo run -q -p release -- sign --checksums sums.txt --key-file ci-key.pem
+          cargo run -q -p release -- verify --checksums sums.txt --signature sums.txt.sig --public-key $public
+          if ($LASTEXITCODE -ne 0) { throw 'a signature made here is not accepted here' }
 
   single-file:
-    # The one-file build is ahead-of-time compiled, and ahead-of-time compilation is the only
-    # thing that catches reflection-based serialization. Without this job, a contributor can
-    # add a JsonSerializer.Serialize<T> that works perfectly in every other build and breaks
-    # only for the people downloading the portable exe. IL2026/IL3050 are errors here because
-    # Directory.Build.props turns warnings into errors.
     runs-on: windows-latest
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
 
-      - name: Publish the single-file build
-        # The MSVC linker is preinstalled on windows-latest runners.
-        run: >
-          dotnet publish src/Nostos.App/Nostos.App.csproj
-          --configuration Release -r win-x64
-          -p:PublishAot=true -p:EmbedNativeAssets=true
-          -o artifacts/portable
+      - name: Build the download
+        shell: pwsh
+        run: ./scripts/publish.ps1 -Output out -Version 1.2.3
 
-      - name: Check it really is a single file
+      - name: It carries what it should
         shell: pwsh
         run: |
-          $files = Get-ChildItem artifacts/portable -Recurse -File | Where-Object Extension -ne '.pdb'
-          $files | Select-Object Name, Length
-          if ($files.Count -ne 1) {
-            throw "Expected exactly one file, found $($files.Count): $($files.Name -join ', ')"
+          New-Item -ItemType Directory carried | Out-Null
+          $setup = Start-Process out/Nostos.exe '--extract-service', (Resolve-Path carried) -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "the service could not be written out (exit $($setup.ExitCode))" }
+          foreach ($exe in 'out/Nostos.exe', 'carried/Nostos.Service.exe') {
+            $version = (Get-Item $exe).VersionInfo.FileVersion
+            "$exe  $version  $((Get-Item $exe).Length) bytes"
+            if ($version -ne '1.2.3.0') { throw "$exe says it is $version" }
           }
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Nostos-portable
-          path: artifacts/portable/Nostos.exe
+          name: Nostos
+          path: out/Nostos.exe
 
-  core-portability:
-    # Core must stay free of Windows dependencies. Building it alone on Linux is the cheapest
-    # possible enforcement of that, and it fails loudly the moment someone adds a P/Invoke.
+  portable-crates:
+    # The rules, the journal and the checks know nothing of Windows. Building them on Linux
+    # keeps it that way.
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Build Core on Linux
-        run: dotnet build src/Nostos.Core/Nostos.Core.csproj --configuration Release
-
-      - name: Test Core on Linux
-        run: dotnet test tests/Nostos.Core.Tests/Nostos.Core.Tests.csproj --configuration Release
+      - name: Test
+        run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          cargo test -p nostos-core -p nostos-checks --locked

@@ -4,6 +4,7 @@
 > *nostalgia*.
 
 A Windows utility that does the whole job: makes a PC faster, safer, quieter and easier to look after.
+One native program of about 9 MB, written in Rust, whose window is there in under a tenth of a second.
 
 It tells you what each change is worth, writes down what was there before it touches anything,
 and can undo its changes wherever Windows allows it.
@@ -73,13 +74,21 @@ gh attestation verify Nostos.exe --repo rA9-001/Nostos
 ## Status
 
 Early, but usable end to end. The engine, journal, safety machinery, a catalog of about 50
-tweaks, the LocalSystem service and the desktop app are all done and tested. 1,506 tests, no
-manual steps in CI.
+tweaks, the LocalSystem service and the desktop app are all done, with more than 750 tests and
+no manual steps in CI.
 
 ## Building
 
-Requires the .NET SDK. Full instructions and the tweak-authoring guide are
-in [docs/internals.md](docs/internals.md).
+Requires [Rust](https://rustup.rs) and Visual Studio's C++ build tools.
+
+```powershell
+cargo test --workspace     # everything, a few seconds once it is built
+.\scripts\dev.ps1          # run what you changed, beside an installed copy
+.\scripts\publish.ps1      # dist\Nostos.exe, the way a release is built
+```
+
+More in [docs/internals.md](docs/internals.md); how to add a tweak is in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Docs
 

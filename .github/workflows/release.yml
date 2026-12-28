@@ -1,149 +1,84 @@
 name: release
 
-# Cutting a release is `git tag v0.3.0 && git push origin v0.3.0`. Everything below is what
-# happens next, and it is the only thing that ever publishes a release: no local build is ever
-# uploaded by hand, so what people download is always traceable to a commit and a workflow run.
+# `git tag v0.9.0 && git push origin v0.9.0` is a release, and this is the only thing that
+# publishes one: what people download can always be traced to a commit and a run of this.
 on:
   push:
     tags: ['v*']
 
-  # Lets a failed publish be re-run without moving the tag, which is the one thing you must
-  # never do once anybody has downloaded it.
+  # Repeats a failed run without moving the tag, which must never happen once somebody has
+  # downloaded it.
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag to build, e.g. v0.3.0'
+        description: 'Existing tag to build, e.g. v0.9.0'
         required: true
 
 permissions:
-  contents: write        # create the release and upload assets
-  id-token: write        # provenance attestation
+  contents: write        # create the release and upload its files
+  id-token: write        # build attestation
   attestations: write
 
 jobs:
   release:
     runs-on: windows-latest
 
-    # Job level, not step level. A step's `if:` is evaluated before the step's own `env:` block
-    # exists, so `env.NOSTOS_SIGNING_KEY` inside a step that defines it is always empty and the
-    # signing step would silently never run.
+    # For the whole job: a step's `if:` does not see the step's own `env:`.
     env:
       NOSTOS_SIGNING_KEY: ${{ secrets.NOSTOS_SIGNING_KEY }}
+      TAG: ${{ inputs.tag || github.ref_name }}
 
     steps:
+      - name: Check the tag and the key
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "'$env:TAG' is not vMAJOR.MINOR.PATCH. Installed copies would never see this release."
+          }
+          if (-not $env:NOSTOS_SIGNING_KEY) {
+            throw 'NOSTOS_SIGNING_KEY is not set. Installed copies refuse unsigned releases; see docs/releasing.md.'
+          }
+
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
-          # Release notes are generated from the log since the previous tag.
-          fetch-depth: 0
+          ref: ${{ env.TAG }}
 
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
 
-      - name: Work out the version
-        id: version
-        shell: pwsh
-        run: |
-          $tag = '${{ inputs.tag }}'
-          if (-not $tag) { $tag = '${{ github.ref_name }}' }
-          if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
-            throw "Tag '$tag' is not vMAJOR.MINOR.PATCH. The updater refuses anything else, so a release named this way would be invisible to it."
-          }
-          "tag=$tag"                 >> $env:GITHUB_OUTPUT
-          "version=$($tag.TrimStart('v'))" >> $env:GITHUB_OUTPUT
-
-      # The same gate as every pull request. A tag is not a reason to skip it -- it is the one
-      # build that reaches people who did not choose to be testing it.
       - name: Test
-        run: dotnet test Nostos.slnx --configuration Release
+        run: cargo test --workspace --locked
 
-      # One file, carrying the background service and the watcher. The folder archive went in
-      # 0.6: unpacking a zip is a step people get wrong, and the service now updates itself from
-      # this same file.
-      - name: Publish the single file
+      - name: Build
         shell: pwsh
-        run: ./scripts/publish.ps1 -SingleFile -Output artifacts/portable -Version ${{ steps.version.outputs.version }}
+        run: ./scripts/publish.ps1 -Output out -Version $env:TAG.TrimStart('v')
 
-      - name: Collect the assets
+      - name: Checksums and signature
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item artifacts/portable/Nostos.exe out/
-          Get-ChildItem out | Select-Object Name, Length
+          # The format of sha256sum. The signature covers these exact bytes, so no line ending.
+          $hash = (Get-FileHash out/Nostos.exe -Algorithm SHA256).Hash.ToLower()
+          [System.IO.File]::WriteAllText("$PWD/out/SHA256SUMS.txt", "$hash  Nostos.exe")
+          cargo run -q --release -p release -- sign --checksums out/SHA256SUMS.txt --key-env NOSTOS_SIGNING_KEY
+          if ($LASTEXITCODE -ne 0) { throw 'signing failed' }
 
-      - name: Write SHA256SUMS.txt
-        shell: pwsh
-        run: |
-          # sha256sum's format, because that is what people already know how to check and what
-          # ReleaseIntegrity.ExpectedHash parses. Sorted so the file is stable between runs.
-          $lines = Get-ChildItem out -File | Sort-Object Name | ForEach-Object {
-            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
-          }
-          # No trailing newline and LF only: the signature covers these exact bytes.
-          [System.IO.File]::WriteAllText("$PWD/out/SHA256SUMS.txt", ($lines -join "`n"), [System.Text.UTF8Encoding]::new($false))
-          Get-Content out/SHA256SUMS.txt
-
-      - name: Sign the checksums
-        if: ${{ env.NOSTOS_SIGNING_KEY != '' }}
-        run: >
-          dotnet run --project tools/Nostos.ReleaseTool --
-          sign --checksums out/SHA256SUMS.txt --key-env NOSTOS_SIGNING_KEY
-
-      - name: Refuse to publish an unsigned release
-        if: ${{ env.NOSTOS_SIGNING_KEY == '' }}
-        shell: pwsh
-        run: |
-          # Failing here is deliberate. Every installed copy refuses an update whose checksums
-          # are not signed, so an unsigned release is not a slightly-worse release -- it is one
-          # that silently reaches nobody, and looks like a broken updater when people report it.
-          throw @'
-          The NOSTOS_SIGNING_KEY secret is not set, so this release cannot be signed.
-
-            dotnet run --project tools/Nostos.ReleaseTool -- keygen --out key.pem
-            gh secret set NOSTOS_SIGNING_KEY --body (Get-Content key.pem -Raw)
-
-          Then paste the printed public key into src/Nostos.Core/Updates/ReleaseIntegrity.cs,
-          commit it, and re-tag. See docs/releasing.md.
-          '@
-
-      # Free, and stronger evidence than a certificate for this audience: it ties each file to
-      # the exact commit and workflow run that produced it, verifiable with
-      #   gh attestation verify Nostos.exe --repo rA9-001/Nostos
       - name: Attest the build
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: 'out/Nostos.exe'
+          subject-path: out/Nostos.exe
 
-      - name: Publish the release
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $tag = '${{ steps.version.outputs.tag }}'
-          # Empty on the first release, which is not an error. `git describe` exits non-zero
-          # there, and a native non-zero does not stop a pwsh step, but saying so beats relying
-          # on it.
-          $previous = $(git describe --tags --abbrev=0 "$tag^" 2>$null)
-          if ($LASTEXITCODE -ne 0) { $previous = $null }
+          # Only what somebody needs to download it. What changed is in CHANGELOG.md.
+          @'
+          | File | For |
+          | --- | --- |
+          | `Nostos.exe` | Windows 10 and 11, 64-bit. Download it and run it. |
+          | `SHA256SUMS.txt`, `SHA256SUMS.txt.sig` | Checking the download. |
 
-          $notes = @()
-          $notes += "Download ``Nostos.exe`` and run it. That is the whole setup: on first start it asks once for administrator rights to install its background service."
-          $notes += ""
-          $notes += "Already running Nostos? It updates itself, background service included."
-          $notes += ""
-          $notes += "Verify what you downloaded:"
-          $notes += ""
-          $notes += '```'
-          $notes += "gh attestation verify Nostos.exe --repo ${{ github.repository }}"
-          $notes += '```'
-          $notes += ""
-          if ($previous) {
-            $notes += "## Changes since $previous"
-            $notes += ""
-            $notes += (git log --no-merges --pretty=format:'- %s' "$previous..$tag")
-          }
-          $notes -join "`n" | Set-Content release-notes.md -Encoding utf8
-
-          $assets = Get-ChildItem out -File | ForEach-Object { $_.FullName }
-          gh release create $tag --title "Nostos $tag" --notes-file release-notes.md @assets
+          Installed copies update themselves.
+          '@ | Set-Content notes.md
+          gh release create $env:TAG --title "Nostos $env:TAG" --notes-file notes.md --verify-tag (Get-ChildItem out -File).FullName

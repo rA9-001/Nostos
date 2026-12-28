@@ -3,6 +3,46 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## Unreleased
+
+**Nostos is now written in Rust**, all of it: the window, the service, the watcher and the release
+tool. It does everything 0.8.1 did, in both languages, and reads the same journal, settings,
+presets and watcher log, so whatever an older version changed can still be undone.
+
+### Changed
+- **One file of about 9 MB instead of 55**, and nothing is unpacked beside it any more: the
+  graphics libraries of the old window are gone, and what older versions unpacked is deleted.
+- **The window is there in 0.06 seconds instead of 0.43**, and Task Manager shows 22 MB of memory
+  instead of 93. It draws with Windows' own Direct2D and only when something changes; left open, it
+  takes a sixth of the processor time. All measured on the same PC, in the same state.
+- **Pages fill faster**: programs, checks, drivers and Windows' own lists are read directly from
+  Windows instead of by starting other tools, and several at a time.
+- Rows stay visible while a page is checked again, and long lists only build the rows on screen.
+- The watcher holds about 2 MB of memory instead of 6.
+
+### Fixed
+- **The Storage view adds up**: a file with several names is counted once, and by the room it takes
+  rather than its length. The parts could come to more than the drive holds.
+- **Removing a portable copy leaves an installed one alone.** It used to take the service, the
+  watcher and the per-user folder of the installed copy with it.
+- **Removing Nostos stops when a change could not be undone**, and says which. It used to delete the
+  record of it, after which nothing could put it back.
+- Removing Nostos also deletes its folder in Program Files.
+- **An update of the service that fails puts the old version back.**
+- A single-file copy updates itself even when the service cannot be reached, and comes back with the
+  options it was started with.
+- History lists programs you uninstalled by name, and says "updated" only once the new version is
+  really there.
+- The DNS tweaks recognise an address that is already set.
+- App updates: nothing else can start while a program's data is set aside, and after "old version
+  removed, new one not installed" the row offers to install it.
+- Storage goes on with the next drive when one cannot be read.
+- Windows Update: results with only drivers have their Install button back, and "Up to date" is said
+  only when it is true.
+- The Install and Uninstall pages give the reason in words where a bare code stood.
+- A row that was cleaned can be cleaned again, and no longer shows an empty size.
+- The Tweaks list keeps its height in a small window; low windows scroll instead of squeezing.
+
 ## 0.8.1 - 2026-12-17
 
 ### Changed
@@ -1278,7 +1318,7 @@ First public release.
 - **84 tweaks**, in two groups and six categories.
 - **`nos bench`** — network latency measurement reporting median, p95, p99 and jitter rather
   than an average, with `nos bench compare` bootstrapping a confidence interval before it will
-  call a difference real. See [docs/benchmark.md](docs/benchmark.md).
+  call a difference real.
 - **`nos update`** — checks GitHub for a newer release and installs it, verifying an ECDSA
   signature over the release checksums before anything is written.
 - Four network adapter latency tweaks: interrupt moderation, receive coalescing,

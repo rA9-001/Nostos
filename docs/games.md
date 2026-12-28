@@ -1,4 +1,4 @@
-# The Games tab
+# The Games page
 
 The games on this PC, and the settings Windows keeps for each one:
 
@@ -12,12 +12,12 @@ The games on this PC, and the settings Windows keeps for each one:
   by default and best left on for most games; turning it off is for an older game that
   stutters, alt-tabs badly or ignores its refresh rate in fullscreen.
 
-And the game's **NVIDIA profile**: which driver profile the driver applies to it, with a button
-that opens that profile on the NVIDIA tab. The profile is edited there, not here.
+And the game's **NVIDIA profile**: which driver profile the driver applies to it, with a button that
+opens that profile on the NVIDIA page, where it can be edited.
 
-**Every change is journalled.** The prior value is written down before anything is touched,
-the row says "Changed by Nostos" with an Undo button, and History and Revert everything include
-it. Undo puts back exactly what was there before, including "nothing set".
+**Every change is journalled.** The prior value is written down before anything is touched, the row says
+"Changed by Nostos" with an Undo button, and History and Revert everything include it. Undo puts back
+exactly what was there before, including "nothing set".
 
 ## Which games it finds
 
@@ -34,9 +34,8 @@ program, and remembered. A game two sources list is one row.
 
 ## Which program is the game
 
-Windows keeps these settings per program, keyed by the program's full path, and a launcher
-does not say which program draws the frames. So the tab looks at every program in the game's
-folder and picks:
+Windows keeps these settings per program, by the program's full path, and a launcher does not say which
+program draws the frames. So Nostos looks at the programs in the game's folder and picks:
 
 1. An Unreal Engine **Shipping** build (`Binaries\Win64\Name-Win64-Shipping.exe`). The program at
    the top of an Unreal game's folder is a small bootstrap that starts this one, and a setting on
@@ -51,7 +50,7 @@ guess is one click to correct. The correction is remembered.
 
 ## How the settings are stored
 
-Both are shared strings, so the tab only ever changes its own part:
+Both are strings shared with other programs, so Nostos only ever changes its own part:
 
 ```
 HKCU\Software\Microsoft\DirectX\UserGpuPreferences
@@ -66,9 +65,8 @@ performance; `SwapEffectUpgradeEnable` is 1 for on and 0 for off. Other compatib
 the second value belong to whatever set them and are left alone. A value left empty is removed,
 which is how Windows stores "nothing set".
 
-These are the signed-in user's own settings, so the window makes the change itself. The
-background service, running as SYSTEM, would write into its own registry hive instead, so it
-refuses these and leaves them out when it reverts everything; the window reverts them.
+These are the signed-in user's own settings, so the window makes and reverts these changes itself. The
+background service would write into SYSTEM's registry instead, so it refuses them.
 
 ## What it does not do
 
