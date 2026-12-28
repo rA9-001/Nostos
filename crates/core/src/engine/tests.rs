@@ -409,11 +409,11 @@ fn reconcile_puts_back_only_what_drifted_on_its_own() {
         tweak.set("reset");
     }
 
-    let results = engine.reconcile(&bench.context, &bench.cancel).unwrap();
+    let results = engine.reconcile(&bench.context, None, &bench.cancel).unwrap();
     assert_eq!(outcomes(&results), [("drifted", Outcome::Applied)]);
     assert_eq!([&drifted, &session, &chosen].map(|t| t.value()), ["tweaked", "reset", "reset"]);
     assert_eq!(bench.journal().read_last(1).unwrap()[0].origin, "reconcile");
-    assert!(engine.reconcile(&bench.context, &bench.cancel).unwrap().is_empty());
+    assert!(engine.reconcile(&bench.context, None, &bench.cancel).unwrap().is_empty());
 }
 
 #[test]
@@ -429,11 +429,11 @@ fn reconcile_keeps_the_choice_that_was_made() {
     apply("low");
     apply("max");
     // Not the default, and not drift either.
-    assert!(engine.reconcile(&bench.context, &bench.cancel).unwrap().is_empty());
+    assert!(engine.reconcile(&bench.context, None, &bench.cancel).unwrap().is_empty());
     assert_eq!(tweak.value(), "max");
 
     tweak.set("reset");
-    assert_eq!(engine.reconcile(&bench.context, &bench.cancel).unwrap().len(), 1);
+    assert_eq!(engine.reconcile(&bench.context, None, &bench.cancel).unwrap().len(), 1);
     assert_eq!(tweak.value(), "max");
 }
 
@@ -498,7 +498,7 @@ fn a_retired_tweak_can_be_undone_but_not_applied() {
     // Listed while applied, marked, and never put back after drift.
     assert!(listed().iter().any(|s| s.metadata.id == "old.tweak" && s.metadata.retired && s.is_managed_by_us));
     old.set("reset");
-    assert!(engine.reconcile(&bench.context, &bench.cancel).unwrap().is_empty());
+    assert!(engine.reconcile(&bench.context, None, &bench.cancel).unwrap().is_empty());
     let applied = bench.apply(&engine, "old.tweak");
     assert_eq!((applied.outcome, old.value().as_str()), (Outcome::Skipped, "reset"));
 

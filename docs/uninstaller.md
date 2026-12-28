@@ -138,7 +138,8 @@ for administrator rights. Everything else opens its own window and asks its ques
 be**: "unattended" or "asks questions".
 
 Nostos never elevates itself. An uninstaller that needs administrator rights raises its own prompt, as it would from
-Windows Settings. One that is still running after ten minutes is left alone, and the row says so.
+Windows Settings. Many hand over to a copy of themselves and end at once; Nostos waits for the copy as well. One
+that is still running after ten minutes is left alone, and the row says so.
 
 **Then the leftovers are swept up**: folders and registry keys that still bear the program's name.
 

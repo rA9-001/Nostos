@@ -16,9 +16,9 @@ use std::time::{Duration, Instant};
 
 use nostos_core::text::strip_prefix_ignore_case;
 use nostos_core::{Cancel, Result, Timestamp};
-use nostos_sys::{process, tool};
+use nostos_sys::{Handle, process, tool};
 use windows::Win32::Foundation::WAIT_OBJECT_0;
-use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+use windows::Win32::System::Threading::{GetExitCodeProcess, GetProcessId, WaitForSingleObject};
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use super::app_details::{self, RemovableItem, RemovableKind};
@@ -27,6 +27,7 @@ use super::installed_apps::{self, AppSource, InstalledApp};
 use super::leftovers::{self, Leftover, LeftoverKind};
 use super::recycle_bin::{self, RecycleResult};
 use crate::files;
+use crate::processes::Started;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RemovalStage {
@@ -94,6 +95,9 @@ pub fn backup_directory() -> PathBuf {
 /// How long to wait for an uninstaller. Some genuinely take minutes, and one that silently opened
 /// a dialog on another desktop would otherwise hold the window forever.
 const UNINSTALL_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+
+/// How long what an uninstaller started may take to finish once the program is off the list.
+const AFTERWARDS: Duration = Duration::from_secs(10);
 
 /// Uninstalls, then sweeps. `sweep` false stops after the uninstaller and reports what was found
 /// without touching it.
@@ -292,6 +296,7 @@ fn run_uninstaller(app: &InstalledApp, cancel: &Cancel) -> Result<Run> {
         return Ok(failed("this program registered no uninstaller".into()));
     };
     let temp = std::env::temp_dir();
+    let mut handed_on = Started::watch();
     let started = process::shell_execute(None, &command.file, &command.arguments, Some(&temp), true, SW_SHOWNORMAL);
     let running = match started {
         Ok(Some(running)) => running,
@@ -299,13 +304,9 @@ fn run_uninstaller(app: &InstalledApp, cancel: &Cancel) -> Result<Run> {
         Err(e) => return Ok(failed(format!("could not start the uninstaller: {e}"))),
     };
 
-    let until = Instant::now() + UNINSTALL_TIMEOUT;
-    while unsafe { WaitForSingleObject(running.get(), 200) } != WAIT_OBJECT_0 {
-        cancel.check()?;
-        if Instant::now() >= until {
-            let problem = Some("the uninstaller is still running; it was left alone".into());
-            return Ok(Run { ran: true, needed_the_user: true, problem });
-        }
+    if !finished(&running, &mut handed_on, (UNINSTALL_TIMEOUT, AFTERWARDS), &|| still_installed(app), cancel)? {
+        let problem = Some("the uninstaller is still running; it was left alone".into());
+        return Ok(Run { ran: true, needed_the_user: true, problem });
     }
     let mut code = 0;
     let _ = unsafe { GetExitCodeProcess(running.get(), &mut code) };
@@ -319,6 +320,43 @@ fn run_uninstaller(app: &InstalledApp, cancel: &Cancel) -> Result<Run> {
             problem: Some(format!("the uninstaller exited with code {}", code as i32)),
         },
     })
+}
+
+/// Waits for an uninstaller, and for what it started. A program cannot delete itself, so many
+/// uninstallers copy themselves to the temp folder, start the copy and end at once: 7-Zip's,
+/// Firefox's and every one made with NSIS. False when it still runs after the first of the limits;
+/// the second is for what goes on running once the program is off the list.
+fn finished(
+    running: &Handle,
+    handed_on: &mut Started,
+    (limit, afterwards): (Duration, Duration),
+    installed: &dyn Fn() -> bool,
+    cancel: &Cancel,
+) -> Result<bool> {
+    let id = unsafe { GetProcessId(running.get()) };
+    let mut until = Instant::now() + limit;
+    let mut look = Instant::now();
+    let mut gone = false;
+    loop {
+        cancel.check()?;
+        let ended = unsafe { WaitForSingleObject(running.get(), 100) } == WAIT_OBJECT_0;
+        let busy = handed_on.by(id);
+        if ended && !busy {
+            return Ok(true);
+        }
+        let now = Instant::now();
+        if now >= until {
+            return Ok(gone);
+        }
+        // Some open a page in the browser when they are done, and that may stay open for hours.
+        if ended && !gone && now >= look {
+            gone = !installed();
+            look = now + Duration::from_secs(1);
+            if gone {
+                until = until.min(now + afterwards);
+            }
+        }
+    }
 }
 
 /// What removes a program, and whether it will run unattended.
@@ -418,6 +456,7 @@ mod tests {
     use std::cell::RefCell;
 
     use nostos_sys::registry::{self, HKCU, Key, Value};
+    use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
     use super::super::leftovers::tests::app;
     use super::*;
@@ -437,6 +476,43 @@ mod tests {
         ] {
             assert_eq!(split_command(command), (file, arguments));
         }
+    }
+
+    /// Runs a command the way an uninstaller is run, and says how the waiting ended and how long
+    /// it took. The program leaves the list after `listed`.
+    fn waited(command: &str, limit: u64, listed: Duration) -> (bool, Duration) {
+        let mut handed_on = Started::watch();
+        let begun = Instant::now();
+        let running = process::shell_execute(None, "cmd.exe", command, None, true, SW_HIDE).unwrap().unwrap();
+        let limits = (Duration::from_secs(limit), Duration::from_secs(1));
+        let ended = finished(&running, &mut handed_on, limits, &|| begun.elapsed() < listed, &Cancel::new());
+        (ended.unwrap(), begun.elapsed())
+    }
+
+    /// `ping` sends one a second, so three of them take two seconds.
+    #[test]
+    fn an_uninstaller_that_hands_on_to_a_copy_of_itself_is_waited_for() {
+        const FOREVER: Duration = Duration::from_secs(3600);
+        std::thread::scope(|scope| {
+            // The first ends at once. The second starts a third, and ends too.
+            let copy = r#"/c start /b cmd /c "ping -n 2 127.0.0.1 >nul & start /b ping -n 2 127.0.0.1 >nul""#;
+            let copy = scope.spawn(move || waited(copy, 60, FOREVER));
+            let alone = scope.spawn(|| waited("/c exit", 60, FOREVER));
+            let stuck = scope.spawn(|| waited("/c start /b ping -n 6 127.0.0.1 >nul", 1, FOREVER));
+
+            let (ended, took) = copy.join().unwrap();
+            assert!(ended && took >= Duration::from_millis(1700), "{took:?}");
+            let (ended, took) = alone.join().unwrap();
+            assert!(ended && took < Duration::from_secs(20), "{took:?}");
+            assert!(!stuck.join().unwrap().0);
+        });
+    }
+
+    /// The browser it opened a page in is not the uninstaller.
+    #[test]
+    fn once_the_program_is_gone_what_is_left_running_is_not_waited_for_long() {
+        let (ended, took) = waited("/c start /b ping -n 21 127.0.0.1 >nul", 600, Duration::ZERO);
+        assert!(ended && took >= Duration::from_secs(1) && took < Duration::from_secs(15), "{took:?}");
     }
 
     #[test]

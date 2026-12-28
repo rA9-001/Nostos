@@ -33,6 +33,45 @@ pub fn list() -> Vec<Listed> {
     found
 }
 
+/// What a program starts, and what that starts, for one that hands its work on and ends. By id
+/// alone, so that it also sees what runs with more rights than this.
+pub struct Started {
+    before: Vec<u32>,
+    running: Vec<u32>,
+}
+
+impl Started {
+    /// To be asked for before the program is started. Windows never clears the id of a parent that
+    /// is gone, so anything older can look like a child of whoever has that id now.
+    pub fn watch() -> Self {
+        Self { before: list().iter().map(|p| p.id).collect(), running: Vec::new() }
+    }
+
+    /// Whether anything `root` started still runs. `root` itself has to be held by a handle. Only
+    /// what ran while this was asked can be followed further, so it has to be asked often.
+    pub fn by(&mut self, root: u32) -> bool {
+        let all = list();
+        let mut family = std::mem::take(&mut self.running);
+        family.push(root);
+        // A child can be listed before its parent.
+        loop {
+            let known = family.len();
+            for process in &all {
+                let new = !family.contains(&process.id) && !self.before.contains(&process.id);
+                if new && family.contains(&process.parent) {
+                    family.push(process.id);
+                }
+            }
+            if family.len() == known {
+                break;
+            }
+        }
+        family.retain(|id| *id != root && all.iter().any(|p| p.id == *id));
+        self.running = family;
+        !self.running.is_empty()
+    }
+}
+
 pub struct Running {
     pub id: u32,
     pub path: String,

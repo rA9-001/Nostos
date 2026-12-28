@@ -120,7 +120,8 @@ impl OptimizerDaemon {
 
     fn reconcile(&self, cancel: &Cancel) -> Result<Vec<TweakOperationResult>> {
         let _changing = self.changing.lock().unwrap_or_else(PoisonError::into_inner);
-        self.engine.reconcile(&TweakContext { log: self.log.clone(), ..Default::default() }, cancel)
+        let context = TweakContext { log: self.log.clone(), ..Default::default() };
+        self.engine.reconcile(&context, Some(&|id| self.refusal(id).is_none()), cancel)
     }
 
     // -------------------------------------------------------------- requests
@@ -195,6 +196,9 @@ impl OptimizerDaemon {
         Ok(results)
     }
 
+    /// Why this service leaves a tweak alone. Asked before everything it does to one, undoing and
+    /// repairing included: as SYSTEM it would read and write SYSTEM's own settings, find the prior
+    /// value there, and the journal would say the user's was put back.
     fn refusal(&self, tweak_id: &str) -> Option<&'static str> {
         if app_made_changes::owns(tweak_id) {
             return Some(DRIVER_CHANGES_REFUSAL);
@@ -207,14 +211,14 @@ impl OptimizerDaemon {
         let context = self.context(&request);
         let _changing = self.changing.lock().unwrap_or_else(PoisonError::into_inner);
         if request.all {
-            // The app reverts the changes it made itself, as the user, right after this.
-            let ours = |id: &str| !app_made_changes::owns(id);
+            // The app reverts the rest itself, as the user.
+            let ours = |id: &str| self.refusal(id).is_none();
             let results = self.engine.revert_all(&context, &request.origin, Some(&ours), cancel)?;
             return Ok(results.into_iter().map(Into::into).collect());
         }
         let revert = |id: &String| {
-            if app_made_changes::owns(id) {
-                return Ok(ChangeResult::new(id, Outcome::Skipped, DRIVER_CHANGES_REFUSAL));
+            if let Some(why) = self.refusal(id) {
+                return Ok(ChangeResult::new(id, Outcome::Skipped, why));
             }
             cancel.check()?;
             self.engine.revert(id, &context, &request.origin).map(Into::into)

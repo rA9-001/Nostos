@@ -74,16 +74,15 @@ impl Backend for SplitBackend {
         self.for_tweak(tweak_id).revert(tweak_id)
     }
 
-    /// Both go through everything outstanding, and each fails on what only the other can reach.
-    /// A change counts as failed only when neither could undo it.
+    /// Both go through everything outstanding, and each skips or fails what only the other can
+    /// reach. This side first: a service up to 0.8.1 also undoes the user's settings, in SYSTEM's
+    /// registry, and after that the journal has nothing left to undo here.
     fn revert_all(&self) -> Result<Vec<ChangeResult>> {
-        let mut merged: Vec<ChangeResult> = Vec::new();
-        for result in self.service.revert_all()?.into_iter().chain(self.local.revert_all()?) {
+        let mut merged = self.local.revert_all()?;
+        for result in self.service.revert_all()? {
             match merged.iter_mut().find(|r| r.tweak_id.eq_ignore_ascii_case(&result.tweak_id)) {
                 None => merged.push(result),
-                Some(earlier) if earlier.outcome == Outcome::Failed && result.outcome != Outcome::Failed => {
-                    *earlier = result
-                }
+                Some(own) if own.outcome != Outcome::Reverted && result.outcome != Outcome::Skipped => *own = result,
                 Some(_) => {}
             }
         }
@@ -240,14 +239,38 @@ mod tests {
 
     #[test]
     fn undoing_everything_fails_only_where_neither_side_could() {
+        use Outcome::{Failed, Reverted, Skipped};
+        // What the window says, what the service says, and what became of it. Without
+        // administrator rights the window skips what belongs to the machine.
+        let cases = [
+            (Some(Reverted), Some(Failed), Reverted),
+            (Some(Reverted), None, Reverted),
+            (Some(Skipped), Some(Reverted), Reverted),
+            (Some(Skipped), Some(Failed), Failed),
+            (Some(Failed), Some(Reverted), Reverted),
+            (Some(Failed), Some(Skipped), Failed),
+            (Some(Failed), Some(Failed), Failed),
+            (None, Some(Reverted), Reverted),
+        ];
         let (service, local, split) = split();
-        let result = |id, outcome| ChangeResult::new(id, outcome, "");
-        service.made().results =
-            vec![result("a", Outcome::Failed), result("b", Outcome::Reverted), result("c", Outcome::Failed)];
-        local.made().results =
-            vec![result("a", Outcome::Reverted), result("b", Outcome::Failed), result("c", Outcome::Failed)];
-        let outcomes: Vec<_> = split.revert_all().unwrap().into_iter().map(|r| (r.tweak_id, r.outcome)).collect();
-        let expected = [("a", Outcome::Reverted), ("b", Outcome::Reverted), ("c", Outcome::Failed)];
-        assert_eq!(outcomes, expected.map(|(id, outcome)| (id.to_string(), outcome)));
+        for (i, (window, over_pipe, _)) in cases.iter().enumerate() {
+            let result = |outcome: &Outcome| ChangeResult::new(i.to_string(), *outcome, "");
+            local.made().results.extend(window.iter().map(result));
+            service.made().results.extend(over_pipe.iter().map(result));
+        }
+        let mut results = split.revert_all().unwrap();
+        results.sort_by_key(|r| r.tweak_id.parse::<usize>().unwrap());
+        assert_eq!(results.iter().map(|r| r.outcome).collect::<Vec<_>>(), cases.map(|(_, _, end)| end));
+    }
+
+    /// The service of 0.8.1 would undo the user's settings in the wrong registry, if they were
+    /// still there to undo.
+    #[test]
+    fn undoing_everything_begins_with_what_the_window_can_reach() {
+        let (service, local, split) = split();
+        local.made().failure = Some("the journal cannot be read".into());
+        assert!(split.revert_all().is_err());
+        assert_eq!(local.made().calls, ["revert all"]);
+        assert!(service.made().calls.is_empty());
     }
 }
