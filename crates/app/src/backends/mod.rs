@@ -64,8 +64,8 @@ pub trait Backend: Send + Sync {
     fn scan_cleanup(&self) -> Result<Vec<CleanupFinding>> {
         Ok(Vec::new())
     }
-    /// Empties one target, calling `progress` with each file as it goes.
-    fn clean(&self, target_id: &str, _progress: &dyn Fn(&str), _cancel: &Cancel) -> Result<CleanupResult> {
+    /// Empties one target, telling `progress` of a file now and then, from several threads.
+    fn clean(&self, target_id: &str, _progress: &(dyn Fn(&str) + Sync), _cancel: &Cancel) -> Result<CleanupResult> {
         let problems = vec!["the service does not empty caches; this has to be done by the app".into()];
         Ok(CleanupResult { id: target_id.into(), problems, ..Default::default() })
     }

@@ -7,9 +7,10 @@ use std::cell::Cell;
 use std::mem::offset_of;
 use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex};
+use std::sync::{Condvar, Mutex, MutexGuard};
 
 use nostos_core::{Cancel, Result, Timestamp};
+use nostos_machine::system_check::storage;
 use nostos_sys::{Handle, WinResult};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES};
 use windows::Win32::Storage::FileSystem::{
@@ -17,7 +18,6 @@ use windows::Win32::Storage::FileSystem::{
     FILE_FULL_DIR_INFO, FILE_ID_EXTD_DIR_INFO, FILE_LIST_DIRECTORY, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, FileFullDirectoryInfo, FileIdExtdDirectoryInfo, GetFileInformationByHandleEx, OPEN_EXISTING,
 };
-use windows::Win32::System::SystemServices::{IO_REPARSE_TAG_MOUNT_POINT, IO_REPARSE_TAG_SYMLINK};
 use windows::core::PCWSTR;
 
 use crate::files;
@@ -80,8 +80,10 @@ impl Entry<'_> {
     /// of its own in the longer form, and else stands where the size of the extended attributes
     /// would be.
     pub fn is_link(&self) -> bool {
+        // Windows' own mark on every kind of link: IsReparseTagNameSurrogate.
+        const STANDS_FOR_ANOTHER: u32 = 0x2000_0000;
         let tag = self.extended.map_or(self.info.EaSize, |e| e.ReparsePointTag);
-        self.is_reparse() && matches!(tag, IO_REPARSE_TAG_SYMLINK | IO_REPARSE_TAG_MOUNT_POINT)
+        self.is_reparse() && tag & STANDS_FOR_ANOTHER != 0
     }
 
     pub fn size(&self) -> i64 {
@@ -101,6 +103,10 @@ impl Entry<'_> {
 
     pub fn modified(&self) -> Timestamp {
         Timestamp::from_filetime(self.info.LastWriteTime)
+    }
+
+    pub fn created(&self) -> Timestamp {
+        Timestamp::from_filetime(self.info.CreationTime)
     }
 }
 
@@ -126,6 +132,13 @@ pub fn list_with_ids(folder: &[u16], visit: impl FnMut(&Entry) -> ControlFlow<()
 }
 
 fn list_as(folder: &[u16], ids: bool, mut visit: impl FnMut(&Entry) -> ControlFlow<()>) -> Result<()> {
+    let handle = open(folder)?;
+    while read(&handle, ids, &mut visit)?.is_continue() {}
+    Ok(())
+}
+
+/// A folder to be listed, which may be reached through a link.
+pub fn open(folder: &[u16]) -> Result<Handle> {
     let mut path = Vec::with_capacity(folder.len() + 2);
     path.extend_from_slice(folder);
     // Without the separator `C:` would be the raw volume.
@@ -144,52 +157,63 @@ fn list_as(folder: &[u16], ids: bool, mut visit: impl FnMut(&Entry) -> ControlFl
         }
         .win()?,
     );
+    Ok(handle)
+}
 
+/// The next part of an open folder's listing, up to some 500 entries. False once there is no more.
+pub fn list_some(folder: &Handle, mut visit: impl FnMut(&Entry)) -> Result<bool> {
+    let more = read(folder, false, &mut |entry| {
+        visit(entry);
+        ControlFlow::Continue(())
+    })?;
+    Ok(more.is_continue())
+}
+
+/// One answer from Windows. `Break` at the end of the folder, or when `visit` says stop.
+fn read(handle: &Handle, ids: bool, visit: &mut impl FnMut(&Entry) -> ControlFlow<()>) -> Result<ControlFlow<()>> {
     // Taken rather than borrowed: `visit` may list another folder.
     let mut buffer = SPARE.take();
     buffer.resize(BUFFER / 8, 0);
-    let result = read(&handle, &mut buffer, ids, &mut visit);
+    let result = read_into(&mut buffer, handle, ids, visit);
     SPARE.set(buffer);
     result
 }
 
-fn read(
-    handle: &Handle,
+fn read_into(
     buffer: &mut [u64],
+    handle: &Handle,
     ids: bool,
     visit: &mut impl FnMut(&Entry) -> ControlFlow<()>,
-) -> Result<()> {
+) -> Result<ControlFlow<()>> {
     const DOT: u16 = b'.' as u16;
     let class = if ids { FileIdExtdDirectoryInfo } else { FileFullDirectoryInfo };
+    let into = buffer.as_mut_ptr().cast();
+    if let Err(e) = unsafe { GetFileInformationByHandleEx(handle.get(), class, into, BUFFER as u32) } {
+        // An empty drive has not even "." in it, and says so differently.
+        let is_end = [ERROR_NO_MORE_FILES, ERROR_FILE_NOT_FOUND].iter().any(|end| e.code() == end.to_hresult());
+        return if is_end { Ok(ControlFlow::Break(())) } else { Err(e).win() };
+    }
+    let mut at = buffer.as_ptr().cast::<u8>();
     loop {
-        let into = buffer.as_mut_ptr().cast();
-        if let Err(e) = unsafe { GetFileInformationByHandleEx(handle.get(), class, into, BUFFER as u32) } {
-            // An empty drive has not even "." in it, and says so differently.
-            let is_end = [ERROR_NO_MORE_FILES, ERROR_FILE_NOT_FOUND].iter().any(|end| e.code() == end.to_hresult());
-            return if is_end { Ok(()) } else { Err(e).win() };
-        }
-        let mut at = buffer.as_ptr().cast::<u8>();
-        loop {
-            // Windows wrote these: aligned to 8, and chained inside the buffer. The longer form
-            // begins like the short one and differs from where the short one has its name.
-            let entry = unsafe {
-                let info = &*at.cast::<FILE_FULL_DIR_INFO>();
-                let extended = ids.then(|| &*at.cast::<FILE_ID_EXTD_DIR_INFO>());
-                let name = match extended {
-                    Some(_) => offset_of!(FILE_ID_EXTD_DIR_INFO, FileName),
-                    None => offset_of!(FILE_FULL_DIR_INFO, FileName),
-                };
-                let name = std::slice::from_raw_parts(at.add(name).cast(), info.FileNameLength as usize / 2);
-                Entry { info, name, extended }
+        // Windows wrote these: aligned to 8, and chained inside the buffer. The longer form
+        // begins like the short one and differs from where the short one has its name.
+        let entry = unsafe {
+            let info = &*at.cast::<FILE_FULL_DIR_INFO>();
+            let extended = ids.then(|| &*at.cast::<FILE_ID_EXTD_DIR_INFO>());
+            let name = match extended {
+                Some(_) => offset_of!(FILE_ID_EXTD_DIR_INFO, FileName),
+                None => offset_of!(FILE_FULL_DIR_INFO, FileName),
             };
-            if !matches!(entry.name, [DOT] | [DOT, DOT]) && visit(&entry).is_break() {
-                return Ok(());
-            }
-            if entry.info.NextEntryOffset == 0 {
-                break;
-            }
-            at = unsafe { at.add(entry.info.NextEntryOffset as usize) };
+            let name = std::slice::from_raw_parts(at.add(name).cast(), info.FileNameLength as usize / 2);
+            Entry { info, name, extended }
+        };
+        if !matches!(entry.name, [DOT] | [DOT, DOT]) && visit(&entry).is_break() {
+            return Ok(ControlFlow::Break(()));
         }
+        if entry.info.NextEntryOffset == 0 {
+            return Ok(ControlFlow::Continue(()));
+        }
+        at = unsafe { at.add(entry.info.NextEntryOffset as usize) };
     }
 }
 
@@ -221,6 +245,17 @@ pub fn threads() -> usize {
     std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).clamp(1, 8))
 }
 
+/// Whether a path is on an SSD, and Windows is sure of it. A hard disk would only move its head
+/// between several threads.
+pub fn is_on_ssd(path: &str) -> bool {
+    path.get(..3).and_then(storage::incurs_seek_penalty) == Some(false)
+}
+
+/// How many folders to read at once on the drive a path is on.
+pub fn threads_for(path: &str) -> usize {
+    if is_on_ssd(path) { threads() } else { 1 }
+}
+
 /// Folders the calling thread reads by itself first. Most walks end before other threads would
 /// have started.
 const ALONE: usize = 64;
@@ -234,12 +269,12 @@ struct Pool<T> {
     /// Threads with nothing to do, readable without the lock.
     hungry: AtomicUsize,
     stop: AtomicBool,
-    threads: usize,
 }
 
 struct Waiting<T> {
     items: Vec<T>,
     idle: usize,
+    threads: usize,
 }
 
 /// Runs `work` on every item and on every item it adds, over up to `threads()` threads. Items
@@ -251,12 +286,23 @@ struct Waiting<T> {
 pub fn each<T: Send>(
     threads: impl FnOnce() -> usize,
     cancel: &Cancel,
+    items: Vec<T>,
+    work: impl Fn(T, &mut Vec<T>) + Sync,
+) -> Result<()> {
+    each_after(ALONE, threads, cancel, items, work)
+}
+
+/// The same with another number of items before the other threads start.
+pub fn each_after<T: Send>(
+    alone: usize,
+    threads: impl FnOnce() -> usize,
+    cancel: &Cancel,
     mut items: Vec<T>,
     work: impl Fn(T, &mut Vec<T>) + Sync,
 ) -> Result<()> {
     cancel.check()?;
     let mut done = 0;
-    while done < ALONE || items.len() < 2 {
+    while done < alone || items.len() < 2 {
         let Some(item) = items.pop() else { return cancel.check() };
         work(item, &mut items);
         done += 1;
@@ -265,17 +311,20 @@ pub fn each<T: Send>(
         }
     }
 
-    let threads = threads().max(1);
     let pool = Pool {
-        state: Mutex::new(Waiting { items, idle: 0 }),
+        state: Mutex::new(Waiting { items, idle: 0, threads: 1 }),
         wake: Condvar::new(),
         hungry: AtomicUsize::new(0),
         stop: AtomicBool::new(false),
-        threads,
     };
     std::thread::scope(|scope| {
-        for _ in 1..threads {
-            scope.spawn(|| pool.run(cancel, &work));
+        for _ in 1..threads() {
+            pool.state().threads += 1;
+            // Windows may be out of threads. Those there are do the work as well.
+            if std::thread::Builder::new().spawn_scoped(scope, || pool.run(cancel, &work)).is_err() {
+                pool.state().threads -= 1;
+                break;
+            }
         }
         pool.run(cancel, &work);
     });
@@ -283,6 +332,10 @@ pub fn each<T: Send>(
 }
 
 impl<T> Pool<T> {
+    fn state(&self) -> MutexGuard<'_, Waiting<T>> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     fn run(&self, cancel: &Cancel, work: &(impl Fn(T, &mut Vec<T>) + Sync)) {
         let mut mine = Vec::new();
         let mut done = 0usize;
@@ -298,7 +351,7 @@ impl<T> Pool<T> {
                 }
                 work(item, &mut mine);
                 if mine.len() > 1 && self.hungry.load(Ordering::Relaxed) > 0 {
-                    let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut state = self.state();
                     let half = mine.len() / 2;
                     state.items.extend(mine.drain(..half));
                     drop(state);
@@ -310,7 +363,7 @@ impl<T> Pool<T> {
 
     /// Waits for something to do. False once every thread is waiting, for then nothing can come.
     fn take(&self, mine: &mut Vec<T>) -> bool {
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.state();
         state.idle += 1;
         self.hungry.store(state.idle, Ordering::Relaxed);
         loop {
@@ -325,7 +378,7 @@ impl<T> Pool<T> {
                 self.hungry.store(state.idle, Ordering::Relaxed);
                 return true;
             }
-            if state.idle == self.threads {
+            if state.idle == state.threads {
                 self.wake.notify_all();
                 return false;
             }

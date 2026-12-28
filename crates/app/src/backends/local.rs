@@ -189,7 +189,7 @@ impl Backend for LocalBackend {
         Ok(cleanup::scan(self.elevated))
     }
 
-    fn clean(&self, target_id: &str, progress: &dyn Fn(&str), cancel: &Cancel) -> Result<CleanupResult> {
+    fn clean(&self, target_id: &str, progress: &(dyn Fn(&str) + Sync), cancel: &Cancel) -> Result<CleanupResult> {
         match cleanup_targets::all().iter().find(|t| t.id.eq_ignore_ascii_case(target_id)) {
             Some(target) => cleanup::clean(target, self.elevated, Some(progress), cancel),
             None => {

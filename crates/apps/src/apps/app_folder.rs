@@ -15,7 +15,6 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, Ordering};
 
 use nostos_core::{Cancel, ErrorKind, Result};
-use nostos_machine::system_check::storage;
 use nostos_sys::paths;
 use windows::Win32::UI::Shell::{FOLDERID_ProgramFilesCommon, FOLDERID_ProgramFilesCommonX86};
 
@@ -183,7 +182,7 @@ pub fn measure_up_to(folder: &str, cancel: &Cancel, skip: &[String], file_limit:
     let (bytes, count, complete) = (AtomicI64::new(0), AtomicI32::new(0), AtomicBool::new(true));
 
     walk::each(
-        || threads_for(folder),
+        || walk::threads_for(folder),
         cancel,
         vec![root],
         |at, below| {
@@ -225,14 +224,6 @@ pub fn measure_up_to(folder: &str, cancel: &Cancel, skip: &[String], file_limit:
     let complete = complete.into_inner();
     let files = count.into_inner();
     Ok(FolderSize { bytes: bytes.into_inner(), files: if complete { files } else { files.min(file_limit) }, complete })
-}
-
-/// Several folders at a time, except on a hard disk, which would only move its head between them.
-fn threads_for(folder: &str) -> usize {
-    match folder.get(..3).and_then(storage::incurs_seek_penalty) {
-        Some(false) => walk::threads(),
-        _ => 1,
-    }
 }
 
 #[cfg(test)]

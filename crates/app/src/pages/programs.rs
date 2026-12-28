@@ -125,7 +125,8 @@ pub trait Machine: Send + Sync {
     fn recycle(&self, path: &str) -> bool {
         false
     }
-    fn empty_bin(&self, root: &str) -> bool {
+    /// `gone` is told the bytes as they go. True when the bin is empty afterwards.
+    fn empty_bin(&self, root: &str, gone: &(dyn Fn(i64) + Sync)) -> bool {
         false
     }
 
@@ -252,8 +253,8 @@ impl Machine for Live {
     fn recycle(&self, path: &str) -> bool {
         recycle_bin::send(path).recycled
     }
-    fn empty_bin(&self, root: &str) -> bool {
-        recycle_bin::empty(root)
+    fn empty_bin(&self, root: &str, gone: &(dyn Fn(i64) + Sync)) -> bool {
+        recycle_bin::empty(root, gone)
     }
 
     fn reveal(&self, path: &str) {
@@ -725,7 +726,8 @@ pub mod fake {
             m.calls.push(format!("recycle {path}"));
             !m.cannot_recycle.contains(&path)
         }
-        fn empty_bin(&self, root: &str) -> bool {
+        fn empty_bin(&self, root: &str, gone: &(dyn Fn(i64) + Sync)) -> bool {
+            gone(1 << 30);
             let mut m = self.made();
             m.calls.push(format!("empty {root}"));
             !m.bin_stays

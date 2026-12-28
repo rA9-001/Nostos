@@ -59,6 +59,10 @@ above the table leads back up. *Show in Explorer* opens it there; *Manage* finds
 can be removed. The Recycle Bin can be emptied from its row, after a question. Leftovers that are most likely
 wasted space are listed under [Worth a look](cleanup.md#worth-a-look).
 
+Emptying the bin deletes many files at once, the largest first, instead of one after the other as Windows does. How
+much is in it hardly matters; how many files it is does. What Explorer does not show goes too: files that programs
+moved into the bin without a note of where they came from. What you throw away while it is being emptied stays.
+
 ### Where the numbers come from
 
 One scan of the drive, when Storage is first opened and again after *Refresh*. It reads names and sizes, never

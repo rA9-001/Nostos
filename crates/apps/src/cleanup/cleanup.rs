@@ -5,24 +5,20 @@
 //!
 //! - Never the folder itself, only what is inside it. Programs expect their cache folder to exist.
 //! - Never across a junction or symbolic link. One inside Temp can point anywhere on the machine,
-//!   and following it turns "empty a cache" into "delete somebody's documents".
+//!   and following it turns "empty a cache" into "delete somebody's documents". [`delete`] could
+//!   not even if asked to.
 //! - Never a file in use. That is the normal case in Temp, not an error: it is skipped and counted.
 
 use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicI32, AtomicI64, Ordering};
 
+use nostos_core::time::duration_to_ticks;
 use nostos_core::{Cancel, Result, Timestamp};
-use nostos_sys::time::from_filetime;
-use windows::Win32::Storage::FileSystem::{
-    DeleteFileW, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT,
-    FILE_FLAGS_AND_ATTRIBUTES, GetFileAttributesExW, GetFileExInfoStandard, RemoveDirectoryW, SetFileAttributesW,
-    WIN32_FILE_ATTRIBUTE_DATA,
-};
-use windows::core::PCWSTR;
 
 use super::cleanup_targets::{self, CleanupTarget};
+use crate::delete::{self, Choice, Rules};
 use crate::files;
-use crate::walk::{self, Folder};
+use crate::walk::{self, Entry, Folder};
 
 /// Why a target cannot be emptied by this process, when that is knowable without trying. A value
 /// rather than a sentence, because the sentence is the window's to write, in its reader's language.
@@ -105,7 +101,7 @@ pub fn measure(target: &CleanupTarget, elevated: bool) -> CleanupFinding {
 
 /// All targets in one walk, so that threads done with a small one help with the large ones. A
 /// folder's listing already carries each file's size, date and attributes, so nothing else is
-/// asked; the walk that deletes asks again about every file, which would be far too slow here.
+/// asked.
 fn measure_all(targets: &[CleanupTarget], elevated: bool) -> Vec<CleanupFinding> {
     #[derive(Default)]
     struct Sum {
@@ -186,14 +182,15 @@ fn matches(pattern: &str, name: &[u16]) -> bool {
 
 // ------------------------------------------------------------------ emptying
 
-/// Empties one target, and reports what it could not take.
+/// Empties one target, and counts what it could not take. `on_progress` hears of a file now and
+/// then, from several threads.
 ///
 /// Deleted rather than recycled, the one place in this program that does that. The list earns it:
 /// everything on it regenerates, so there is nothing to undo, and recycling would free no space.
 pub fn clean(
     target: &CleanupTarget,
     elevated: bool,
-    on_progress: Option<&dyn Fn(&str)>,
+    on_progress: Option<&(dyn Fn(&str) + Sync)>,
     cancel: &Cancel,
 ) -> Result<CleanupResult> {
     let mut result =
@@ -201,134 +198,33 @@ pub fn clean(
     if result.needs_admin() || !files::folder_exists(&target.path) {
         return Ok(result);
     }
-    let root = files::full(&target.path)?;
     let now = Timestamp::now();
-
-    // Every folder below the target, each after the one it is in.
-    let mut folders: Vec<Folder> = Vec::new();
-    let mut pending = vec![walk::folder(&root)?];
-    let mut is_top = true;
-    while let Some(folder) = pending.pop() {
-        cancel.check()?;
-        // Asked again: it was a folder when its parent was listed, and may be a link by now.
-        if !std::mem::take(&mut is_top) && is_link_at(&folder) {
-            continue;
+    let choose = |entry: &Entry, _: bool| {
+        if entry.is_reparse() {
+            Choice::Leave
+        } else if entry.is_folder() {
+            // Emptied folders go too, if the target is all of its folder. A new one may be what an
+            // installer has just made to unpack into. By when it was made: emptying it a moment ago
+            // counts as a change.
+            let goes = target.pattern == "*" && !is_too_young(target, now, entry.created());
+            if goes { Choice::Take } else { Choice::Empty }
+        } else if !matches(target.pattern, entry.name()) {
+            Choice::Leave
+        } else if is_too_young(target, now, entry.modified()) {
+            Choice::Skip
+        } else {
+            Choice::Take
         }
-        // The whole listing first, so that deleting does not disturb it.
-        let mut found = Vec::new();
-        let _ = walk::list(&folder, |entry| {
-            if entry.is_reparse() {
-            } else if entry.is_folder() {
-                let below = walk::child(&folder, entry.name());
-                if inside(&root, &walk::text(&below)) {
-                    folders.push(below.clone());
-                    pending.push(below);
-                }
-            } else if matches(target.pattern, entry.name()) {
-                found.push(walk::child(&folder, entry.name()));
-            }
-            ControlFlow::Continue(())
-        });
-        for file in found {
-            cancel.check()?;
-            let path = walk::text(&file);
-            if !inside(&root, &path) {
-                continue;
-            }
-            match remove_file(&file, target, now, || on_progress.iter().for_each(|report| report(&path))) {
-                Removal::Removed(bytes) => {
-                    result.bytes_freed += bytes;
-                    result.files_removed += 1;
-                }
-                Removal::Skipped => result.skipped += 1,
-                Removal::IsLink => {}
-            }
-        }
-    }
-
-    // The empty folders left behind, deepest first, but never the target itself: a cache folder
-    // that disappears is a bug in whatever owned it. Only for a target that is all of its folder.
-    if target.pattern == "*" {
-        for folder in folders.iter().rev() {
-            cancel.check()?;
-            // A new empty one may be what an installer has just made to unpack into. By when it was
-            // made: emptying it a moment ago counts as a change.
-            if !is_link_at(folder) && !created(folder).is_some_and(|made| is_too_young(target, now, made)) {
-                // Windows refuses one with something in it, which is the answer wanted.
-                let _ = unsafe { RemoveDirectoryW(PCWSTR(terminated(folder).as_ptr())) };
-            }
-        }
-    }
+    };
+    let rules = Rules {
+        choose: &choose,
+        not_written_since: target.minimum_age.map(|age| Timestamp(now.0 - duration_to_ticks(age))),
+        progress: &|step| on_progress.iter().for_each(|report| report(&step.path())),
+        threads: delete::threads_for(&target.path),
+    };
+    let gone = delete::inside(&target.path, &rules, cancel)?;
+    (result.bytes_freed, result.files_removed, result.skipped) = (gone.bytes, gone.files, gone.left);
     Ok(result)
-}
-
-enum Removal {
-    Removed(i64),
-    /// In use, too young, or not ours.
-    Skipped,
-    IsLink,
-}
-
-/// Deletes one file, by what it is now rather than what its folder's listing said.
-fn remove_file(file: &[u16], target: &CleanupTarget, now: Timestamp, report: impl FnOnce()) -> Removal {
-    let name = terminated(file);
-    let name = PCWSTR(name.as_ptr());
-    let mut data = WIN32_FILE_ATTRIBUTE_DATA::default();
-    if unsafe { GetFileAttributesExW(name, GetFileExInfoStandard, (&raw mut data).cast()) }.is_err() {
-        return Removal::Skipped;
-    }
-    if data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
-        return Removal::IsLink;
-    }
-    if is_too_young(target, now, from_filetime(data.ftLastWriteTime)) {
-        return Removal::Skipped;
-    }
-    report();
-    // Read-only is not a claim about importance here: installers leave such files in Temp all the
-    // time, and this is the file's own folder being emptied.
-    if data.dwFileAttributes & FILE_ATTRIBUTE_READONLY.0 != 0 {
-        let rest = data.dwFileAttributes & !FILE_ATTRIBUTE_READONLY.0;
-        let rest = if rest == 0 { FILE_ATTRIBUTE_NORMAL } else { FILE_FLAGS_AND_ATTRIBUTES(rest) };
-        let _ = unsafe { SetFileAttributesW(name, rest) };
-    }
-    match unsafe { DeleteFileW(name) } {
-        Ok(()) => Removal::Removed((i64::from(data.nFileSizeHigh) << 32) | i64::from(data.nFileSizeLow)),
-        Err(_) => Removal::Skipped,
-    }
-}
-
-fn created(path: &[u16]) -> Option<Timestamp> {
-    let mut data = WIN32_FILE_ATTRIBUTE_DATA::default();
-    let name = terminated(path);
-    unsafe { GetFileAttributesExW(PCWSTR(name.as_ptr()), GetFileExInfoStandard, (&raw mut data).cast()) }.ok()?;
-    Some(from_filetime(data.ftCreationTime))
-}
-
-fn terminated(path: &[u16]) -> Vec<u16> {
-    let mut text = Vec::with_capacity(path.len() + 1);
-    text.extend_from_slice(path);
-    text.push(0);
-    text
-}
-
-/// A junction, symbolic link or mount point. Unreadable is treated as one: both mean "do not walk
-/// into it".
-pub fn is_link(path: &str) -> bool {
-    files::attributes(path).is_none_or(|a| a & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0)
-}
-
-fn is_link_at(folder: &[u16]) -> bool {
-    is_link(&String::from_utf16_lossy(folder))
-}
-
-/// Whether a resolved path is genuinely the root or under it. The backstop for the link check
-/// rather than a duplicate of it: a delete that escapes its root is the one failure this feature
-/// must not have.
-pub fn inside(root: &str, path: &str) -> bool {
-    match (files::full(root), files::full(path)) {
-        (Ok(root), Ok(path)) => files::within(&path, &root),
-        _ => false,
-    }
 }
 
 /// Whether this process could touch machine-wide locations.
@@ -339,9 +235,11 @@ pub fn is_elevated() -> bool {
 /// Every target here is a folder the test made. The list of real ones is only ever measured.
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
     use std::os::windows::fs::OpenOptionsExt;
+    use std::sync::Mutex;
     use std::time::Duration;
+
+    use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
 
     use super::super::cleanup_targets::CleanupGroup;
     use super::*;
@@ -368,23 +266,13 @@ mod tests {
         clean(target, true, None, &Cancel::new()).unwrap()
     }
 
+    fn is_link(path: &str) -> bool {
+        files::attributes(path).is_some_and(|a| a & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0)
+    }
+
     fn make_old(path: &str) {
         let file = std::fs::File::options().write(true).open(path).unwrap();
         file.set_modified(std::time::SystemTime::now() - DAY * 3).unwrap();
-    }
-
-    #[test]
-    fn nothing_outside_the_target_counts_as_inside_it() {
-        for (path, expected) in [
-            (r"C:\cache\a\b.txt", true),
-            (r"C:\cache", true),
-            (r"c:\CACHE\a", true),
-            (r"C:\cache\..\other\b.txt", false),
-            (r"C:\cacheother\b.txt", false),
-            (r"C:\Windows\System32", false),
-        ] {
-            assert_eq!(inside(r"C:\cache", path), expected, "{path}");
-        }
     }
 
     #[test]
@@ -433,14 +321,16 @@ mod tests {
         permissions.set_readonly(true);
         std::fs::set_permissions(&read_only, permissions).unwrap();
 
-        let seen = RefCell::new(Vec::new());
-        let report = |path: &str| seen.borrow_mut().push(path.to_string());
+        let seen = Mutex::new(Vec::new());
+        let report = |path: &str| seen.lock().unwrap().push(path.to_string());
         let result = clean(&target(root.root()), true, Some(&report), &Cancel::new()).unwrap();
 
         assert_eq!((result.files_removed, result.bytes_freed, result.skipped), (2, 7, 0));
         assert!(files::folder_exists(root.root()));
         assert_eq!(std::fs::read_dir(root.root()).unwrap().count(), 0, "empty subfolders should go");
-        assert_eq!(seen.take(), [root.path("a.txt"), read_only]);
+        let mut seen = seen.into_inner().unwrap();
+        seen.sort();
+        assert_eq!(seen, [root.path("a.txt"), read_only]);
     }
 
     #[test]
