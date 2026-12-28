@@ -318,7 +318,7 @@ impl TweakEngine {
     /// established by earlier ones.
     ///
     /// `include` narrows it, for a host that must leave some changes to another process: the
-    /// service leaves NVIDIA driver settings to the app, which is what makes them.
+    /// service leaves the user's own settings and the NVIDIA driver's to the app, which makes them.
     pub fn revert_all(
         &self,
         context: &TweakContext,
@@ -383,12 +383,17 @@ impl TweakEngine {
     /// Update resets several of these values, and the user would blame the game.
     ///
     /// Each with the options it was last applied with: with the defaults, a choice the user made
-    /// would look like drift, and be undone.
-    pub fn reconcile(&self, context: &TweakContext, cancel: &Cancel) -> Result<Vec<TweakOperationResult>> {
+    /// would look like drift, and be undone. `include` is that of `revert_all`.
+    pub fn reconcile(
+        &self,
+        context: &TweakContext,
+        include: Option<&dyn Fn(&str) -> bool>,
+        cancel: &Cancel,
+    ) -> Result<Vec<TweakOperationResult>> {
         let mut drifted = Vec::new();
         let outstanding = self.journal.get_outstanding()?;
         let history = if outstanding.is_empty() { Vec::new() } else { self.journal.read_all()? };
-        for (id, _) in outstanding.iter() {
+        for (id, _) in outstanding.iter().filter(|(id, _)| include.is_none_or(|include| include(id))) {
             let Some(tweak) = self.registry.find(id) else { continue };
             let meta = tweak.metadata();
             if meta.retired || meta.lifetime != TweakLifetime::Persistent || !meta.reapplies_on_drift {

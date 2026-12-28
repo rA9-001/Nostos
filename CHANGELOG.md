@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
-## Unreleased
+## 0.9.0 - 2026-12-28
 
 **Nostos is now written in Rust**, all of it: the window, the service, the watcher and the release
 tool. It does everything 0.8.1 did, in both languages, and reads the same journal, settings,
@@ -25,6 +25,15 @@ presets and watcher log, so whatever an older version changed can still be undon
 - The watcher holds about 2 MB of memory instead of 6.
 
 ### Fixed
+- **Revert everything, and removing Nostos, also put back the settings of your own account**, such as
+  the menu delay, mouse acceleration or widgets. The service used to do it, as another account:
+  they stayed as they were and the journal said they had been undone. Whoever used either in an
+  older version can still find the earlier values in `C:\ProgramData\Nostos\journal.jsonl`, unless
+  Nostos was removed.
+- The service no longer reports those settings as reset by Windows at every start.
+- **Programs such as 7-Zip and Firefox are cleaned up after.** Their uninstaller hands over to a copy
+  of itself and ends at once, and Nostos took them for still installed and stopped there.
+- Emptying a bin with something in it that is in use no longer opens a window of Explorer's.
 - **The Storage view adds up**: a file with several names is counted once, and by the room it takes
   rather than its length. The parts could come to more than the drive holds.
 - **Removing a portable copy leaves an installed one alone.** It used to take the service, the

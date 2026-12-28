@@ -48,14 +48,15 @@ impl RecycleResult {
 /// from several threads. True when it is empty afterwards, which includes when it already was.
 ///
 /// Windows can do this too, but takes one file after the other: two minutes for 100,000 of them
-/// where this takes twenty seconds. It still gets what is left, and every bin that is not where
-/// NTFS drives have theirs.
+/// where this takes twenty seconds. It still gets every bin that is not where NTFS drives have
+/// theirs. It is not asked for what is left here: that is in use, and Explorer would only open a
+/// window of its own about it and wait.
 pub fn empty(root: &str, gone: &(dyn Fn(i64) + Sync)) -> bool {
     let _com = ComGuard::sta();
-    if own_folder(root).is_some_and(|folder| empty_folder(&folder, gone).unwrap_or(false)) {
+    if let Some(emptied) = own_folder(root).and_then(|folder| empty_folder(&folder, gone).ok()) {
         windows::core::link!("shell32.dll" "system" fn SHUpdateRecycleBinIcon());
         unsafe { SHUpdateRecycleBinIcon() };
-        return true;
+        return emptied;
     }
     let root = wide(root);
     let flags = SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND;

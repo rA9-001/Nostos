@@ -233,6 +233,39 @@ fn what_belongs_to_the_user_is_left_to_the_app() {
     assert_eq!(client.revert(&change(&["nvidia:Base:00A06946"])).unwrap()[0].message, DRIVER_CHANGES_REFUSAL);
 }
 
+/// SYSTEM has settings of its own under the same names. Undoing the user's there would write the
+/// prior value to the wrong account and call it done.
+#[test]
+fn what_the_user_changed_is_neither_repaired_nor_undone_as_system() {
+    let folder = test::folder("user journal");
+    let journal: Arc<dyn Journal> = Arc::new(JsonlJournal::new(folder.join("journal.jsonl"), Log::default()));
+    let mut users = switch("user.thing");
+    users.meta.scope = TweakScope::User;
+    let (users, machines) = (Arc::new(users), Arc::new(switch("machine.thing")));
+    let tweaks: Vec<Arc<dyn Tweak>> = vec![users.clone(), machines.clone()];
+    let engine = || TweakEngine::new(TweakRegistry::new(tweaks.clone()).unwrap(), journal.clone());
+    let both = ["user.thing", "machine.thing"].map(|id| TweakSelection::with_options(id, Options::new()));
+    engine().apply_many(&both, &TweakContext::default(), "gui", None, &Cancel::new()).unwrap();
+    // What SYSTEM sees: its own settings, where nothing was ever changed.
+    users.on.store(false, Ordering::SeqCst);
+    machines.on.store(false, Ordering::SeqCst);
+
+    let daemon = start_with("user changes", Vec::new(), |daemon| {
+        (daemon.engine, daemon.journal) = (engine(), journal.clone());
+        daemon.is_system = true;
+    });
+    daemon.logs("Warn reconcile: machine.thing had drifted, re-applied: ");
+    assert!(machines.on.load(Ordering::SeqCst) && !users.on.load(Ordering::SeqCst));
+
+    let client = daemon.client();
+    assert_eq!(client.revert(&change(&["user.thing"])).unwrap()[0].message, USER_SCOPED_REFUSAL);
+    let undone = client.revert(&ChangeRequest { all: true, ..change(&[]) }).unwrap();
+    let undone: Vec<_> = undone.iter().map(|r| (r.tweak_id.as_str(), r.outcome)).collect();
+    assert_eq!(undone, [("machine.thing", Outcome::Reverted)]);
+    // Still there for the app to undo.
+    assert!(journal.get_outstanding().unwrap().get("user.thing").is_some());
+}
+
 #[test]
 fn a_profile_is_applied_by_name() {
     let daemon = start("profiles", vec![switch("a.switch"), switch("b.other")]);

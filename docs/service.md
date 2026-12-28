@@ -62,7 +62,7 @@ need Nostos to be started as administrator. Both write the same journal.
 | Job | When | Purpose |
 | --- | --- | --- |
 | Control pipe | on request | `\\.\pipe\Nostos.control`, newline-delimited JSON, at most 4 clients at once |
-| Drift | at start, then every 30 minutes | Re-applies tweaks that Windows has reset |
+| Drift | at start, then every 30 minutes | Re-applies machine-wide tweaks that Windows has reset |
 
 **The service never undoes a change on its own.** It puts back what *this program* applied and
 Windows reset, and never removes something you asked for.
@@ -115,7 +115,7 @@ write, so a revert still puts all of them back; a tweak written in code has to s
 
 **User-scoped tweaks are refused over the pipe.** A LocalSystem process that writes to `HKCU` writes
 to SYSTEM's own settings: the change would appear to succeed, the check afterwards would even pass,
-and the user's setting would be untouched. The window applies and reads those itself, as the
+and the user's setting would be untouched. The window applies, reads and undoes those itself, as the
 signed-in user. See [architecture.md](architecture.md#user-scoped-tweaks).
 
 ## Troubleshooting

@@ -97,7 +97,8 @@ confirmed them, and mostly it removed settings people had chosen from machines t
 
 **Drift is repaired.** Windows updates silently reset several of these values. The service reads the
 applied tweaks at start and every 30 minutes, and re-applies those that no longer hold, with the
-options last used. Retired tweaks, NVIDIA settings and game settings are left as they are found.
+options last used. Retired tweaks, NVIDIA settings, game settings and
+[the user's own settings](#user-scoped-tweaks) are left as they are found.
 
 ## Nothing runs while you play
 
@@ -133,7 +134,7 @@ instance can be created, and every later one fails with "access denied".
 Some tweaks live in `HKCU`. For a service running as LocalSystem that is *SYSTEM's own hive*: writes
 would achieve nothing and reads would give the wrong answer. The catalog marks these tweaks
 `"scope": "User"`, a test makes sure they touch nothing but `HKCU`, and the window applies and reads
-them itself. If one reaches the service anyway, it is refused.
+them itself, and undoes them itself. If one reaches the service anyway, it is refused.
 
 ## The window and the service
 
