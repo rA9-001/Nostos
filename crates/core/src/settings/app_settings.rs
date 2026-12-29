@@ -17,6 +17,30 @@ pub enum UpdateCadence {
     Weekly,
 }
 
+/// A program the Updates view leaves out, for a while or for good.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct ExcludedUpdate {
+    /// winget's package id.
+    pub id: String,
+    /// Shown while winget has nothing newer for it.
+    pub name: String,
+    /// `None` is until the user includes it again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until_utc: Option<Timestamp>,
+}
+
+impl ExcludedUpdate {
+    /// winget does not always write an id the way it listed it.
+    pub fn is(&self, id: &str) -> bool {
+        self.id.eq_ignore_ascii_case(id)
+    }
+
+    pub fn holds(&self, now: Timestamp) -> bool {
+        self.until_utc.is_none_or(|until| now < until)
+    }
+}
+
 /// The handful of things the user decides about the app itself, as opposed to about their
 /// machine. Deliberately not a settings framework.
 ///
@@ -39,6 +63,9 @@ pub struct AppSettings {
     /// The program picked for a game when the guess was wrong, by the game's id ("steam:1172470").
     #[serde(deserialize_with = "null_default", skip_serializing_if = "BTreeMap::is_empty")]
     pub game_executables: BTreeMap<String, String>,
+    /// Programs that are not offered on the Updates view of the Apps page.
+    #[serde(deserialize_with = "null_default", skip_serializing_if = "Vec::is_empty")]
+    pub excluded_updates: Vec<ExcludedUpdate>,
     /// When the last check completed, successful or not.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_checked_utc: Option<Timestamp>,
@@ -147,6 +174,18 @@ mod tests {
         Timestamp::parse("2026-08-26T12:00:00Z").unwrap()
     }
 
+    fn excluded(until_utc: Option<Timestamp>) -> ExcludedUpdate {
+        ExcludedUpdate { id: "Git.Git".into(), name: "Git".into(), until_utc }
+    }
+
+    #[test]
+    fn a_program_is_left_out_until_its_time_is_up_or_for_good() {
+        for (until, holds) in [(None, true), (Some(now() + HOUR), true), (Some(now()), false)] {
+            assert_eq!(excluded(until).holds(now()), holds, "{until:?}");
+        }
+        assert!(excluded(None).is("git.GIT") && !excluded(None).is("Git.Git.MSI"));
+    }
+
     #[test]
     fn a_check_is_due_when_its_interval_has_passed() {
         assert!(AppSettings::default().is_check_due(now()));
@@ -219,6 +258,7 @@ mod tests {
             language: Some(Language::German),
             last_checked_utc: Some(now()),
             added_games: vec!["C:\\Spiele\\a.exe".into()],
+            excluded_updates: vec![excluded(None), excluded(Some(now()))],
             ..Default::default()
         };
         AppSettings::default().save_to(&path).unwrap();
