@@ -28,6 +28,19 @@ The copy opens no window, writes a line per program to a file in Temp that the w
 its own folder under Program Files, where only an administrator can write, and never through the `winget` on the PATH, which
 is a link in a folder your account owns.
 
+## Leaving programs out
+
+**Exclude** at the end of a row leaves that program out, and **Exclude selected** all the ticked ones at once: for a day, a week,
+30 or 90 days, permanently, or for any number of days up to ten years. An excluded program is not counted, cannot be ticked, and
+**Update all** passes it by.
+
+The excluded ones are listed below the updates, and before the first check below its button, each with the day it comes back. That
+day can be changed there, and **Include again** ends it at once. When the time is up, the program is offered again the next time the
+Updates view is opened or a check is run.
+
+This is Nostos' own list, `ExcludedUpdates` in `settings.json` in its data folder, by winget id. Nothing is pinned in winget, and a
+program that updates itself still does.
+
 ## Checking that it took
 
 An installer can report success and change nothing, and a program can update itself without telling Windows: Rockstar Games

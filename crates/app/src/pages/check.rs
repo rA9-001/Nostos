@@ -726,7 +726,8 @@ mod tests {
         let key = key_of(&app, CheckPage::System, "windows.gamemode");
         act(&mut app, &mut cx, CheckPage::System, key);
         assert_eq!(app.tab, Tab::Tweaks);
-        assert!(fake.made().calls.is_empty(), "this page changes nothing itself");
+        cx.settle(&mut app);
+        assert_eq!(fake.made().calls, ["scan"], "the cleanup page looks, and nothing is changed");
     }
 
     #[test]

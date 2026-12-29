@@ -3,6 +3,14 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## 0.10.0 - 2026-12-29
+
+### Added
+- **Leave programs out of the updates** on the Apps page: one of them or all the ticked ones, for a
+  day, a week, 30 or 90 days, any other number of days, or permanently. They are listed below the
+  updates with the day they come back, and can be included again at any time. See
+  [docs/app-updates.md](docs/app-updates.md#leaving-programs-out).
+
 ## 0.9.0 - 2026-12-28
 
 **Nostos is now written in Rust**, all of it: the window, the service, the watcher and the release

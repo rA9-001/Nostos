@@ -1,14 +1,18 @@
 //! Which programs have a newer version, and updating them through winget, silently.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use nostos_apps::apps::installed_apps::InstalledApp;
 use nostos_apps::apps::reinstall_guard::SetAside;
 use nostos_apps::apps::winget::{self, AppUpdate, INSTALL_PREFIX, REPLACE_PREFIX, WINDOW_PREFIX};
 use nostos_core::journal::app_update_journal::ORIGIN;
+use nostos_core::localization::date_text;
+use nostos_core::settings::ExcludedUpdate;
 use nostos_core::text::strip_prefix_ignore_case;
-use nostos_core::{Cancel, Result};
+use nostos_core::{Cancel, Result, Timestamp, paths};
 
 use super::programs::{self, Entry, Failure, Machine, Progress, Step, Wanted, Words};
 use crate::activity::{Begin, Task};
@@ -23,6 +27,8 @@ pub struct State {
     checking: bool,
     rows: Vec<Row>,
     run: Option<Run>,
+    /// Asking for how many days to leave these out.
+    asking: Option<Asking>,
     error: Option<Words>,
     notice: Option<Words>,
 }
@@ -31,6 +37,8 @@ struct Row {
     update: AppUpdate,
     progress: Progress,
     selected: bool,
+    /// Left out by the user, see [`mark_excluded`].
+    excluded: bool,
     /// winget has nothing newer that fits this copy.
     cannot: bool,
     can_replace: bool,
@@ -50,6 +58,7 @@ impl Row {
             update,
             progress: Progress::Waiting,
             selected: !cannot,
+            excluded: false,
             cannot,
             can_replace: cannot,
             gone: false,
@@ -60,7 +69,7 @@ impl Row {
     }
 
     fn can_select(&self) -> bool {
-        !self.cannot && !self.gone && self.progress.can_start()
+        !self.excluded && !self.cannot && !self.gone && self.progress.can_start()
     }
 
     /// Why it did not update, or cannot.
@@ -138,10 +147,86 @@ fn contains(keys: &[String], key: &str) -> bool {
     keys.iter().any(|k| k.eq_ignore_ascii_case(key))
 }
 
+// ------------------------------------------------- what the user wants left out
+
+/// A program by winget's id and its name.
+type Named = (String, String);
+
+struct Asking {
+    who: Vec<Named>,
+    typed: String,
+}
+
+impl Asking {
+    fn days(&self) -> Option<u32> {
+        self.typed.trim().parse().ok().filter(|days| (1..=MOST_DAYS).contains(days))
+    }
+}
+
+/// How long a program can be left out without typing anything. No days is for good.
+const PERIODS: [(&str, Option<u32>); 5] = [
+    ("appupdates.exclude.day", Some(1)),
+    ("appupdates.exclude.week", Some(7)),
+    ("appupdates.exclude.month", Some(30)),
+    ("appupdates.exclude.quarter", Some(90)),
+    (FOR_GOOD, None),
+];
+const FOR_GOOD: &str = "appupdates.exclude.always";
+/// Ten years. Whoever wants longer wants it for good.
+const MOST_DAYS: u32 = 3650;
+
+fn after(days: u32) -> Timestamp {
+    Timestamp::now() + Duration::from_secs(u64::from(days) * 24 * 60 * 60)
+}
+
+/// Marks the rows that are left out now, and forgets the exclusions whose time is up.
+fn mark_excluded(app: &mut App) {
+    let (excluded, now) = (&mut app.settings.excluded_updates, Timestamp::now());
+    let before = excluded.len();
+    excluded.retain(|e| e.holds(now));
+    let over = excluded.len() < before;
+    for row in &mut app.pages.app_updates.rows {
+        row.excluded = excluded.iter().any(|e| e.is(&row.update.id));
+    }
+    if over {
+        app.save_settings();
+    }
+}
+
+/// Leaves these out for so many days, or for good. For one that is left out already it changes
+/// for how long.
+fn exclude(app: &mut App, who: Vec<Named>, days: Option<u32>) {
+    let until_utc = days.map(after);
+    let excluded = &mut app.settings.excluded_updates;
+    for (id, name) in who {
+        excluded.retain(|e| !e.is(&id));
+        excluded.push(ExcludedUpdate { id, name, until_utc });
+    }
+    excluded.sort_by_cached_key(|e| e.name.to_lowercase());
+    app.pages.app_updates.asking = None;
+    mark_excluded(app);
+    app.save_settings();
+}
+
+fn exclude_typed(app: &mut App, _: &mut Cx) {
+    if let Some(asking) = app.pages.app_updates.asking.take_if(|asking| asking.days().is_some()) {
+        let days = asking.days();
+        exclude(app, asking.who, days);
+    }
+}
+
+/// Offers these again.
+fn include(app: &mut App, which: impl Fn(&ExcludedUpdate) -> bool) {
+    app.settings.excluded_updates.retain(|e| !which(e));
+    mark_excluded(app);
+    app.save_settings();
+}
+
 // ----------------------------------------------------------------- checking
 
 /// Nothing is asked of winget until the button: it takes seconds, and goes online.
 pub fn opened(app: &mut App, cx: &mut Cx) {
+    mark_excluded(app);
     let machine = programs::machine(app);
     cx.spawn(
         move || (!machine.has_winget(), machine.is_elevated()),
@@ -172,6 +257,7 @@ pub fn check(app: &mut App, cx: &mut Cx) {
                 state.notice = Some(Box::new(move || tf!("appupdates.recovered", &folders)));
             }
             loaded(state, found, &refused);
+            mark_excluded(app);
         },
     );
 }
@@ -376,7 +462,7 @@ fn start(app: &mut App, cx: &mut Cx, queue: Vec<Item>, prefix: &'static str, rep
     let task = app.begin(cx, caption, Begin::reading(Tab::Apps));
     let (stop, ids) = (Cancel::new(), queue.iter().map(|i| i.update.id.clone()).collect::<Vec<_>>());
     let state = &mut app.pages.app_updates;
-    (state.error, state.notice) = (None, None);
+    (state.error, state.notice, state.asking) = (None, None, None);
     state.run = Some(Run { task, stop: stop.clone(), total, position: 0, doing: Doing::Starting });
 
     let job = Job { machine, queue, prefix, replace, stop };
@@ -517,7 +603,12 @@ pub fn view(app: &App) -> El<'_> {
         .gap(12.0)
         .pad_ltrb(4.0, 0.0, 4.0, 4.0)
         .with(state.error.as_ref(), |words| programs::note(Tone::Bad, words()))
-        .with(state.notice.as_ref(), |words| programs::note(Tone::Info, words()));
+        .with(state.notice.as_ref(), |words| programs::note(Tone::Info, words()))
+        .with(state.asking.as_ref(), how_long)
+        .when(app.settings_unsaved, || {
+            let file = paths::settings_path().display().to_string();
+            programs::note(Tone::Warn, tf!("settings.saveproblem", file))
+        });
     if state.no_winget {
         page.child(hero().child(centred(muted(t("appupdates.nowinget")))))
     } else if state.checking {
@@ -527,12 +618,17 @@ pub fn view(app: &App) -> El<'_> {
     } else {
         // Before the first check, the button is the page.
         let button = accent(t("appupdates.check")).pad_xy(34.0, 14.0).size(FONT_LEAD).margin(0.0, 8.0, 0.0, 0.0);
+        let excluded = || {
+            let card = card().pad_xy(18.0, 14.0);
+            card.child(lines(app, excluded_lines(app)))
+        };
         page.child(
             hero()
                 .child(centred(text(t("appupdates.hero.title")).size(FONT_LEAD).semibold()))
                 .child(centred(muted(t("appupdates.hero.text")).line_height(21.0)))
                 .child(button.on_click(check)),
         )
+        .when(!app.settings.excluded_updates.is_empty(), excluded)
     }
 }
 
@@ -583,21 +679,81 @@ fn results(app: &App) -> El<'_> {
             col().gap(6.0).child(progress(None).h(3.0)).child(muted(words).wrapped())
         });
     let card = card().pad_xy(18.0, 14.0).gap(6.0);
-    if state.rows.is_empty() {
-        let none = muted(t("appupdates.none")).text_align(Align::Center).margin(0.0, 10.0, 0.0, 10.0);
-        return card.child(head).child(none);
-    }
-    let head = head.child(
-        row().gap(4.0).child(select("appupdates.selectall", true)).child(select("appupdates.selectnone", false)),
-    );
-    let rows = list(
-        "app-updates",
-        state.rows.len(),
+    let offered: Vec<_> = state.rows.iter().filter(|r| !r.excluded).map(Line::Update).collect();
+    let card = if offered.is_empty() {
+        let none = if state.rows.is_empty() { "appupdates.none" } else { "appupdates.excluded.none" };
+        let none = muted(t(none)).text_align(Align::Center).margin(0.0, 10.0, 0.0, 10.0);
+        card.child(head).child(none)
+    } else {
+        let picked = with_periods(
+            opens(tf!("appupdates.exclude.selected", picked)).enabled(picked > 0 && state.run.is_none()),
+            None,
+            |app| {
+                let picked = app.pages.app_updates.rows.iter().filter(|r| r.selected && r.can_select());
+                picked.map(|r| named(&r.update)).collect()
+            },
+        );
+        // They are below every update, which can be a long way down.
+        let excluded = app.settings.excluded_updates.len();
+        let show_excluded = || {
+            let words = compact(ghost(tf!("appupdates.excluded.count", excluded)));
+            words.on_click(|app, cx| {
+                if let Some(last) = app.settings.excluded_updates.last() {
+                    cx.reveal(LIST, key_of_excluded(last));
+                }
+            })
+        };
+        let picks = row()
+            .gap(4.0)
+            .child(select("appupdates.selectall", true))
+            .child(select("appupdates.selectnone", false))
+            .child(picked)
+            .child(stack().grow())
+            .when(excluded > 0, show_excluded);
+        card.child(head.child(picks))
+    };
+    let shown: Vec<_> = offered.into_iter().chain(excluded_lines(app)).collect();
+    if shown.is_empty() { card } else { card.child(lines(app, shown).grow()) }
+}
+
+const LIST: &str = "app-updates";
+
+fn key_of_excluded(program: &ExcludedUpdate) -> u64 {
+    hash(("excluded", &program.id))
+}
+
+/// What the list is made of: the updates, then what is left out of them.
+enum Line<'a> {
+    Update(&'a Row),
+    /// Above the excluded ones, of which there are so many.
+    Excluded(usize),
+    Program(&'a ExcludedUpdate),
+}
+
+fn excluded_lines(app: &App) -> Vec<Line<'_>> {
+    let excluded = &app.settings.excluded_updates;
+    let heading = (!excluded.is_empty()).then_some(Line::Excluded(excluded.len()));
+    heading.into_iter().chain(excluded.iter().map(Line::Program)).collect()
+}
+
+fn lines<'a>(app: &'a App, lines: Vec<Line<'a>>) -> El<'a> {
+    let key = |line: &Line| match line {
+        Line::Update(row) => hash(&row.update.id),
+        Line::Excluded(_) => hash("excluded"),
+        Line::Program(program) => key_of_excluded(program),
+    };
+    let keys: Vec<_> = lines.iter().map(key).collect();
+    list(
+        LIST,
+        lines.len(),
         52.0,
-        |i| hash(&state.rows[i].update.id),
-        |i| app_row(app, &state.rows[i]),
-    );
-    card.child(head).child(rows.grow())
+        move |i| keys[i],
+        move |i| match lines[i] {
+            Line::Update(row) => app_row(app, row),
+            Line::Excluded(count) => excluded_heading(count),
+            Line::Program(program) => excluded_row(app, program),
+        },
+    )
 }
 
 fn app_row<'a>(app: &'a App, item: &'a Row) -> El<'a> {
@@ -620,11 +776,6 @@ fn app_row<'a>(app: &'a App, item: &'a Row) -> El<'a> {
         })
         .with(item.problem(), |failure| problem(&app.pages.app_updates, item, failure));
     let icon = app.pages.apps.by_name(&update.name).and_then(|p| p.icon.as_ref());
-    let versions = row()
-        .gap(6.0)
-        .child(muted(winget::version(&update.version)).size(FONT_DETAIL))
-        .child(faint("→"))
-        .child(text(update.available.as_str()).size(FONT_DETAIL).semibold());
     let (key, color) = match &item.progress {
         Progress::Waiting => ("", MUTED),
         Progress::Working => ("appupdates.state.updating", MUTED),
@@ -637,15 +788,122 @@ fn app_row<'a>(app: &'a App, item: &'a Row) -> El<'a> {
         .min_w(130.0)
         .justify(Align::End)
         .when(item.progress == Progress::Working, || ring(16.0))
-        .when(!key.is_empty(), || programs::state_text(t(key), color));
+        .when(!key.is_empty(), || programs::state_text(t(key), color))
+        .when(item.progress.can_start(), || {
+            let (words, who) = (t("appupdates.exclude"), named(update));
+            let button = opens(words).label(of(words, &update.name)).enabled(app.pages.app_updates.run.is_none());
+            with_periods(button, None, move |_| vec![who.clone()])
+        });
     row()
         .gap(12.0)
         .pad_xy(0.0, 5.0)
         .child(tick)
         .child(programs::tile(icon, &update.name, 24.0, 24.0))
         .child(words.grow())
-        .child(versions)
+        .child(versions(update))
         .child(how)
+}
+
+fn versions(update: &AppUpdate) -> El<'_> {
+    row()
+        .gap(6.0)
+        .child(muted(winget::version(&update.version)).size(FONT_DETAIL))
+        .child(faint("→"))
+        .child(text(update.available.as_str()).size(FONT_DETAIL).semibold())
+}
+
+fn named(update: &AppUpdate) -> Named {
+    (update.id.clone(), update.name.clone())
+}
+
+/// A button's words with the program it is for, for a screen reader: every row has the same ones.
+fn of(words: &str, name: &str) -> String {
+    format!("{words} ({name})")
+}
+
+/// A small button that opens a list of choices.
+fn opens<'a>(words: impl Into<Cow<'a, str>>) -> El<'a> {
+    let arrow = icon(icons::CHEVRON_DOWN, 8.0);
+    compact(button_of(Look::Ghost, row().gap(7.0).child(text(words)).child(arrow)))
+}
+
+/// Offers how long to leave these out, below `button`.
+fn with_periods<'a>(button: El<'a>, chosen: Option<usize>, who: impl Fn(&App) -> Vec<Named> + 'static) -> El<'a> {
+    let periods = PERIODS.iter().map(|(words, _)| *words).chain(["appupdates.exclude.other"]);
+    button.choices(periods.map(|words| t(words).into()).collect(), chosen, move |app, cx, i| {
+        let who = who(app);
+        if let Some((_, days)) = PERIODS.get(i) {
+            exclude(app, who, *days);
+        } else {
+            app.pages.app_updates.asking = Some(Asking { who, typed: String::new() });
+            cx.focus("appupdates-days");
+        }
+    })
+}
+
+/// "Until Friday 8 January", with the year once it is another one.
+fn until(at: Timestamp) -> String {
+    let (at, now) = (at.local(), Timestamp::now().local());
+    tf!("appupdates.excluded.until", date_text(at, at.year != now.year))
+}
+
+fn how_long(asking: &Asking) -> El<'_> {
+    let question = match asking.who.as_slice() {
+        [(_, name)] => tf!("appupdates.exclude.ask.one", name),
+        who => tf!("appupdates.exclude.ask.many", who.len()),
+    };
+    let typed = input("appupdates-days", &asking.typed, "", |app, _, typed| {
+        if let Some(asking) = &mut app.pages.app_updates.asking {
+            asking.typed = typed;
+        }
+    });
+    let typed = field().w(90.0).pad_xy(12.0, 6.0).child(typed.label(question.clone()).on_submit(exclude_typed).grow());
+    let days = asking.days();
+    let answer = days.map_or_else(|| tf!("appupdates.exclude.range", MOST_DAYS), |days| until(after(days)));
+    let cancel = ghost(t("appupdates.replace.cancel")).on_click(|app, _| app.pages.app_updates.asking = None);
+    let answers = row()
+        .gap(10.0)
+        .child(typed)
+        .child(text(t("appupdates.exclude.days")))
+        .child(muted(answer).margin(6.0, 0.0, 6.0, 0.0))
+        .child(compact(accent(t("appupdates.exclude"))).enabled(days.is_some()).on_click(exclude_typed))
+        .child(compact(cancel));
+    let asked = col().gap(8.0).grow().child(text(question).semibold().wrapped()).child(answers);
+    banner(Tone::Info).margin(0.0, 0.0, 0.0, 0.0).child(asked)
+}
+
+fn excluded_heading<'a>(count: usize) -> El<'a> {
+    let words = col()
+        .gap(4.0)
+        .grow()
+        .child(section(t("appupdates.excluded.heading")))
+        .child(faint(t("appupdates.excluded.note")).wrapped());
+    let all = || compact(ghost(t("appupdates.include.all"))).on_click(|app, _| include(app, |_| true));
+    row().gap(12.0).pad_xy(0.0, 10.0).child(words).when(count > 1, all)
+}
+
+fn excluded_row<'a>(app: &'a App, program: &'a ExcludedUpdate) -> El<'a> {
+    let (id, name) = (&program.id, program.name.as_str());
+    let update = app.pages.app_updates.rows.iter().map(|r| &r.update).find(|u| program.is(&u.id));
+    let icon = app.pages.apps.by_name(name).and_then(|p| p.icon.as_ref());
+    let chosen = PERIODS.iter().position(|(_, days)| days.is_none() && program.until_utc.is_none());
+    fit(move |width| {
+        let how_long = program.until_utc.map_or_else(|| t(FOR_GOOD).into(), until);
+        let label = of(&how_long, name);
+        let period = combo(how_long).w(225.0).pad_xy(12.0, 6.0).size(FONT_DETAIL).label(label);
+        let (id, who) = (id.clone(), (id.clone(), program.name.clone()));
+        let again = t("appupdates.include");
+        let again = compact(ghost(again)).label(of(again, name)).on_click(move |app, _| include(app, |e| e.is(&id)));
+        row()
+            .gap(12.0)
+            .pad_xy(0.0, 5.0)
+            .child(programs::tile(icon, name, 24.0, 24.0))
+            .child(col().gap(1.0).grow().child(text(name).semibold().color(MUTED)).child(faint(program.id.as_str())))
+            // In a small window the name needs the room.
+            .with(update.filter(|_| width > 760.0), versions)
+            .child(with_periods(period, chosen, move |_| vec![who.clone()]))
+            .child(again)
+    })
 }
 
 /// Why it did not or cannot update, once: in red when it just failed, quietly when it is a refusal
@@ -897,6 +1155,72 @@ mod tests {
             check(&mut app, &mut cx);
             cx.settle(&mut app);
             assert!(app.pages.app_updates.rows.iter().all(|r| r.update.id != GIT), "not offered again");
+        }
+    }
+
+    fn who(ids: &[&str]) -> Vec<Named> {
+        ids.iter().map(|id| (id.to_string(), id.replace("Maker.", ""))).collect()
+    }
+
+    fn excluded(app: &App) -> Vec<(&str, bool)> {
+        app.settings.excluded_updates.iter().map(|e| (e.name.as_str(), e.until_utc.is_none())).collect()
+    }
+
+    #[test]
+    fn what_is_excluded_is_not_updated_with_the_rest_until_it_is_included_again() {
+        let (mut app, mut cx, fake) = checked(Made::default());
+        exclude(&mut app, who(&["maker.GIT"]), Some(7));
+        let week = app.settings.excluded_updates[0].until_utc.unwrap().since(Timestamp::now()).as_secs();
+        assert!((604_700..=604_800).contains(&week), "{week}");
+        assert!(row(&app, GIT).excluded && !row(&app, GIT).can_select());
+        all(&mut app, &mut cx);
+        assert_eq!(fake.calls(), [format!("apart {BLENDER}").as_str(), "list"]);
+
+        include(&mut app, |e| e.is(GIT));
+        assert!(row(&app, GIT).can_select() && row(&app, GIT).selected && excluded(&app).is_empty());
+        all(&mut app, &mut cx);
+        assert_eq!(fake.calls(), [GIT, "list"]);
+    }
+
+    #[test]
+    fn several_are_excluded_at_once_and_a_new_check_leaves_them_out() {
+        let (mut app, mut cx, _) = checked(Made { updates: vec![Ok(three())], ..Default::default() });
+        exclude(&mut app, who(&[GIT, BLENDER]), None);
+        assert_eq!(excluded(&app), [("Blender", true), ("Git", true)]);
+        // Another length of time takes the place of the first.
+        exclude(&mut app, who(&[GIT]), Some(1));
+        assert_eq!(excluded(&app), [("Blender", true), ("Git", false)]);
+        check(&mut app, &mut cx);
+        cx.settle(&mut app);
+        assert!(app.pages.app_updates.rows.iter().all(|r| r.excluded && !r.can_select()));
+        include(&mut app, |_| true);
+        assert!(app.pages.app_updates.rows.iter().all(Row::can_select));
+    }
+
+    #[test]
+    fn an_exclusion_whose_time_is_up_is_forgotten() {
+        let (mut app, mut cx, _) = checked(Made::default());
+        exclude(&mut app, who(&[GIT, BLENDER]), Some(1));
+        app.settings.excluded_updates[1].until_utc = Some(Timestamp::now());
+        assert!(row(&app, GIT).excluded);
+        opened(&mut app, &mut cx);
+        assert_eq!(excluded(&app), [("Blender", false)]);
+        assert!(row(&app, GIT).can_select() && row(&app, BLENDER).excluded);
+    }
+
+    #[test]
+    fn any_number_of_days_can_be_typed() {
+        let (mut app, mut cx, _) = checked(Made::default());
+        for (typed, days) in
+            [("45", Some(45)), (" 1 ", Some(1)), ("", None), ("0", None), ("-3", None), ("3651", None), ("soon", None)]
+        {
+            let asking = Asking { who: who(&[GIT]), typed: typed.into() };
+            assert_eq!(asking.days(), days, "{typed}");
+            app.pages.app_updates.asking = Some(asking);
+            exclude_typed(&mut app, &mut cx);
+            assert_eq!(app.pages.app_updates.asking.is_none(), days.is_some(), "still asking after {typed}");
+            assert_eq!(excluded(&app).len(), usize::from(days.is_some()), "{typed}");
+            include(&mut app, |_| true);
         }
     }
 

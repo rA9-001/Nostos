@@ -3,5 +3,5 @@
 pub mod app_settings;
 pub mod settings_transfer;
 
-pub use app_settings::{AppSettings, FileSettingsStore, SettingsStore, UpdateCadence};
+pub use app_settings::{AppSettings, ExcludedUpdate, FileSettingsStore, SettingsStore, UpdateCadence};
 pub use settings_transfer::SettingsBundle;
