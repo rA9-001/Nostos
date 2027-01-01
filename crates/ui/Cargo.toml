@@ -11,5 +11,5 @@ workspace = true
 
 [dependencies]
 windows.workspace = true
-windows-core = "0.62.2"
-windows-numerics = "0.3.1"
+windows-core = "0.101.0"
+windows-numerics = "0.101.0"
