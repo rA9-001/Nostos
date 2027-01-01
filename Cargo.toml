@@ -27,7 +27,7 @@ serde_json = "1.0.157"
 
 # One feature list for the whole workspace, so every crate shares one build of it.
 [workspace.dependencies.windows]
-version = "0.62.2"
+version = "0.101.0"
 features = [
     "Wdk_Foundation",
     "Wdk_Storage_FileSystem",
