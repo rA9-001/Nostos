@@ -44,12 +44,12 @@ fn title_bar<'a>(window: Viewport) -> El<'a> {
     let red = Paint::default().bg(DANGER).fg(WHITE);
     let (size_icon, size_key) =
         if window.maximised { (icons::RESTORE, "window.restore") } else { (icons::MAXIMISE, "window.maximise") };
-    let mark = stack().w(22.0).h(22.0).radius(7.0).bg(ACCENT_FILL).pad(6.5);
+    let mark = stack().w(22.0).h(22.0).radius(7.0).bg(ACCENT_FILL).pad(3.5);
     let bar = row()
         .h(40.0)
         .pad_ltrb(16.0, 0.0, 8.0, 0.0)
         .drags_window()
-        .child(mark.child(path(icons::MARK, 9.0, 9.0).color(WHITE)))
+        .child(mark.child(path(icons::MARK, 15.0, 15.0).color(WHITE)))
         .child(text(TITLE).bold().color(WORDMARK).margin(10.0, 0.0, 0.0, 0.0))
         .child(stack().grow())
         .child(caption(icons::MINIMISE, 10.0, 1.2, "window.minimise").on_click(|_, cx| cx.minimise()))
