@@ -3,6 +3,12 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): while
 the major version is `0`, a minor bump may change behaviour.
 
+## 0.10.1 - 2027-01-02
+
+### Changed
+- **A new icon**, a way back into a house: on the program itself, in the taskbar and in the title
+  bar of the window.
+
 ## 0.10.0 - 2026-12-29
 
 ### Added
